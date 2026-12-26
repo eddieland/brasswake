@@ -1,8 +1,8 @@
 # Working on Brasswake
 
 - Keep the game original. Never take a name or a look from an existing game.
-- Author commits as Eddie Jones <e@eddie.land>. Read [the decisions and open questions](docs/README.md) before changing
-  a rule.
+- Read [the decisions and open questions](docs/README.md) before changing a rule. Agents working for the maintainer
+  author commits as Eddie Jones <e@eddie.land>. Everyone else uses their own name.
 - Use Node 26. Run `npm ci`, then `npm run check` for strict types, every test and the production build. Use
   `node --test src/island/passage.test.ts` for a single file. Keep tests beside the code and relative imports ending in
   `.ts`.

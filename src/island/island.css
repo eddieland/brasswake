@@ -18,6 +18,7 @@ canvas,
     pointer-events: none;
 }
 #sea {
+    touch-action: none;
     pointer-events: auto;
     cursor: crosshair;
 }

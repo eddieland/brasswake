@@ -33,3 +33,5 @@
 
 The studies keep earlier alternatives, measurements and negative results. Their revision numbers refer to the original
 experiments. The decisions above describe what you can play now.
+
+[bellwick.jpg](bellwick.jpg) and [delivery.png](delivery.png) are captures of this game, taken from its own pages.

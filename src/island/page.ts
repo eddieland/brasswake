@@ -1091,15 +1091,38 @@ let originY = 0
 let tilt = 0
 let yaw = 0
 let dragged = false
-canvas.addEventListener('pointerdown', (e) => {
+// Two fingers zoom and one turns the view, as in town.
+const fingers = new Map<number, PointerEvent>()
+let spread = 0
+function separation() {
+    const [a, b] = fingers.values()
+    return a && b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0
+}
+function hold(e: PointerEvent) {
     originX = e.clientX
     originY = e.clientY
     tilt = state.pitch
     yaw = state.yaw
-    dragged = false
+}
+canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId)
+    fingers.set(e.pointerId, e)
+    dragged = fingers.size > 1
+    spread = separation()
+    hold(e)
 })
 canvas.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) {
+        fingers.set(e.pointerId, e)
+    }
+    if (fingers.size > 1) {
+        const distance = separation()
+        if (distance > 0 && spread > 0) {
+            state.zoom = clamp((state.zoom * distance) / spread, 0.52, 1.62)
+        }
+        spread = distance
+        return
+    }
     if (!canvas.hasPointerCapture(e.pointerId) || p.game || state.overview || state.sailing || p.job) {
         return
     }
@@ -1118,7 +1141,16 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('wheel', (e) => {
     state.zoom = clamp(state.zoom - e.deltaY * 0.001, 0.52, 1.62)
 })
+function lift(e: PointerEvent) {
+    fingers.delete(e.pointerId)
+    const [left] = fingers.values()
+    if (left) {
+        hold(left)
+    }
+}
+canvas.addEventListener('pointercancel', lift)
 canvas.addEventListener('pointerup', (e) => {
+    lift(e)
     if (dragged || p.game || state.sailing) {
         return
     }
