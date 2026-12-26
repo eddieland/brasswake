@@ -15,7 +15,7 @@ import { note as cue } from '../sound/mix.ts'
 import { Output } from '../sound/output.ts'
 import { step } from '../sound/voices.ts'
 import { canExplore } from './explore.ts'
-import { bids, goods, orders, Passage, prices, seeds } from './passage.ts'
+import { bids, goods, lotLimit, orders, Passage, prices, seeds } from './passage.ts'
 import type { Good, Job } from './passage.ts'
 import { scene } from './scene.ts'
 import { keys, sites, Walker } from './shore.ts'
@@ -890,7 +890,7 @@ function station(site: Site) {
         const actions = row()
         if (p.free) {
             job(actions, 'reap', 'Cut sheaves')
-            if (p.lotCount('reap') > 1) {
+            if (p.lotCount('reap') === lotLimit.reap) {
                 button(
                     actions,
                     `One · ${p.lotTime('reap')}s`,

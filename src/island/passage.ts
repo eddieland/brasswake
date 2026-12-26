@@ -7,6 +7,7 @@ import type { Beast } from './shore.ts'
 export type Good = 'roll' | 'wood' | 'sheaf' | 'scale' | 'shafts' | 'coins' | 'chips' | 'axe' | 'flask'
 export type Job = 'stem' | 'cap' | 'bake' | 'bind' | 'wax' | 'cut' | 'reap'
 export const duration = { stem: stemTime, cap: 0, bake: 30, bind: 30, wax: 3.6, cut: 12, reap: 12 }
+export const lotLimit: Record<Job, number> = { stem: capacity, cap: 1, bake: 1, bind: 2, wax: 1, cut: 5, reap: 5 }
 export const prices = { roll: 7, shafts: 3, chips: 3 }
 export const goods: Good[] = ['axe', 'flask', 'coins', 'roll', 'shafts', 'chips', 'wood', 'sheaf', 'scale']
 export const bids = {
@@ -85,10 +86,10 @@ export class Passage {
     }
     // Quote exactly the work that can start with the supplies and space here.
     lotCount(job: Job) {
-        if (job === 'cut' || job === 'reap') return Math.min(5, this.free)
-        if (job === 'bind') return Math.min(2, this.stock.wood)
+        if (job === 'cut' || job === 'reap') return Math.min(lotLimit[job], this.free)
+        if (job === 'bind') return Math.min(lotLimit.bind, this.stock.wood)
         if (job === 'stem') return capacity - this.flask.sap
-        return 1
+        return lotLimit[job]
     }
     lotTime(job: Job, share = false) {
         if (job === 'wax' && share) return duration.wax / 2
@@ -196,7 +197,8 @@ export class Passage {
         }
         this.shared = job === 'wax' && share
         this.job = job
-        this.lots = single ? 1 : this.lotCount(job)
+        // Space and supplies can change while work runs. Check them as each lot settles.
+        this.lots = single ? 1 : lotLimit[job]
         this.remaining = this.total
         if (job === 'cap') {
             this.flask.caught = 0
