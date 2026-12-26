@@ -137,7 +137,7 @@ yard.addEventListener('click', () => {
     score.hidden = !fight
     head.node.hidden = fight
     frame.title = fight ? 'The yard' : 'West road'
-    frame.src = fight ? './combat.html?menuPose=fight' : './bag.html?menuPose=pack'
+    frame.src = fight ? '/workshop/combat?menuPose=fight' : '/workshop/bag?menuPose=pack'
 })
 type.addEventListener('click', () => {
     const large = document.body.classList.toggle('bw-large')
