@@ -2,8 +2,30 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { fightBeat } from '../sound/bout.ts'
-import { Passage } from './passage.ts'
+import { bids, duration, Passage, prices } from './passage.ts'
 import { keys, sites, Walker } from './shore.ts'
+
+test('The quoted lots, discount and prices match what a crossing spends', () => {
+    const p = new Passage()
+    p.stock.wood = 1
+    p.flask.sap = 8
+    for (const job of ['stem', 'bind', 'cut', 'reap'] as const) {
+        const quote = p.lotCount(job) * p.lotTime(job)
+        assert.equal(p.start(job), '')
+        assert.equal(p.lots * p.remaining, quote)
+        p.job = undefined
+    }
+    p.flask.sap = 10
+    assert.equal(p.start('wax', false, true), '')
+    assert.equal(p.remaining, duration.wax / 2)
+    assert.equal(p.remaining, p.lotTime('wax', true))
+    p.job = undefined
+    p.stock.wood = bids.wood.units
+    const purse = p.stock.coins
+    p.sell('wood')
+    p.buy('roll')
+    assert.equal(p.stock.coins, purse + bids.wood.pay - prices.roll)
+})
 
 test('Every station is reachable from each of the others, with water on all sides', () => {
     const w = new Walker()

@@ -1,16 +1,18 @@
-import { bout, builds } from '../combat/bout.ts'
+import { bagSize, bundle, shotLimit } from '../bag/carry.ts'
+import { arms, bout, builds } from '../combat/bout.ts'
 import type { Bout, Build, Style, Order } from '../combat/bout.ts'
-import { Flask, stemTime } from '../skills/cut.ts'
+import { capacity, Flask, stemTime } from '../skills/cut.ts'
 import type { Beast } from './shore.ts'
 
 export type Good = 'roll' | 'wood' | 'sheaf' | 'scale' | 'shafts' | 'coins' | 'chips' | 'axe' | 'flask'
 export type Job = 'stem' | 'cap' | 'bake' | 'bind' | 'wax' | 'cut' | 'reap'
 export const duration = { stem: stemTime, cap: 0, bake: 30, bind: 30, wax: 3.6, cut: 12, reap: 12 }
+export const prices = { roll: 7, shafts: 3, chips: 3 }
 export const goods: Good[] = ['axe', 'flask', 'coins', 'roll', 'shafts', 'chips', 'wood', 'sheaf', 'scale']
 export const bids = {
     wood: { units: 4, pay: 8 },
     roll: { units: 5, pay: 30 },
-    shafts: { units: 6, pay: 12 },
+    shafts: { units: bundle, pay: 12 },
     scale: { units: 1, pay: 24 },
 }
 export type Bid = keyof typeof bids
@@ -23,8 +25,8 @@ export class Passage {
         flask: 1,
         coins: 1,
         roll: 2,
-        shafts: 12,
-        chips: 12,
+        shafts: shotLimit,
+        chips: shotLimit,
         wood: 0,
         sheaf: 0,
         scale: 0,
@@ -65,10 +67,10 @@ export class Passage {
         return Math.max(1, this.max - this.hurt)
     }
     get free() {
-        let n = 12
+        let n = bagSize
         for (const k of goods) {
             const q = this.stock[k]
-            n -= k === 'coins' ? Number(q > 0) : k === 'shafts' || k === 'chips' ? Math.ceil(q / 12) : q
+            n -= k === 'coins' ? Number(q > 0) : k === 'shafts' || k === 'chips' ? Math.ceil(q / shotLimit) : q
         }
         return n
     }
@@ -81,11 +83,19 @@ export class Passage {
     get target() {
         return this.wager ? 34 : 28
     }
+    // Quote exactly the work that can start with the supplies and space here.
+    lotCount(job: Job) {
+        if (job === 'cut' || job === 'reap') return Math.min(5, this.free)
+        if (job === 'bind') return Math.min(2, this.stock.wood)
+        if (job === 'stem') return capacity - this.flask.sap
+        return 1
+    }
+    lotTime(job: Job, share = false) {
+        if (job === 'wax' && share) return duration.wax / 2
+        return job === 'cap' ? this.flask.end : duration[job]
+    }
     get total() {
-        if (this.job === 'wax' && this.shared) {
-            return duration.wax / 2
-        }
-        return this.job === 'cap' ? this.flask.end : this.job ? duration[this.job] : 0
+        return this.job ? this.lotTime(this.job, this.shared) : 0
     }
     load() {
         const n = Math.min(this.cart, this.free)
@@ -95,7 +105,7 @@ export class Passage {
             ? `Took ${n} straight wood.`
             : this.sold.wood
               ? 'Bag full. Bind or leave some wood.'
-              : 'Bag full. Nell buys four lengths.'
+              : `Bag full. Nell buys ${bids.wood.units} lengths.`
     }
     sell(k: Bid) {
         const b = bids[k]
@@ -104,7 +114,7 @@ export class Passage {
         }
         if (!this.stock.coins && !this.free && k === 'shafts') {
             const n = this.stock.shafts
-            if (Math.ceil(n / 12) === Math.ceil((n - b.units) / 12)) {
+            if (Math.ceil(n / shotLimit) === Math.ceil((n - b.units) / shotLimit)) {
                 return 'Make room for the coins first.'
             }
         }
@@ -115,18 +125,18 @@ export class Passage {
         this.stock.coins += b.pay
         this.sold[k] = true
         if (k === 'wood') {
-            return this.stock.wood ? '+8 coins. Wood left for the flagpole.' : '+8 coins for the ferry trip.'
+            return this.stock.wood ? `+${b.pay} coins. Wood left for the flagpole.` : `+${b.pay} coins for the ferry trip.`
         }
         const rider = k === 'roll' ? 'Miller' : k === 'shafts' ? 'Ranger' : 'Diver'
         return `${rider} booked · +${b.pay} coins`
     }
-    buy(k: 'roll' | 'chips' | 'shafts') {
-        const cost = k === 'roll' ? 7 : 3
+    buy(k: keyof typeof prices) {
+        const cost = prices[k]
         if (this.stock.coins < cost) {
             return 'Short of coins.'
         }
         const room = this.free + Number(this.stock.coins === cost)
-        if (!room && (k === 'roll' || this.stock[k] % 12 === 0)) {
+        if (!room && (k === 'roll' || this.stock[k] % shotLimit === 0)) {
             return 'Bag full.'
         }
         this.stock.coins -= cost
@@ -170,8 +180,8 @@ export class Passage {
         if (job === 'bake' && !sheaf) {
             return 'Cut a sheaf in the field.'
         }
-        if (job === 'bake' && this.free < 4) {
-            return 'Five rolls need four more empty places.'
+        if (job === 'bake' && this.free < bids.roll.units - 1) {
+            return `${bids.roll.units} rolls need ${bids.roll.units - 1} more empty places.`
         }
         // Binding always fits. The wood frees the one place a new packet might need.
         if ((job === 'cut' || job === 'reap') && !this.free) {
@@ -179,14 +189,14 @@ export class Passage {
         }
         return ''
     }
-    start(job: Job, high = false, share = false) {
+    start(job: Job, high = false, share = false, single = false) {
         const block = this.check(job, share)
         if (block) {
             return block
         }
         this.shared = job === 'wax' && share
         this.job = job
-        this.lots = job === 'cut' ? 5 : job === 'reap' ? 5 : job === 'bind' ? 2 : job === 'stem' ? 10 : 1
+        this.lots = single ? 1 : this.lotCount(job)
         this.remaining = this.total
         if (job === 'cap') {
             this.flask.caught = 0
@@ -238,16 +248,16 @@ export class Passage {
             note = this.shared ? 'Miller booked · Take the pole to the wheel.' : 'Pole ready · Fix the ferry wheel.'
         } else if (j === 'bake') {
             this.stock.sheaf--
-            this.stock.roll += 5
-            this.loose.roll += 5
+            this.stock.roll += bids.roll.units
+            this.loose.roll += bids.roll.units
             this.marks.Baking++
-            note = this.booked('roll') ? 'Five rolls for the journey.' : 'Five rolls · Book the miller at Nell’s.'
+            note = this.booked('roll') ? `${bids.roll.units} rolls for the journey.` : `${bids.roll.units} rolls · Book the miller at Nell’s.`
         } else if (j === 'bind') {
             this.stock.wood--
-            this.stock.shafts += 6
-            this.loose.shafts += 6
+            this.stock.shafts += bids.shafts.units
+            this.loose.shafts += bids.shafts.units
             this.marks.Binding++
-            note = this.booked('shafts') ? 'Six more bow shots.' : 'Six shafts · Book the ranger at Nell’s.'
+            note = this.booked('shafts') ? `${bids.shafts.units} more bow shots.` : `${bids.shafts.units} shafts · Book the ranger at Nell’s.`
         } else {
             this.stock[j === 'cut' ? 'wood' : 'sheaf']++
             this.marks.Cutting++
@@ -282,7 +292,7 @@ export class Passage {
     }
     engage(foe: Beast, seed = seeds[foe], wager = false) {
         if (!this.ammunition) {
-            return 'Empty packet. Borrow a Reed knife.'
+            return `Empty packet. Borrow a ${arms.Blade.name}.`
         }
         this.wager = foe === 'Prize bout' && wager && !this.booked('shafts') && !this.installed && !this.brass
         const g = bout(this.style, this.build, foe, seed)

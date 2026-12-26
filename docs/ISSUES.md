@@ -19,11 +19,13 @@ These observations come from the original trials. The move leaves their behavior
 
 ## Found while moving in
 
-- Rules written twice will drift apart. `Passage.duration`, the lot and the price rules should be the island’s only
-  source, `beatSec` the only 600 ms, the carrying rules the only twelve places and twelve shots, and `arms` in `bout.ts`
-  the only weapon names. The pages repeat all of them today.
 - `src/island/page.ts` holds the bag, trade, fights, input and the ferry in 1,400 lines. Split it by those before adding
   to it.
 - With _Name creature attacks before they land_ off, the rook’s role still names its attack.
 - Two things from the drafts are gone: the flask that filled a row per drop, and the bells one could count above the
   fighters.
+
+## Fixed since the move
+
+The clock lives in `src/clock.ts` and pack limits in `src/bag/carry.ts`. Weapon labels come from `arms`.
+Island quotes and settlement use the same bids, prices, lot sizes and times in `src/island/passage.ts`.
