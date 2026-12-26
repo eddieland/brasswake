@@ -5,6 +5,7 @@ import { clamp } from '../mesh.ts'
 import type { Rig } from '../motion.ts'
 import type { renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
+import { gateCamera } from './camera.ts'
 import { ape, cart, fisher, gull, outline, toll } from './carving.ts'
 import type { Road } from './field.ts'
 import { articulate, flight } from './pose.ts'
@@ -26,18 +27,18 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     function camera() {
         const a = road.focus
         v.f = Math.min(v.width * 1.52, v.height * 0.89)
-        if (!a) {
-            return
-        }
+        if (!a) return
         const s = road.state
         const o = a.body
         const narrow = v.width < v.height
-        const size = a.site === gate ? 1 : 0.79
-        // Even the last Back must leave the lens outside the watchtower roof.
+        if (a.site === gate) {
+            gateCamera(v, road)
+            return
+        }
+        const size = 0.79
         const z = (hero.z + o.z) * 0.5
         const d = Math.min(s.distance, 6.7)
-        const wall = a.site === gate ? Math.max(0, Math.cos(s.yaw)) * d : 0
-        const pitch = wall > -22.15 - z ? Math.max(s.pitch, Math.acos(clamp((-22.15 - z) / wall))) : s.pitch
+        const pitch = s.pitch
         v.f = (Math.min(v.width * 0.91, v.height * (road.fight ? 0.49 : 0.56)) * d) / s.distance / size
         if (narrow) {
             v.f *= road.fight ? 0.66 : 0.86
@@ -93,6 +94,9 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     function draw(depth: boolean) {
         for (const a of road.actors) {
             const { body: o, site } = a
+            // From further up the lane an earlier opponent can stand between the
+            // visitor and the lens. Leave the actor in the shadow pass.
+            if (!depth && road.focus && a !== road.focus && o.z > hero.z) continue
             if (!a.row || !gpu.visible(o.x, o.y + 2.8, o.z, 5.6)) {
                 continue
             }

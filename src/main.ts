@@ -3,8 +3,8 @@ import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { roadside } from './beasts/field.ts'
 import { panel } from './beasts/panel.ts'
+import { gate as northGate } from './beasts/road.ts'
 import { models } from './beasts/render.ts'
-import { fightBeat } from './sound/bout.ts'
 import { Contacts } from './contact.ts'
 import { hud } from './hud.ts'
 import { controls } from './input.ts'
@@ -17,6 +17,7 @@ import { music } from './music.ts'
 import { Quality, levels } from './quality.ts'
 import { View, renderer } from './renderer.ts'
 import type { Batch } from './renderer.ts'
+import { fightBeat } from './sound/bout.ts'
 import { isolate, poseName } from './studies/scene.ts'
 import { tuft, pebble, verge } from './verge.ts'
 import { detailAt, wardrobe } from './wardrobe.ts'
@@ -43,6 +44,7 @@ const rocks = gpu.upload(pebble(), 729)
 const ground = gpu.landscape(world.land.paving)
 const scenery = gpu.landscape(world.scenery)
 const arch = gpu.upload(world.arch)
+const watch = gpu.upload(world.watch)
 const houses = world.houses.map((h) => ({
     walls: gpu.upload(h.wall),
     roof: gpu.upload(h.roof),
@@ -293,7 +295,7 @@ function frame(ms: number) {
     const focus = clamp((Math.hypot(hero.x - world.giant.x, hero.z - world.giant.z) - 9) / 14)
     const base = state.pitch + 0.487 * fly - 0.145 * (1 - focus)
     const distance = indoors ? 8 : state.distance + fly * 45 + (1 - focus) * 7
-    const pitch = indoors ? 1.21 : state.flight ? base : clearance(state.yaw, base, distance, dt)
+    const pitch = indoors ? 1.21 : state.flight || play.focus ? base : clearance(state.yaw, base, distance, dt)
     view.orbit(
         hero.x,
         hero.y + (indoors ? 1 : Math.min(2.76, distance * 0.24) + 2.25 * (1 - focus)),
@@ -337,8 +339,12 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.draw(rocks, 2)
     }
     scenery()
-    if (gpu.visible(0, 4, -19, 5.6) && (depth || state.flight || !view.obstructs(0, -19, 3.2, distance))) {
-        gpu.draw(arch)
+    const gateView = play.focus?.site === northGate
+    if (depth || !gateView) {
+        if (gpu.visible(0, 4, -19, 10)) gpu.draw(watch)
+        if (gpu.visible(0, 4, -19, 5.6) && (depth || state.flight || !view.obstructs(0, -19, 3.2, distance))) {
+            gpu.draw(arch)
+        }
     }
     for (const h of houses) {
         const inside = Math.abs(hero.x - h.o.x) < 2.58 && Math.abs(hero.z - h.o.z + 2.38) < 2.58
@@ -357,6 +363,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         }
     }
     for (const o of world.trees) {
+        if (!depth && gateView && play.fight && o === play.oak) continue
         const near = level > 0 && (o.x - view.x) ** 2 + (o.z - view.z) ** 2 < (level === 2 ? 31 : 21) ** 2
         const b = near ? (canopies[o.kind] ?? trees[o.kind]) : trees[o.kind]
         if (!b || !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) || (!depth && view.obstructs(o.x, o.z, 2.45, distance))) {
@@ -440,6 +447,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         }
         const o = a.target
         if (
+            (gateView && !depth && o.z > hero.z && (Math.abs(o.x) < 4 || i === 35)) ||
             !gpu.visible(o.x, o.y + 0.9, o.z, 1.26) ||
             (!view.project(o.x, o.y + 0.9, o.z) && !depth) ||
             view.depth > 82 ||

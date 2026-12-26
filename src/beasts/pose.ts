@@ -105,9 +105,10 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
         r.segment(j + 3, 0, 0, 0, 1, s * 0.6 + shift * 0.45, hip, -0.34, kneeX, kneeY + step, kneeZ)
         r.segment(j + 4, 0, 0, 0, 1, kneeX, kneeY + step, kneeZ, s * 0.81, 0.25 + floor + step, footZ)
         joint(r, j + 5, s * 0.81, floor + step, footZ)
-        const sx = shift + s * 1.46 * Math.cos(yaw),
+        const spread = 1.5 + 0.24 * (lift + drop)
+        const sx = shift + s * spread * Math.cos(yaw),
             sy = ribs + 0.04 + 0.14 * s * swing,
-            sz = lean - s * 1.46 * Math.sin(yaw)
+            sz = lean - s * spread * Math.sin(yaw)
         const out = a.move === 'sweep' && s < 0
         const hook = a.move === 'scoop' && s > 0
         const hit = pounding || out || hook ? h : 0
@@ -117,16 +118,18 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
         const free = clamp(lift + hit + rub + reach + show + (out || hook ? w : 0))
         const handZ = 1.63 + 0.31 * sit
         const ground = land.height(body.x + s * 1.79, body.z + handZ) - body.y + 0.48
+        const arc = 4 * lift * (1 - lift)
         const x =
             s * 1.79 * (1 - free) +
-            s * (lift * 0.86 + hit * 0.53 + show * 0.43) +
+            s * (lift * 0.92 + hit * 0.91 + show * 0.79 - 0.32 * arc * (1 - h) ** 3) +
             (out ? -3.46 * w : hook ? 1.46 * w : 0) -
             0.67 * rub +
             (3.19 - 0.26 * pull) * reach
+        const contact = land.height(body.x + x, body.z + 3.03) - body.y
         const y =
             ground * (1 - free) +
             lift * 6.24 +
-            hit * (pounding ? 0.18 : hook ? 1.67 : 1.21) +
+            hit * (contact + (pounding ? 0.61 : hook ? 1.67 : 1.21)) +
             w * (out ? 3.78 : hook ? 1.84 : 0) +
             rub * (faceY + 0.27 + 0.25 * Math.sin(14 * t)) +
             reach * (2.32 - 0.24 * pull) +
@@ -134,6 +137,7 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
         const z =
             handZ * (1 - free) +
             lift * 1.57 +
+            arc * 1.14 +
             hit * 3.03 +
             w * (out ? 1.05 : hook ? 2.42 : 0) +
             rub * (faceZ + 0.63) +
@@ -148,9 +152,11 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
             dz = z - sz
         const len = Math.hypot(dx, dy, dz) || 1
         // Project the elbow pole into the plane normal to the shoulder-to-knuckle axis.
-        const px = s * (0.88 + lift),
-            py = 0.1 - lift - 0.62 * rub,
-            pz = -1 - 0.38 * reach
+        // Lead the overhead arc with the knuckles. Keep the elbows outside the
+        // shoulders as the wrists pass the face in both directions.
+        const px = s * (0.88 + lift + 1.8 * arc),
+            py = 0.1 - lift - 0.62 * rub + 3.5 * arc,
+            pz = -1 - 0.38 * reach + 0.87 * arc
         const k = (px * dx + py * dy + pz * dz) / (len * len)
         const ex = px - k * dx,
             ey = py - k * dy,

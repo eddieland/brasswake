@@ -107,11 +107,11 @@ export class Splats {
             }
             let x = Math.round(view.sx)
             let y = Math.round(view.sy)
-            if (o === hero) {
-                // Keep road damage below the fighter and clear of the two incoming fists.
-                view.project(o.x, o.y, o.z)
-                x -= 56
-                y = Math.min(view.height - 183, Math.round(view.sy) + 24)
+            if (hero && view.height >= 580) {
+                // Under each road health bar, leave the fighter and the changing wrist clear.
+                const side = o === hero ? -1 : 1
+                x = Math.round(view.width / 2) + side * (Math.min(182, Math.floor(view.width / 2) - 32) - m.offset)
+                y = 96
             } else if (m.offset) {
                 x += x + 84 > view.width ? -m.offset : m.offset
             }

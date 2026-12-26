@@ -255,7 +255,7 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
         if (site === gate && fight && fight.tick < 4) {
             text(
                 c,
-                'Wall watch · “Ring when the brass swings!”',
+                view.width < 520 ? '“Ring when the brass swings!”' : 'Wall watch · “Ring when the brass swings!”',
                 view.width / 2,
                 view.height < 500 ? 116 : 95,
                 '#ffe19a',
