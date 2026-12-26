@@ -23,7 +23,7 @@ if (!stage || !main) {
     throw new Error('Missing study')
 }
 document.body.className = `${look} ${scene}`
-const path = scene === 'quiet' ? '/' : `./${page}.html`
+const path = scene === 'quiet' ? '/' : `/workshop/${page}`
 stage.src = `${path}?menuPose=${scene}&skip&quality=high&people=350${night ? '&night' : ''}`
 
 const pin = `<svg class="pin" aria-hidden="true" viewBox="0 0 72 72">
