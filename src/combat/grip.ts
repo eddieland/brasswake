@@ -1,3 +1,5 @@
+import { tools } from '../actors.ts'
+import { Landing } from '../fall.ts'
 import { fabric } from '../materials.ts'
 import { gold, Mesh, oak, timber } from '../mesh.ts'
 
@@ -20,4 +22,11 @@ export function grip(bow: boolean) {
         m.box(0.28, -0.2, 0.09, 0.02, 0.13, 0.02, 0xa5fff9, 8)
     }
     return m
+}
+
+export const blade = new Landing(tools(4))
+export const bowGrip = new Landing(grip(true))
+export const rodGrip = new Landing(grip(false))
+export function held(tool: number) {
+    return tool === 4 ? blade : tool === 6 ? bowGrip : rodGrip
 }

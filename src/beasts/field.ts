@@ -228,7 +228,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             const a = focus
             a.active = false
             a.transfer = 0
-            a.hit = a.wind = a.fall = a.recoil = a.switchHands = 0
+            a.hit = a.wind = a.recoil = a.switchHands = 0
+            a.fellAt = undefined
             a.body.z = a.site.z
             a.body.y = land.height(a.body.x, a.body.z)
             hero.z = start(a.site)
@@ -329,7 +330,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
         a.switchHands = clamp((t - turnAt) * 3) * (1 - a.hit) * clamp((1.55 - t + turnAt) * 2.5)
         a.transfer = g.changed ? clamp((t - turnAt - 0.42) * 2.2) : 0
-        a.fall = right.hp ? 0 : clamp((t - ended) * 1.18)
+        a.fellAt = right.hp ? undefined : ended
         a.recoil = clamp(1 - (t - slashAt) * 4)
     }
     function update(t: number, dt: number) {

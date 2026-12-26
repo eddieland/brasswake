@@ -227,6 +227,9 @@ function animate(t: number, swing: number, dt: number) {
         0,
         playerBody,
         playerLook,
+        0,
+        false,
+        play.down,
     )
     if (!play.fight) {
         strike(hero, state.target, state.angle, state.tool, phase, t)

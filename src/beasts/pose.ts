@@ -1,10 +1,26 @@
+import { sleeve } from '../actors.ts'
+import { held } from '../combat/grip.ts'
+import { Landing } from '../fall.ts'
 import type { Land } from '../land.ts'
 import { clamp } from '../mesh.ts'
 import { bones } from '../motion.ts'
 import type { Rig } from '../motion.ts'
 import type { Thing } from '../world.ts'
+import { ape, fisher, toll } from './carving.ts'
+import type { Road } from './field.ts'
 import { bird, gate } from './road.ts'
 import type { Move, Site } from './road.ts'
+
+export const skins = { ape: new Landing(ape(true)), 2: new Landing(fisher()), 3: new Landing(toll()) }
+export const coats = { Pure: new Landing(sleeve(2)), Half: new Landing(sleeve(1)) }
+
+export function landPlayer(r: Rig, road: Road, land: Land) {
+    const fighter = road.fight?.left
+    if (fighter?.hp !== 0) return
+    const { hero, tool } = road.state
+    const coat = fighter.build === 'Pure' ? coats.Pure : coats.Half
+    coat.fall(r, road.down, held(tool), land, hero, -1)
+}
 
 export class Action {
     move: Move = 'sweep'
@@ -14,7 +30,7 @@ export class Action {
     transfer = 0
     wrists = new Float32Array(6)
     active = false
-    fall = 0
+    fellAt: number | undefined
     stride = 0
     glance = 0
     turn = 0
@@ -172,10 +188,12 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
     r.blend(16, 11, 5, a.transfer)
 }
 
-export function articulate(r: Rig, a: Action, t: number, land: Land) {
+export function articulate(r: Rig, a: Action, time: number, land: Land) {
+    let t = time
     const row = r.count++
     r.offset = row * bones * 12
     a.row = -row - 2
+    if (a.fellAt !== undefined) t = Math.min(t, a.fellAt + 0.6)
     if (a.site === gate) {
         gorilla(r, a, t, land)
     } else if (a.site === bird) {
@@ -209,8 +227,8 @@ export function articulate(r: Rig, a: Action, t: number, land: Land) {
         joint(r, 1, 0, 3.27, 0, swing)
         joint(r, 2, 0, 3.27, 0, swing + 0.23 * Math.sin(3.4 * t))
     }
-    if (a.fall > 0) {
-        r.fall(a.fall)
+    if (a.fellAt !== undefined) {
+        skins[a.site.id].fall(r, clamp((time - a.fellAt) * 1.18), undefined, land, a.body)
     }
 }
 

@@ -13,7 +13,7 @@ import type { Thing } from '../world.ts'
 import { gateCamera } from './camera.ts'
 import { ape } from './carving.ts'
 import { roadside } from './field.ts'
-import { articulate } from './pose.ts'
+import { articulate, landPlayer } from './pose.ts'
 
 const orders = new Map<number, Order>([
     [1, 'close'], [4, 'answer'], [6, 'flare'], [10, 'back'], [11, 'close'],
@@ -139,8 +139,8 @@ for (const wall of [false, true]) {
             frames++
             rig.count = 0
             const { hero } = state
-            rig.pose(state.step, -state.step, state.step, state.tool, road.phase, t, 0, 0, 0, playerBody)
-            if (road.down) rig.fall(road.down)
+            rig.pose(state.step, -state.step, state.step, state.tool, road.phase, t, 0, 0, 0, playerBody, 0, 0, false, road.down)
+            landPlayer(rig, road, world.land)
             for (const v of views) {
                 gateCamera(v.view, road)
                 v.draw(coat, hero, rig, true)

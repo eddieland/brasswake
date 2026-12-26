@@ -122,8 +122,8 @@ identified by their upper-arm joints. A forearm briefly covers much of one shoul
 
 | View and outcome       | Player | Screen-left shoulder | Right shoulder | Left fist | Right fist |
 | ---------------------- | -----: | -------------------: | -------------: | --------: | ---------: |
-| 1440 × 900, victory    |  50.7% |                 6.3% |           8.5% |     43.6% |      49.8% |
-| 1440 × 900, wall       | 100.0% |                 7.0% |          12.8% |     45.5% |      71.0% |
+| 1440 × 900, victory    |  50.7% |                 6.3% |           9.7% |     43.6% |      49.3% |
+| 1440 × 900, wall       |  98.1% |                 7.0% |          12.8% |     45.5% |      71.0% |
 | 390 × 844, victory     |  48.9% |                 5.9% |           8.8% |     42.3% |      48.6% |
 | 390 × 844, wall        | 100.0% |                 7.0% |          12.5% |     44.7% |      70.0% |
 
@@ -153,6 +153,15 @@ each size. Both creatures were drawn throughout. High peaked at 100 calls in the
 The callback measures simulation and submission with `performance.now()`. The interval is the difference between
 successive animation frame timestamps. The software renderer missed the 16.7 ms frame target by a wide margin.
 The shared host has no hardware graphics device. Sustained delivery on a phone and desktop still needs a device trace.
+
+## Ground contact
+
+Run `node --test src/fall.test.ts`. The test reads the final joint matrices and measures the distance from the
+paving to vertices and points along triangle edges. Across 61 poses per fall it checks the shortest and tallest
+residents in robes, mail and both road coats on the yard, slope and at the wall. The test fits a shield to the
+free hand alongside the blade. The bow and rod use the in-game models. At rest both a heel and the upper body
+must touch within 0.025 tiles. It also checks all three foes, including Brinehand across the crest, and replays
+Back through defeat at 60 Hz. The worst depth below ground over 4,736 poses was zero.
 
 ## Remaining rough edges
 

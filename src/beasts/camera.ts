@@ -24,7 +24,9 @@ export function gateCamera(view: View, road: Road) {
     const width = view.width / 2 - 14
     const front = (hero.z - mid) * view.co
     const rise = ape.y + 7.12 - height
-    const drop = height - hero.y + 0.18
+    // A fallen visitor follows the downhill paving all the way to the crown.
+    const slope = road.down ? Math.max(0, hero.y - road.ground(hero.z + 1.85)) : 0
+    const drop = height - hero.y + 0.18 + road.down * slope
     const top = front - 2.25 * view.co - 1.8 * Math.abs(view.si)
     const bottom = front + 0.65 + 1.67 * road.down
     const reach = front - 1.62 - 4.15 * Math.abs(view.si)

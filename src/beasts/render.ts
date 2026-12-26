@@ -1,28 +1,28 @@
-import { pose, sleeve } from '../actors.ts'
-import { grip } from '../combat/grip.ts'
+import { pose } from '../actors.ts'
+import { bowGrip, rodGrip } from '../combat/grip.ts'
 import type { Contacts } from '../contact.ts'
 import { clamp } from '../mesh.ts'
 import type { Rig } from '../motion.ts'
 import type { renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
 import { gateCamera } from './camera.ts'
-import { ape, cart, fisher, gull, outline, toll } from './carving.ts'
+import { ape, cart, gull, outline } from './carving.ts'
 import type { Road } from './field.ts'
-import { articulate, flight } from './pose.ts'
+import { articulate, coats, flight, landPlayer, skins } from './pose.ts'
 import { bird, gate } from './road.ts'
 
 export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, road: Road) {
-    const close = gpu.upload(ape(true), 1)
+    const close = gpu.upload(skins.ape.mesh, 1)
     const middle = gpu.upload(ape(false), 1)
     const far = gpu.upload(outline(), 1)
-    const wing = gpu.upload(fisher(), 1)
-    const frame = gpu.upload(toll(), 1)
+    const wing = gpu.upload(skins[2].mesh, 1)
+    const frame = gpu.upload(skins[3].mesh, 1)
     const wagon = gpu.upload(cart(), 1)
     const flock = gpu.upload(gull(), 6)
-    const bow = gpu.upload(grip(true), 3)
-    const rod = gpu.upload(grip(false), 1)
-    const pure = gpu.upload(sleeve(2), 1)
-    const mail = gpu.upload(sleeve(1), 1)
+    const bow = gpu.upload(bowGrip.mesh, 3)
+    const rod = gpu.upload(rodGrip.mesh, 1)
+    const pure = gpu.upload(coats.Pure.mesh, 1)
+    const mail = gpu.upload(coats.Half.mesh, 1)
     const { hero } = road.state
     function camera() {
         const a = road.focus
@@ -48,9 +48,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         v.orbit(o.x, (hero.y + o.y) * 0.5 + h + shake, z, s.yaw, pitch, d)
     }
     function animate(r: Rig, t: number) {
-        if (road.down) {
-            r.fall(road.down)
-        }
+        landPlayer(r, road, world.land)
         for (const a of road.actors) {
             const o = a.body
             a.row = 0
@@ -84,7 +82,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
                 for (let s = -1; s <= 1; s += 2) {
                     field.stamp(o.x + s * 0.8, o.z - 0.41, 0.25, 0.31, 0.7, 159)
                     const j = s < 0 ? 0 : 3
-                    if ((a.wrists[j + 1] ?? 1) < 0.68 && !a.fall) {
+                    if ((a.wrists[j + 1] ?? 1) < 0.68 && a.fellAt === undefined) {
                         field.stamp(o.x + (a.wrists[j] ?? 0), o.z + (a.wrists[j + 2] ?? 0), 0.23, 0.24, 0.63, 147)
                     }
                 }
