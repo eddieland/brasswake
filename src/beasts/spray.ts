@@ -3,14 +3,30 @@ import type { Road } from './field.ts'
 import type { Contest } from './road.ts'
 
 export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Contest) {
-    const o = road.focus?.body
-    if (!o) {
-        return
-    }
+    const actor = road.focus
+    if (!actor) return
+    const o = actor.body
     const { hero } = road.state
     const n = g.right.due - g.tick
     const wind = (2 - n + road.fraction) * 0.5
     if (wind > 0 && !road.result && g.move === 'toll') {
+        // The halo closes around the weight during the two warning ticks.
+        if (v.project(o.x + actor.clapperX, o.y + actor.clapperY, o.z + actor.clapperZ)) {
+            const radius = Math.max(12, (0.59 - 0.24 * wind) * v.f / v.depth)
+            c.beginPath()
+            c.arc(v.sx, v.sy, radius, 0, 2 * Math.PI)
+            for (let i = 0; i < 8; i++) {
+                const x = Math.cos(i * Math.PI / 4), y = Math.sin(i * Math.PI / 4)
+                c.moveTo(v.sx + x * (radius + 3), v.sy + y * (radius + 3))
+                c.lineTo(v.sx + x * (radius + 9), v.sy + y * (radius + 9))
+            }
+            c.lineWidth = 5
+            c.strokeStyle = '#511e0f'
+            c.stroke()
+            c.lineWidth = 2.5
+            c.strokeStyle = wind > 0.5 ? '#fffbd5' : '#ffbf38'
+            c.stroke()
+        }
         // The echo crosses the gap and reaches the player's feet on the due tick.
         const z = o.z + (hero.z - o.z) * wind
         if (v.project(o.x, road.ground(z) + 0.15, z)) {

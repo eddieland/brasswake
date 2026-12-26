@@ -6,7 +6,7 @@ import { clamp } from '../mesh.ts'
 import { bones } from '../motion.ts'
 import type { Rig } from '../motion.ts'
 import type { Thing } from '../world.ts'
-import { ape, fisher, toll } from './carving.ts'
+import { ape, clapperLength, fisher, toll } from './carving.ts'
 import type { Road } from './field.ts'
 import { bird, gate } from './road.ts'
 import type { Move, Site } from './road.ts'
@@ -25,6 +25,9 @@ export function landPlayer(r: Rig, road: Road, land: Land) {
 export class Action {
     move: Move = 'sweep'
     wind = 0
+    clapperX = 0
+    clapperY = 0
+    clapperZ = 0
     hit = 0
     switchHands = 0
     transfer = 0
@@ -223,9 +226,18 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
         }
     } else {
         joint(r, 0, 0, 0, 0)
-        const swing = Math.sin(1.7 * t) * 0.09 + 0.79 * a.wind - 0.63 * a.hit
-        joint(r, 1, 0, 3.27, 0, swing)
-        joint(r, 2, 0, 3.27, 0, swing + 0.23 * Math.sin(3.4 * t))
+        // Draw the weight out towards the visitor. Hold it clear of the
+        // stone until the downswing, then let it strike the opposite lip.
+        const sway = 1 - Math.max(a.wind, a.hit)
+        const swing = Math.sin(1.7 * t) * 0.09 * sway - 0.65 * a.wind + 0.58 * a.hit
+        const clapper = swing + 0.23 * (Math.sin(3.4 * t) * sway - a.wind + a.hit)
+        const yaw = -0.64, pivot = 3.27
+        joint(r, 1, 0, pivot, 0, swing, yaw)
+        joint(r, 2, 0, pivot, 0, clapper, yaw)
+        const reach = -clapperLength * Math.sin(clapper)
+        a.clapperX = reach * Math.sin(yaw)
+        a.clapperY = pivot - clapperLength * Math.cos(clapper)
+        a.clapperZ = reach * Math.cos(yaw)
     }
     if (a.fellAt !== undefined) {
         skins[a.site.id].fall(r, clamp((time - a.fellAt) * 1.18), undefined, land, a.body)

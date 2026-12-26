@@ -230,6 +230,7 @@ export function fisher() {
     }
     return m
 }
+export const clapperLength = 2.68
 export function toll() {
     const m = new Mesh()
     m.surface = fabric.stone
@@ -255,8 +256,9 @@ export function toll() {
     m.tube([0, -0.5, 0], [0, -0.1, 0], 0.16, 0.19, iron)
     m.tube([0, -2.17, 0], [0, -2.04, 0], 1.01, 1.01, ivory, 10)
     m.bone = 2
-    m.tube([0, -1.94, 0], [0, -2.55, 0], 0.155, 0.23, iron)
-    m.tube([0, -2.55, 0], [0, -2.82, 0], 0.28, 0.124, gold)
+    const top = -clapperLength + 0.16
+    m.tube([0, -1.94, 0], [0, top, 0], 0.135, 0.18, iron)
+    m.tube([0, top, 0], [0, -clapperLength - 0.16, 0], 0.31, 0.22, 0xffc23c)
     return m
 }
 export function cart() {

@@ -50,8 +50,9 @@ misses at the cart (his tile 4), the cart flips, six gulls scatter and a shower 
 That works once. Back too soon and he can follow. Close again to make room for another retreat.
 
 Sievewing hops back before fanning salt across every tile except the nearest one. Close under her wings, then watch for
-the beak. Ninth Toll reaches the entire road. Eat while hurt on the exact tick of a toll and the shrine accepts the roll
-in payment. Eating early spends bread without settling the toll.
+the beak. Ninth Toll reaches the entire road. The shrine raises its clapper into view two ticks before the toll.
+A ring closes around the weight and turns from gold to white on the last tick. Eat while hurt on the exact tick of
+a toll and the shrine accepts the roll in payment. Eating early spends bread without settling the toll.
 
 The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. Same rolls immediately
 replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. **Leave fight** or Escape
@@ -103,7 +104,8 @@ so flat terrain can be culled sooner.
 The old camera climbed above the gate when Back pushed it into the building. The gate view now looks along the road.
 It fits the full overhead arc, side reach and falling player. Drag and zoom are bounded while inspecting or fighting
 Brinehand. The arch and watchtowers still cast shadows. The oak fades out over 0.45 seconds when combat starts
-and fades back in when it ends. Its shadow stays. Damage numbers sit under the two health bars so a hit cannot hide the player or the wrist exchange.
+and fades back in when it ends. Its shadow stays. Damage numbers sit under the two health bars so a hit cannot hide the player
+or the wrist exchange.
 
 [Long sweep](road/sweep.jpg) · [Two fists at the wall](road/wall-fists.jpg) · [Impact at the wall](road/wall-impact.jpg)
 · [Changing wrists after the cart tips](road/change.jpg)
@@ -165,5 +167,5 @@ Back through defeat at 60 Hz. The worst depth below ground over 4,736 poses was 
 
 ## Remaining rough edges
 
-The shrine clapper is hard to read against the stone. The crowd can stipple between detail levels. The high guard briefly hides most of one upper arm behind the forearm. The falling
-fighter still moves as one piece.
+The crowd can stipple between detail levels. The high guard briefly hides most of one upper arm behind the
+forearm. The falling fighter relaxes the stance but still tips backwards as a unit.
