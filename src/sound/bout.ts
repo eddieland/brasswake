@@ -1,3 +1,4 @@
+import { flareCharge, rollHealth } from '../combat/bout.ts'
 import type { Blow, Bout, Fighter, Order } from '../combat/bout.ts'
 import { note } from './mix.ts'
 import type { Note } from './mix.ts'
@@ -69,10 +70,10 @@ export function fightBeat(game: Bout, result?: Exchange, plan: Order = 'wait', a
     } else if (b.weapon === 'Hoof' && b.due - beat === 2) {
         events.push(note('rise', 'warning', 0.113))
     }
-    if (a.charge === 3 && !a.armed) {
+    if (a.charge === flareCharge && !a.armed) {
         events.push(note('charge', 'ready', 0.205))
     }
-    if (a.food && a.max - a.hp >= 8) {
+    if (a.food && a.max - a.hp >= rollHealth) {
         events.push(note('bread', 'ready', 0.237))
     }
     return events

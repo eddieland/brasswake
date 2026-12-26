@@ -1,6 +1,6 @@
 # Bellwick, twelve in a line
 
-Open `/workshop/figures.html`. Body changes the measurements independently of the clothes. Hands selects an idle gesture. A
+Open `/workshop/figures`. Body changes the measurements independently of the clothes. Hands selects an idle gesture. A
 weapon, carrier or basket takes precedence. Scrub Tick to check a contact pose or drag the figure to see the other side.
 In town the player wears the red and gold device. The crossing uses the travelling coat.
 

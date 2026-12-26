@@ -35,13 +35,35 @@ export type Rival = keyof typeof rivals
 export function edge(a: keyof typeof arms, b: keyof typeof arms) {
     return arms[a].beats === b ? 1 : arms[b].beats === a ? -1 : 0
 }
+// Road opponents can change striking distance and weight between windups.
+export interface Stroke {
+    reach: number
+    low: number
+    spread: number
+    speed: number
+    minimum?: number
+}
+export const readyRolls = 2
+export const rollHealth = 8
+export const flareCharge = 3
+const flareBonus = 5
+export const health = (build: Build) => 30 + builds[build].defense / 2
+
+export function maxDamage(a: Fighter) {
+    return baseDamage(a) + stroke(a).spread - 1 + (a.armed ? flareBonus : 0)
+}
+export function baseDamage(a: Fighter) {
+    return stroke(a).low + Math.floor(skill(a) / 10)
+}
 export function fighter(home: keyof typeof arms, build: Build, tile: number) {
     const beast = arms[home].beats === ''
     const stats = builds[build]
-    const max = home === 'Peck' ? 23 : home === 'Claw' ? 44 : beast ? 55 : 30 + stats.defense / 2
+    const max = home === 'Peck' ? 23 : home === 'Claw' ? 44 : beast ? 55 : health(build)
     return {
         home,
         beast,
+        stroke: undefined as Stroke | undefined,
+        level: stats.skill,
         second: false,
         openUntil: 0,
         build,
@@ -54,7 +76,7 @@ export function fighter(home: keyof typeof arms, build: Build, tile: number) {
         bells: stats.bells,
         muted: false,
         chase: false,
-        food: beast ? 0 : 2,
+        food: beast ? 0 : readyRolls,
         charge: 0,
         armed: false,
         stance: 'Practice' as Stance,
@@ -69,7 +91,7 @@ export function skill(a: Fighter) {
     if (a.beast) {
         return a.home === 'Peck' ? 10 : 30
     }
-    return a.weapon === a.home ? builds[a.build].skill : builds[a.build].other
+    return a.weapon === a.home ? a.level : builds[a.build].other
 }
 export function accuracy(a: Fighter, b: Fighter) {
     return clamp(
@@ -81,8 +103,11 @@ export function accuracy(a: Fighter, b: Fighter) {
 export function distance(a: Fighter, b: Fighter) {
     return Math.abs(a.tile - b.tile)
 }
+export function stroke(a: Fighter): Stroke {
+    return a.stroke ?? arms[a.weapon]
+}
 export function until(a: Fighter, b: Fighter, beat: number) {
-    return Math.max(1, a.due - beat, distance(a, b) - arms[a.weapon].reach)
+    return Math.max(1, a.due - beat, distance(a, b) - stroke(a).reach)
 }
 export function counter(weapon: keyof typeof arms): Style {
     return weapon === 'Blade' ? 'Spark' : weapon === 'Spark' ? 'Bow' : 'Blade'
@@ -90,16 +115,16 @@ export function counter(weapon: keyof typeof arms): Style {
 export function timer(a: Fighter, b: Fighter, beat: number): Order {
     const incoming = until(b, a, beat) === 1
     const ready = until(a, b, beat) === 1
-    if (a.food && a.hp <= a.max - 8 && (a.hp <= 13 || (!ready && !incoming))) {
+    if (a.food && a.hp <= a.max - rollHealth && (a.hp <= 13 || (!ready && !incoming))) {
         return 'eat'
     }
     if (ready && a.chase && a.weapon === 'Blade') {
         return 'close'
     }
-    if (incoming && !a.muted && a.bells && a.weapon === a.home && distance(a, b) <= arms[a.weapon].reach + 1) {
+    if (incoming && !a.muted && a.bells && a.weapon === a.home && distance(a, b) <= stroke(a).reach + 1) {
         return 'answer'
     }
-    if (!a.armed && a.charge === 3) {
+    if (!a.armed && a.charge === flareCharge) {
         return 'flare'
     }
     if (a.build === 'Round' && !b.beast && edge(a.weapon, b.weapon) !== 1 && (ready || incoming)) {
@@ -114,9 +139,9 @@ export function timer(a: Fighter, b: Fighter, beat: number): Order {
 function prepare(a: Fighter, order: Order, beat: number) {
     if (order === 'eat' && a.food && a.hp < a.max) {
         a.food--
-        a.hp = Math.min(a.max, a.hp + 8)
+        a.hp = Math.min(a.max, a.hp + rollHealth)
         a.due = Math.max(beat, a.due) + 1
-    } else if (order === 'flare' && a.charge === 3) {
+    } else if (order === 'flare' && a.charge === flareCharge) {
         a.armed = true
     } else if (order === 'Blade' || order === 'Spark' || order === 'Bow') {
         a.weapon = order
@@ -129,24 +154,24 @@ function movement(a: Fighter, gap: number, order: Order) {
     if (order === 'close') {
         return 1
     }
-    return gap > arms[a.weapon].reach ? 1 : 0
+    return gap > stroke(a).reach ? 1 : 0
 }
 export type Contact = 'Parry' | 'Dodge' | 'Clang' | 'Hit' | 'Short' | 'Hush' | ''
 function swing(a: Fighter, b: Fighter, beat: number, order: Order, gap: number) {
     const ready = a.due <= beat
-    const reach = arms[a.weapon].reach
+    const reach = stroke(a).reach
     const ringing = order === 'answer' && a.bells > 0 && !a.muted && a.weapon === a.home
     if (ringing) {
         a.bells--
         a.muted = true
     }
-    const inside = distance(a, b) <= reach
-    const attempt = ready && (gap <= reach || inside)
+    const inside = distance(a, b) <= reach && distance(a, b) >= (a.stroke?.minimum ?? 0)
+    const attempt = ready && (gap <= reach || inside || Boolean(a.stroke))
     return { attempt, ringing, inside, first: false, flare: false, damage: 0, contact: '' as Contact }
 }
 export type Blow = ReturnType<typeof swing>
 function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hit: number, weight: number) {
-    const spec = arms[a.weapon]
+    const spec = stroke(a)
     if (own.ringing && !own.first) {
         own.contact = 'Hush'
     }
@@ -160,6 +185,8 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
     }
     a.used[a.weapon]++
     own.flare = a.armed
+    // Resolve the current stroke before the latch changes from Claw to Crush or back.
+    const low = baseDamage(a)
     const chance = accuracy(a, b)
     if (a.weapon === 'Peck') {
         a.due = beat + (a.second ? 4 : 1)
@@ -173,7 +200,7 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
         a.weapon = 'Claw'
         a.due = beat + 4
     } else if (!a.beast) {
-        a.charge = a.armed ? 0 : Math.min(3, a.charge + 1)
+        a.charge = a.armed ? 0 : Math.min(flareCharge, a.charge + 1)
         a.armed = false
     }
     if (!own.inside) {
@@ -184,7 +211,7 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
         own.contact = b.weapon === 'Blade' ? 'Parry' : b.defense > 0 ? 'Clang' : 'Dodge'
     } else {
         own.contact = 'Hit'
-        own.damage = spec.low + Math.floor(skill(a) / 10) + Math.floor(weight * spec.spread) + (own.flare ? 5 : 0)
+        own.damage = low + Math.floor(weight * spec.spread) + (own.flare ? flareBonus : 0)
         a.hits++
         if (a.stance === 'Guard' && a.build === 'Round') {
             a.practice.Defense++
@@ -218,10 +245,13 @@ export function bout(style: Style, build: Build, name: Rival, seed: number) {
     const foe = rivals[name]
     const left = fighter(style, build, 2)
     const right = fighter(foe.style, foe.build, 5)
-    // Four draws per tick, even on quiet ticks. A changed order cannot shift the opponent's dice.
-    const random = dice(seed)
     // A second archer at the rail races for the same prize. Separate rolls preserve the solo fight's dice.
     const guest = name === 'Prize bout' ? fighter('Bow', 'Round', 3) : undefined
+    return exchange(left, right, seed, guest)
+}
+export function exchange(left: Fighter, right: Fighter, seed: number, guest?: Fighter) {
+    // Four draws per tick, even on quiet ticks. A changed order cannot shift the opponent's dice.
+    const random = dice(seed)
     const outsider = dice(seed ^ 0x71dc)
     let points = 0
     let beat = 0
@@ -253,7 +283,7 @@ export function bout(style: Style, build: Build, name: Rival, seed: number) {
             points += Math.min(shot.damage, right.hp)
             right.hp = Math.max(0, right.hp - shot.damage)
         }
-        return { a, b, beat, shot }
+        return { a, b, beat, tick: beat, shot }
     }
     return {
         left,
@@ -265,6 +295,9 @@ export function bout(style: Style, build: Build, name: Rival, seed: number) {
         step,
         preview(one: Order, two: Order) {
             return declare({ ...left }, { ...right }, one, two, beat + 1, yielded)
+        },
+        get tick() {
+            return beat
         },
         get beat() {
             return beat

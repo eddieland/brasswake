@@ -93,7 +93,7 @@ export class Splats {
             }
         }
     }
-    draw(c: CanvasRenderingContext2D, view: View, t: number) {
+    draw(c: CanvasRenderingContext2D, view: View, t: number, hero?: Thing) {
         let prevX = -200,
             prevY = -200
         for (let i = 0; i < this.marks.length; i++) {
@@ -106,8 +106,13 @@ export class Splats {
                 continue
             }
             let x = Math.round(view.sx)
-            const y = Math.round(view.sy)
-            if (m.offset) {
+            let y = Math.round(view.sy)
+            if (hero && view.height >= 580) {
+                // Under each road health bar, leave the fighter and the changing wrist clear.
+                const side = o === hero ? -1 : 1
+                x = Math.round(view.width / 2) + side * (Math.min(182, Math.floor(view.width / 2) - 32) - m.offset)
+                y = 96
+            } else if (m.offset) {
                 x += x + 84 > view.width ? -m.offset : m.offset
             }
             if (Math.abs(x - prevX) < 56 && Math.abs(y - prevY) < 56) {

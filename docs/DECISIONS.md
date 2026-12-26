@@ -59,5 +59,10 @@ wins. A test comparing alternatives still needs its original controls.
   work, ambience and fight cues share one output and mute switch per game. Keep the menu draft’s common `src/knock.ts`
   location. A press seats an order. Only resolution spends a bell. Combat supplies one exchange per tick and the scene
   continues its own animation. The west road waits for the walk home after a fall.
-
-The bodies and beasts drafts are still separate. See [the patch command](../AGENTS.md#incoming-patches).
+- **Eight builds.** The new measurements follow each resident through the distance bands and each fighter through
+  their portraits and sleeves. Keep the booked seating plan, post bag, island arrivals and yard spectators. Draw a
+  build from its own random stream so a change to someone's height preserves their route and clothes.
+- **North road.** Keep the town clock, controls, map, menu pictures and mixer. The yard owns reach, damage, dice,
+  food, bells, charge and order resolution. Each site supplies its own moves and local consequences, including the salt
+  cart and toll. The arch and towers still cast shadows when the gate camera cuts through them. Fit the reach of both
+  arms and a falling visitor above the controls. [Measurements and playthroughs](BEASTS.md).

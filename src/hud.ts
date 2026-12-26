@@ -3,7 +3,9 @@ import { brass, dark, disk } from './art.ts'
 import type { Input } from './input.ts'
 import { workshop } from './knock.ts'
 import { east, places, south } from './land.ts'
-import type { Game } from './life.ts'
+import type { Road } from './beasts/field.ts'
+import { trophy } from './beasts/prizes.ts'
+import { encounters } from './beasts/road.ts'
 import { itemNames } from './life.ts'
 import { gate } from './menus/gate.ts'
 import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
@@ -49,6 +51,10 @@ function atlas(world: World) {
     for (const o of world.trees) {
         disk(c, o.x, o.z, 1.08, '#354e1c')
     }
+    for (const site of encounters) {
+        disk(c, site.x, site.z, 1.85, '#3a1c0c')
+        disk(c, site.x, site.z, 1.25, '#ffc64b')
+    }
     return page
 }
 const items: Icon[] = ['axe', 'fishing', 'pick', 'horn', 'wood', 'fish', 'ore', 'brooch', 'apple']
@@ -68,7 +74,7 @@ export function hud(
     ink: HTMLCanvasElement,
     v: View,
     world: World,
-    play: Game,
+    play: Road,
     ui: Input,
     song: ReturnType<typeof music>,
     counts: { triangles: number; calls: number; passes: number; bytes: number },
@@ -241,7 +247,28 @@ export function hud(
         })
         legend.append(destination)
     }
-    const atlasPanel = panel('World map', sheet, legend)
+    const trail = document.createElement('div')
+    trail.className = 'bw-row'
+    for (const a of play.actors) {
+        const stop = button(a.site.kind)
+        stop.addEventListener('click', () => {
+            play.use(a.body)
+            close()
+        })
+        trail.append(stop)
+    }
+    const route = document.createElement('p')
+    route.textContent = 'North gate · Walk the salt road. Bellwick returns to the market.'
+    const atlasPanel = panel('World map', sheet, route, trail, legend)
+    const gateSign = button('North gate · Giant ape', 'bell')
+    gateSign.id = 'north-gate'
+    gateSign.addEventListener('click', () => {
+        const first = play.actors[0]
+        if (!first) return
+        song.unlock()
+        play.use(first.body)
+    })
+    root.append(gateSign)
     const stats = document.createElement('div')
     const weather = button('Change sky')
     const cycle = button('Day / night')
@@ -368,11 +395,19 @@ export function hud(
             grid.replaceChildren()
             for (let i = 0; i < bagSize; i++) {
                 const n = state.bag[i] ?? 0
-                const title = itemNames[i] ?? 'Empty place'
+                const prize = encounters[i - itemNames.length]
+                const title = itemNames[i] ?? prize?.prize ?? 'Empty place'
                 const key = slot(n ? title : 'Empty place', n ? items[i] : undefined, n > 1 ? n : undefined)
                 key.disabled = !n
                 if (n) {
-                    const note = descriptions[i] ?? ''
+                    if (prize) {
+                        const art = document.createElement('canvas')
+                        art.width = art.height = 30
+                        art.setAttribute('aria-hidden', 'true')
+                        trophy(pen(art), i - itemNames.length, 14, 14)
+                        key.prepend(art)
+                    }
+                    const note = descriptions[i] ?? prize?.note ?? ''
                     identify(key, title, note, true)
                     key.addEventListener('click', () => {
                         if (song.enabled()) {
@@ -396,7 +431,9 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 k.setAttribute('aria-pressed', String(quality.manual === i - 1))
             }
         }
-        const line = t < state.end ? state.line : ''
+        const line = play.destination
+            ? `Walking to ${play.destination.name} · ${play.destination.kind}`
+            : t < state.end ? state.line : ''
         if (toast.textContent !== line) {
             toast.textContent = line
         }
@@ -489,13 +526,23 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 }
             }
         }
-        sign.hidden = dock.hidden = state.flight
+        root.hidden = Boolean(play.fight)
+        if (play.fight) return
+        gateSign.hidden = state.flight || state.walking || ui.menu || ui.open !== -1 ||
+            state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
+            v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160
+        if (!gateSign.hidden) {
+            gateSign.style.left = `${Math.round(v.sx - (v.sx > 320 && w > 760 ? 188 : 0))}px`
+            gateSign.style.top = `${Math.max(w < 600 ? 174 : 92, Math.round(v.sy))}px`
+        }
+        sign.hidden = state.flight
+        dock.hidden = state.flight || (Boolean(play.seen) && ui.open === -1)
         intro.hidden = !state.flight || t > 6.5
         skip.hidden = !state.flight
         if (state.flight) {
             return
         }
-        speech(t)
+        if (!play.focus) speech(t)
         drawer(t, day)
         mapView()
         const elapsed = t - ui.cross

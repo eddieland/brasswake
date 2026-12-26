@@ -325,11 +325,12 @@ export function fragments(tool: number) {
     }
     return m
 }
-export function tools() {
+export function tools(only = 0) {
     const m = new Mesh()
     m.part = 3
     m.bone = 13
     for (let i = 1; i <= 5; i++) {
+        if (only && i !== only) continue
         m.dye = 8 + i
         m.surface = fabric.plank
         m.box(0.28, i === 4 ? 0.59 : 0.14, 0.092, 0.047, i === 4 ? 0.34 : 0.831, 0.048, timber)

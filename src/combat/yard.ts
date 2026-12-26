@@ -1,7 +1,8 @@
-import { figure, fragments, pose, tools } from '../actors.ts'
+import { figure, fragments, pose } from '../actors.ts'
 import { measure, playerBody, visitorBody } from '../bodies.ts'
 import { Contacts } from '../contact.ts'
 import { beatSec } from '../clock.ts'
+import { Landing } from '../fall.ts'
 import { Lights } from '../lights.ts'
 import { wall } from '../masonry.ts'
 import { fabric } from '../materials.ts'
@@ -15,6 +16,7 @@ import { banner, door, house, lamp } from '../town.ts'
 import { tree } from '../wild.ts'
 import { thing } from '../world.ts'
 import type { Blow, Bout, Fighter } from './bout.ts'
+import { blade, bowGrip, held, rodGrip } from './grip.ts'
 import { kilnRam, fenLatch, pincer, maltRook, feathers } from './quarry.ts'
 
 const spacing = 1.29
@@ -86,26 +88,6 @@ function scenery() {
     return m
 }
 
-// Both grips share the resident's weapon joint. Give the bow a bent stave and the rod a hot glass tip.
-function grip(bow: boolean) {
-    const m = new Mesh()
-    m.bone = 13
-    m.surface = fabric.plank
-    if (bow) {
-        for (const s of [-1, 1]) {
-            m.tube([0.28, 0.79, 0.092], [0.28, 0.79 + s * 0.42, 0.12], 0.039, 0.033, oak)
-            m.tube([0.28, 0.79 + s * 0.42, 0.12], [0.28, 0.79 + s * 0.74, 0.32], 0.034, 0.017, 0xffc666)
-            m.tube([0.28, 0.79 + s * 0.74, 0.32], [0.28, 0.79, 0.42], 0.008, 0.008, 0xffecc7, 3)
-        }
-    } else {
-        m.tube([0.28, 1.55, 0.09], [0.28, 0.18, 0.09], 0.038, 0.03, timber)
-        m.surface = fabric.metal
-        m.box(0.28, 0.13, 0.09, 0.24, 0.09, 0.24, gold, 0.61)
-        m.box(0.28, -0.07, 0.09, 0.16, 0.2, 0.16, 0x3adfda, 1.28)
-        m.box(0.28, -0.2, 0.09, 0.02, 0.13, 0.02, 0xa5fff9, 8)
-    }
-    return m
-}
 function model(b: Batch, x: number, y: number, z: number, yaw: number, size: number, tilt = 0, age = 0) {
     const i = b.size++ * 12
     b.data[i] = x
@@ -149,13 +131,17 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
     const rig = new Rig()
     const lane = gpu.upload(scenery())
     const treeBatch = gpu.upload(tree(0, true), 5)
-    const crowd = gpu.upload(figure(0, true), 12)
-    const mage = gpu.upload(figure(1, true), 2)
-    const mail = gpu.upload(figure(2, true), 2)
-    const guard = gpu.upload(figure(3, true), 2)
-    const knife = gpu.upload(tools(), 2)
-    const bow = gpu.upload(grip(true), 2)
-    const rod = gpu.upload(grip(false), 2)
+    function suit(style: number) {
+        const landing = new Landing(figure(style, true))
+        return { landing, batch: gpu.upload(landing.mesh, style ? 2 : 12) }
+    }
+    const crowd = suit(0)
+    const mage = suit(1)
+    const mail = suit(2)
+    const guard = suit(3)
+    const knife = gpu.upload(blade.mesh, 2)
+    const bow = gpu.upload(bowGrip.mesh, 2)
+    const rod = gpu.upload(rodGrip.mesh, 2)
     const sparks = gpu.upload(fragments(4), 2)
     const ram = gpu.upload(kilnRam(), 1)
     const latch = gpu.upload(fenLatch(), 1)
@@ -244,7 +230,7 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
         const jab = action ? 0.124 * (1 - clamp(age / 0.26)) : 0
         p.drop = f.hp ? 0 : clamp(age * 2.85)
         p.target.x = p.x + p.dir * (jab - recoil - 0.46 * p.drop)
-        p.target.y = 0.05 + 0.21 * p.drop
+        p.target.y = 0.05
         p.target.z = 0
         const wind = p.telegraph && remaining < 0.405
         const parry = received?.contact === 'Parry' && !action && age < 0.32
@@ -255,12 +241,17 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
               : 0
         const step = 0.68 * p.travel * (p.from > p.x ? 1 : -1)
         p.tool = f.weapon === 'Blade' ? 4 : f.weapon === 'Bow' ? 6 : 5
-        p.row = rig.pose(step, 0, 0, parry ? 6 : p.tool, phase, now, 0, p.travel, 0, p === a ? playerBody : visitorBody)
-        // Rotate the full joint palette around the planted heel, including the weapon and cloth.
-        if (p.drop && !f.beast) {
-            rig.fall(p.drop)
+        const body = p === a ? playerBody : visitorBody
+        p.row = rig.pose(step, 0, 0, parry ? 6 : p.tool, phase, now, 0, p.travel, 0, body, 0, 0, false, p.drop)
+        if (!f.hp && !f.beast) {
+            outfit(p, f).landing.fall(rig, p.drop, held(p.tool))
         }
         field.stamp(p.target.x, 0, 0.17, 0.19, 0.51, 172)
+    }
+    function outfit(p: Actor, f: Fighter) {
+        if (f.build === 'Round') return p === a ? guard : mail
+        if (f.build === 'Half') return mail
+        return f.home === 'Spark' ? mage : crowd
     }
     function player(p: Actor, f: Fighter) {
         const x = p.target.x
@@ -314,16 +305,7 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
                 1.66 * big + (open ? -0.42 : -0.19),
             )
         } else {
-            const body =
-                f.build === 'Round'
-                    ? p === a
-                        ? guard
-                        : mail
-                    : f.build === 'Half'
-                      ? mail
-                      : f.home === 'Spark'
-                        ? mage
-                        : crowd
+            const body = outfit(p, f).batch
             const tool = f.weapon === 'Blade' ? knife : f.weapon === 'Bow' ? bow : rod
             const coat = f.home === 'Blade' ? 0xd84221 : f.home === 'Bow' ? 0x16826a : 0x7642c0
             const skin = p === a ? 0xe3aa75 : 0xb97c54
@@ -357,7 +339,7 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
         for (let i = 0; i < fans.length; i++) {
             const x = fans[i] ?? 0
             pose(
-                crowd,
+                crowd.batch,
                 x,
                 0,
                 -2.69 - 0.25 * Math.sin(i * 3.84),
@@ -374,15 +356,15 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
             )
         }
         if (game.guest) {
-            pose(mail, visitorX, 0.03, -1.33, 1.18, 0x13745c, 0x404346, 0xb97c54, 0x422413, visitorRow, 0, 0, 2, 23)
+            pose(mail.batch, visitorX, 0.03, -1.33, 1.18, 0x13745c, 0x404346, 0xb97c54, 0x422413, visitorRow, 0, 0, 2, 23)
             pose(bow, visitorX, 0.03, -1.33, 1.18, 0x13745c, 0x404346, 0xb97c54, 0x422413, visitorRow, 0, 0, 26, 23)
         }
         player(a, game.left)
         player(b, game.right)
-        gpu.draw(crowd, 1)
-        gpu.draw(guard, 1)
-        gpu.draw(mage, 1)
-        gpu.draw(mail, 1)
+        gpu.draw(crowd.batch, 1)
+        gpu.draw(guard.batch, 1)
+        gpu.draw(mage.batch, 1)
+        gpu.draw(mail.batch, 1)
         gpu.draw(knife, 1)
         gpu.draw(bow, 1)
         gpu.draw(rod, 1)

@@ -1,3 +1,4 @@
+import { beatSec } from './clock.ts'
 import { standard } from './bodies.ts'
 import { clamp } from './mesh.ts'
 
@@ -6,7 +7,7 @@ import { clamp } from './mesh.ts'
 type Key = [number, number, number, number, number, number]
 const times = [0, 0.21, 0.32, 0.46, 0.53, 0.64, 0.8, 1]
 export const impact = 0.46
-export const period = 0.9
+export const period = beatSec * 1.5
 const ready: Key = [1.09, 0.43, 0.64, 0, 0, 0.03]
 const chop: Key = [1.05, 0.45, 1.87, 0.096, -0.28, 0.21]
 const mine: Key = [0.94, 0.45, 2.09, 0.12, -0.07, 0.28]
@@ -198,19 +199,26 @@ export class Rig {
     fall(amount: number) {
         // Pivot around the heel, leaving room for the shoulder blades at rest.
         const tilt = amount * amount * 1.466
-        const c = Math.cos(tilt),
-            s = Math.sin(tilt)
-        for (let j = this.offset; j < this.offset + stride; j += 12) {
-            for (let i = j + 4; i < j + 8; i++) {
-                const y = this.data[i] ?? 0,
-                    z = this.data[i + 4] ?? 0
-                this.data[i] = y * c + z * s
-                this.data[i + 4] = z * c - y * s
-            }
-            this.data[j + 7] = (this.data[j + 7] ?? 0) - 0.092 * s
-        }
-        // The lifted root in the yard and on the island leaves this much room for loose cloth.
+        this.tip(tilt, 0, -0.092 * Math.sin(tilt))
+        // The island and figure study raise the root separately.
         this.data[this.offset + traitsRow * 12 + 4] = -0.197 * amount
+    }
+    // Rotate the palette as a unit. The traits row is data, not a joint.
+    tip(tilt: number, bank: number, rise: number) {
+        const c = Math.cos(tilt), s = Math.sin(tilt)
+        const u = Math.cos(bank), v = Math.sin(bank)
+        const d = this.data
+        for (let j = this.offset; j < this.offset + stride; j += 12) {
+            if (j === this.offset + traitsRow * 12) continue
+            for (let i = j; i < j + 4; i++) {
+                const x = d[i] ?? 0, y = d[i + 4] ?? 0, z = d[i + 8] ?? 0
+                const high = y * c + z * s
+                d[i] = x * u - high * v
+                d[i + 4] = x * v + high * u
+                d[i + 8] = z * c - y * s
+            }
+            d[j + 7] = (d[j + 7] ?? 0) + rise
+        }
     }
     pose(
         step: number,
@@ -226,7 +234,19 @@ export class Rig {
         look = 0,
         gesture = 0,
         dairy = false,
+        fall = 0,
     ) {
+        // Release the fighting stance before the shoulders land. Both hands
+        // and the grip still use the same sampled key throughout the fall.
+        const brace = 1 - clamp(fall * 1.5)
+        if (fall) {
+            phase *= brace
+            step *= brace
+            left *= brace
+            right *= brace
+            trail *= brace
+            turn *= brace
+        }
         const row = this.count++
         this.offset = row * stride
         this.sample(tool, phase)
@@ -354,7 +374,7 @@ export class Rig {
             const hip = side * 0.102
             const relaxed = side * support < 0 ? rest : 0
             const ankleY = 0.112 + (0.145 - 0.048 * body.weight) * Math.max(0, -step * side)
-            const ankleZ = sit ? 0.487 : strike ? 0.235 * side : -sweep * side + relaxed * 0.044
+            const ankleZ = sit ? 0.487 : strike ? 0.235 * brace * side - 0.135 * (1 - brace) : -sweep * side + relaxed * 0.044
             const kneeY = sit ? 0.48 : (ankleY + pelvis) * 0.5 - 0.018 * relaxed
             const kneeZ = sit ? 0.41 : (ankleZ + weight) * 0.5 + 0.048 + 0.088 * Math.abs(step) + 0.017 * relaxed
             const leg = 0.64 + 0.36 * body.hip
@@ -456,7 +476,7 @@ export class Rig {
         }
         const wind = 0.038 * Math.sin(time * 2.41) + 0.016 * Math.cos(time * 5.13)
         const drift = wind + 0.115 * turn
-        const strideZ = strike ? 0.235 : Math.abs(sweep) + 0.025 * rest
+        const strideZ = strike ? 0.235 * brace : Math.abs(sweep) + 0.025 * rest
         const knee = (weight + strideZ) * 0.5 + 0.06 + 0.088 * Math.abs(step)
         const flare = Math.max(0.04 * trail + 0.52 * strideZ, 0.09 * trail)
         this.ring(
@@ -512,6 +532,14 @@ export class Rig {
             0.09 * turn - 0.32 * step,
             drape,
         )
+        if (fall) {
+            // Fold the trailing cape and the back of the skirt under the legs.
+            for (let j = 16; j <= 22; j++) {
+                const i = this.offset + 12 * j
+                this.data[i + 10] = (this.data[i + 10] ?? 1) * brace + (1 - brace) * (j <= 19 ? 0.5 : 0.67)
+                this.data[i + 11] = (this.data[i + 11] ?? 0) * brace
+            }
+        }
         if (sit) {
             this.ring(20, 0, -0.154, 0.245, 1.91, 0, 1.21)
             this.ring(21, 0, -0.066, 0.33, 1.45, 0, 1.044)

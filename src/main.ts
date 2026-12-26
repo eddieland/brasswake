@@ -1,6 +1,10 @@
 import { beatSec } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
+import { roadside } from './beasts/field.ts'
+import { panel } from './beasts/panel.ts'
+import { gate as northGate } from './beasts/road.ts'
+import { models } from './beasts/render.ts'
 import { Contacts } from './contact.ts'
 import { hud } from './hud.ts'
 import { controls } from './input.ts'
@@ -13,6 +17,7 @@ import { music } from './music.ts'
 import { Quality, levels } from './quality.ts'
 import { View, renderer } from './renderer.ts'
 import type { Batch } from './renderer.ts'
+import { fightBeat } from './sound/bout.ts'
 import { isolate, poseName } from './studies/scene.ts'
 import { tuft, pebble, verge } from './verge.ts'
 import { detailAt, wardrobe } from './wardrobe.ts'
@@ -39,6 +44,7 @@ const rocks = gpu.upload(pebble(), 729)
 const ground = gpu.landscape(world.land.paving)
 const scenery = gpu.landscape(world.scenery)
 const arch = gpu.upload(world.arch)
+const watch = gpu.upload(world.watch)
 const houses = world.houses.map((h) => ({
     walls: gpu.upload(h.wall),
     roof: gpu.upload(h.roof),
@@ -60,16 +66,25 @@ const flames = gpu.upload(fire(), world.fires.length)
 const query = new URLSearchParams(location.search)
 const quality = new Quality()
 quality.select(levels.findIndex((name) => name.toLowerCase() === query.get('quality')))
-const play = game(world, query)
-const { state } = play
+const townGame = game(world, query)
+const { state } = townGame
+const song = music(state)
+const play = roadside(world, townGame, query, (match, result, ate) => {
+    song.out.battle(fightBeat(match, result, 'wait', ate))
+})
+const beasts = models(gpu, view, world, play)
 const town = wardrobe(gpu, state.people)
 const { hero } = state
-const song = music(state)
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
 const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
-let start = -1
-let previous = 0
+const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
+let time = 0
+let previousFrame: number | undefined
+document.addEventListener('visibilitychange', () => {
+    previousFrame = undefined
+    if (document.hidden && play.fight) song.out.clear()
+})
 function resize() {
     canvas.width = ink.width = view.width = innerWidth
     canvas.height = ink.height = view.height = innerHeight
@@ -198,7 +213,7 @@ function animate(t: number, swing: number, dt: number) {
     }
     playerLook += ((attention[0] ?? 0) - playerLook) * tracking
     const dance = state.dance > t
-    const phase = ((t - state.started) / period) % 1
+    const phase = play.fight ? play.phase : ((t - state.started) / period) % 1
     garmentMotion(0, state.angle, state.walking, dt)
     rig.pose(
         state.step,
@@ -212,8 +227,14 @@ function animate(t: number, swing: number, dt: number) {
         0,
         playerBody,
         playerLook,
+        0,
+        false,
+        play.down,
     )
-    strike(hero, state.target, state.angle, state.tool, phase, t)
+    if (!play.fight) {
+        strike(hero, state.target, state.angle, state.tool, phase, t)
+    }
+    beasts.animate(rig, t)
     const radius = rigRadius(quality.level)
     for (let i = 0; i < state.count; i++) {
         const a = state.people[i]
@@ -255,18 +276,19 @@ function animate(t: number, swing: number, dt: number) {
     gpu.uploadRig(rig)
 }
 function frame(ms: number) {
-    if (start < 0) {
-        start = ms
+    if (document.hidden) {
+        requestAnimationFrame(frame)
+        return
     }
-    const t = (ms - start) * 0.001
-    const dt = Math.min(0.25, t - previous)
-    if (!document.hidden) {
-        quality.sample(Math.min(500, (t - previous) * 1000))
-    }
-    previous = t
+    const elapsed = ms - (previousFrame ?? ms)
+    previousFrame = ms
+    time += elapsed * 0.001
+    const t = time
+    const dt = Math.min(0.25, elapsed * 0.001)
+    quality.sample(Math.min(500, elapsed))
     play.update(t, dt)
     input.update(dt)
-    song.update()
+    song.update(Boolean(play.fight))
     const arrival = state.flight ? clamp(t / 20) : 1
     if (arrival >= 1) {
         state.flight = false
@@ -281,7 +303,7 @@ function frame(ms: number) {
     const focus = clamp((Math.hypot(hero.x - world.giant.x, hero.z - world.giant.z) - 9) / 14)
     const base = state.pitch + 0.487 * fly - 0.145 * (1 - focus)
     const distance = indoors ? 8 : state.distance + fly * 45 + (1 - focus) * 7
-    const pitch = indoors ? 1.21 : state.flight ? base : clearance(state.yaw, base, distance, dt)
+    const pitch = indoors ? 1.21 : state.flight || play.focus ? base : clearance(state.yaw, base, distance, dt)
     view.orbit(
         hero.x,
         hero.y + (indoors ? 1 : Math.min(2.76, distance * 0.24) + 2.25 * (1 - focus)),
@@ -290,6 +312,7 @@ function frame(ms: number) {
         pitch,
         distance,
     )
+    beasts.camera()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
@@ -302,9 +325,27 @@ function frame(ms: number) {
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
     paint(t, dt, day)
+    notices()
     requestAnimationFrame(frame)
 }
 
+function placeTree(b: Batch, o: Thing, t: number) {
+    const remain = o.until - t
+    instance(
+        b,
+        o.x,
+        o.y,
+        o.z,
+        o.x * 4.23,
+        (o.h / 5.2) * clamp(-remain / 3 + 0.02, 0.02, 1) + (remain > 0 ? 0.87 : 0),
+        remain > 0
+            ? clamp((17 - remain) * 0.78) * 1.51
+            : o === play.oak
+              ? (play.actors[0]?.shake ?? 0) * 0.11
+              : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
+        0.84 + Math.abs(o.x % 7) * 0.046,
+    )
+}
 function scene(t: number, day: number, phase: number, distance: number, depth: boolean) {
     const level = quality.level
     gpu.begin(t, day, phase, distance, depth, level)
@@ -314,6 +355,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     }
     if (!depth && level > 0) {
         field.update(world, state)
+        beasts.contacts(field)
         gpu.occlusion(field)
     }
     if (!depth && level === 2) {
@@ -322,8 +364,12 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.draw(rocks, 2)
     }
     scenery()
-    if (gpu.visible(0, 4, -19, 5.6) && (depth || state.flight || !view.obstructs(0, -19, 3.2, distance))) {
-        gpu.draw(arch)
+    const gateView = play.focus?.site === northGate
+    if (depth || !gateView) {
+        if (gpu.visible(0, 4, -19, 10)) gpu.draw(watch)
+        if (gpu.visible(0, 4, -19, 5.6) && (depth || state.flight || !view.obstructs(0, -19, 3.2, distance))) {
+            gpu.draw(arch)
+        }
     }
     for (const h of houses) {
         const inside = Math.abs(hero.x - h.o.x) < 2.58 && Math.abs(hero.z - h.o.z + 2.38) < 2.58
@@ -341,6 +387,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             gpu.draw(h.door)
         }
     }
+    let fadingOak: Batch | undefined
     for (const o of world.trees) {
         const near = level > 0 && (o.x - view.x) ** 2 + (o.z - view.z) ** 2 < (level === 2 ? 31 : 21) ** 2
         const b = near ? (canopies[o.kind] ?? trees[o.kind]) : trees[o.kind]
@@ -354,18 +401,11 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (remain > 0 && remain < 15.65) {
             continue
         }
-        instance(
-            b,
-            o.x,
-            o.y,
-            o.z,
-            o.x * 4.23,
-            (o.h / 5.2) * clamp(-remain / 3 + 0.02, 0.02, 1) + (remain > 0 ? 0.87 : 0),
-            remain > 0
-                ? clamp((17 - remain) * 0.78) * 1.51
-                : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
-            0.84 + Math.abs(o.x % 7) * 0.046,
-        )
+        if (!depth && o === play.oak && play.oakOpacity < 1) {
+            if (play.oakOpacity > 0) fadingOak = b
+        } else {
+            placeTree(b, o, t)
+        }
     }
     for (const b of trees) {
         gpu.draw(b, 2)
@@ -423,6 +463,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         }
         const o = a.target
         if (
+            (gateView && !depth && o.z > hero.z && (Math.abs(o.x) < 4 || i === 35)) ||
             !gpu.visible(o.x, o.y + 0.9, o.z, 1.26) ||
             (!view.project(o.x, o.y + 0.9, o.z) && !depth) ||
             view.depth > 82 ||
@@ -450,7 +491,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const tool = a.tool && posed ? a.tool : 0
         const load = posed ? a.load : 0
         if (tool) {
-            pose(hands, o.x, o.y, o.z, a.angle, 0, 0, 0, 0, row, a.left, a.right, a.hat + tool * 4, i + 1, 0, propFade)
+            const prop = beasts.props(i, hands)
+            pose(prop, o.x, o.y, o.z, a.angle, 0, 0, 0, 0, row, a.left, a.right, a.hat + tool * 4, i + 1, 0, propFade)
         }
         town.wear(
             a.style,
@@ -474,11 +516,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         )
     }
     town.draw()
-    if (state.tool) {
-        hands.data.set(people.data, hands.size++ * 12)
-    }
-    gpu.draw(people, 1)
-    gpu.draw(hands, 1)
+    beasts.draw(depth)
+    beasts.player(people, hands)
     if (!depth || level > 0) {
         ground()
     }
@@ -486,6 +525,10 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.draw(chips, 2)
         gpu.draw(dust, 2)
         gpu.draw(sparks, 2)
+        if (fadingOak) {
+            placeTree(fadingOak, play.oak, t)
+            gpu.fade(fadingOak, play.oakOpacity)
+        }
         gpu.flames(flames)
     }
 }

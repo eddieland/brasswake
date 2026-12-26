@@ -33,6 +33,8 @@ export function build() {
     const land = new Land()
     const roll = dice(172)
     const scenery = new Mesh()
+    // The near towers can leave the camera pass with the arch while still casting shadows.
+    const watch = new Mesh()
     const trees: Thing[] = []
     const objects: Thing[] = []
     const houses: { wall: Mesh; roof: Mesh; door: Mesh; target: Thing }[] = []
@@ -115,8 +117,9 @@ export function build() {
             land.fence(side * 19, s * 12, 0.5, 7)
             add(side * 19, s * 12, 2, 4, 'Curtain wall', 'Look at', 'The moss has a firm grip.')
             for (const x of [s * 5, s * 19]) {
-                m.at(x, 0, side * 19)
-                tower(m, Math.abs(x) === 5 ? 8 : 6, x === -5 && side === -1)
+                const stone = side === -1 && Math.abs(x) === 5 ? watch : m
+                stone.at(x, 0, side * 19)
+                tower(stone, Math.abs(x) === 5 ? 8 : 6, x === -5 && side === -1)
                 land.fence(x, side * 19, 2, 2)
                 add(x, side * 19, 2.25, 8, 'Watchtower', 'Look at', 'Drafty at both ends.')
             }
@@ -335,6 +338,7 @@ export function build() {
         land,
         lamps,
         arch,
+        watch,
         scenery,
         houses,
         objects,

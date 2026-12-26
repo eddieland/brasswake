@@ -1,6 +1,6 @@
 // Field samples only. This file stays out of the page and does not set live carrying limits.
 import { dice } from '../mesh.ts'
-import { bout, styles, timer, until } from './bout.ts'
+import { bout, flareCharge, rollHealth, styles, timer, until } from './bout.ts'
 import type { Bout, Build, Order, Rival, Style } from './bout.ts'
 
 // One lot of each ammunition type. A dry fighter draws the knife on the next order.
@@ -21,10 +21,10 @@ function hunt(game: Bout): Order {
             return 'answer'
         }
     }
-    if (a.charge === 3 && !a.armed) {
+    if (a.charge === flareCharge && !a.armed) {
         return 'flare'
     }
-    if (a.food && a.hp <= a.max - 8) {
+    if (a.food && a.hp <= a.max - rollHealth) {
         return 'eat'
     }
     return 'wait'

@@ -1,6 +1,6 @@
 import { bagSize, shotLimit } from '../bag/carry.ts'
 import { name } from '../bag/run.ts'
-import { arms, builds, styles } from '../combat/bout.ts'
+import { arms, builds, flareCharge, styles } from '../combat/bout.ts'
 import type { Build, Order } from '../combat/bout.ts'
 import { forecast } from '../combat/forecast.ts'
 import { noise } from '../combat/noise.ts'
@@ -624,9 +624,9 @@ function fight() {
         'flare',
         'Flare',
         'flare',
-        a.charge === 3 && !a.armed,
+        a.charge === flareCharge && !a.armed,
         right !== 1 && a.hp > 8,
-        a.armed ? 'On' : `${a.charge}/3`,
+        a.armed ? 'On' : `${a.charge}/${flareCharge}`,
     )
     order('back', 'Back', 'back', a.tile > 0, right === 1 && heavy)
     order('close', 'Close', 'close')

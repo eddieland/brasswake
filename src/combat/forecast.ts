@@ -1,4 +1,4 @@
-import { arms, skill, until } from './bout.ts'
+import { arms, maxDamage, until } from './bout.ts'
 import type { Bout } from './bout.ts'
 
 type Preview = ReturnType<Bout['preview']>
@@ -12,7 +12,7 @@ export function forecast(intent: Preview, beat: number) {
 
 function warningFor(intent: Preview, beat: number) {
     const { right: b, left: a } = intent
-    const alert = a.hp <= arms[b.weapon].low + arms[b.weapon].spread - 1 + Math.floor(skill(b) / 10) + (b.armed ? 5 : 0)
+    const alert = a.hp <= maxDamage(b)
     if (intent.a.first) {
         return intent.b.first ? 'Bells clash · Both hit' : 'You go first · Risk a sure hit'
     }

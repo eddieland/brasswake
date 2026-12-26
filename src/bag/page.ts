@@ -1,3 +1,4 @@
+import { flareCharge } from '../combat/bout.ts'
 import { bagSize, bundle, shotLimit } from './carry.ts'
 import { noise } from '../combat/noise.ts'
 import { workshop } from '../knock.ts'
@@ -314,7 +315,7 @@ function fight() {
     status(
         `You ${a.hp}/30 · Rook ${g.right.hp}/23`,
         `Peck in ${due} ${due === 1 ? 'tick' : 'ticks'} · Shot in ${a.due - g.beat}<br>
- ${a.bells} bells · ${a.food} rolls ready · Flare ${a.armed ? 'armed' : `${a.charge}/3`}`,
+ ${a.bells} bells · ${a.food} rolls ready · Flare ${a.armed ? 'armed' : `${a.charge}/${flareCharge}`}`,
     )
     const queue = (order: 'answer' | 'eat' | 'flare') => {
         run.order = order
@@ -323,7 +324,7 @@ function fight() {
     }
     action('Answer', () => queue('answer'), Boolean(a.bells) && !a.muted)
     action('Eat', () => queue('eat'), Boolean(a.food) && a.hp < a.max)
-    action('Flare', () => queue('flare'), a.charge === 3 && !a.armed)
+    action('Flare', () => queue('flare'), a.charge === flareCharge && !a.armed)
     note.textContent = run.report || 'Shoot automatically. Answer just before a peck.'
 }
 function paint() {
