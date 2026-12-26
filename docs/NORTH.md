@@ -193,6 +193,10 @@ texture, framebuffer, vertex-array and buffer counts stayed flat.
 
 Near the start of the tenth fight, 24 animation callbacks with draw execution skipped took a median of
 2.5 ms and a 95th percentile of 11.9 ms on High. Low took 0.5 ms and 1.0 ms. These are CPU samples.
+In a separate run of ten Sievewing fights, I kept the opening pose fixed and drew three timed frames before
+the first bout and after the tenth. Median browser frame intervals rose from 3.75 to 3.90 seconds on High
+and from 0.50 to 0.58 seconds on Low. Both missed the 16.7 ms target on SwiftShader.
+
 The town still updates every resident before the combat staging code overwrites nearby spectators' routes
 and poses. The shadow and color passes still walk the crowd separately. A sustained rendering test on
 physical devices is needed to see how much of the frame budget those passes leave.

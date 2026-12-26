@@ -360,6 +360,12 @@
 #road .range[hidden] {
     display: none;
 }
+@media (max-width: 500px) {
+    #road .range {
+        padding-block: 2px;
+        font-size: 14px;
+    }
+}
 @media (min-width: 1024px) {
     #road .range {
         left: calc(100% + 9px);
