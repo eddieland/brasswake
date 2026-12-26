@@ -2,9 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { figure } from './actors.ts'
+import { standard } from './bodies.ts'
+import { crowd } from './life.ts'
 import { fabric } from './materials.ts'
 import type { Mesh } from './mesh.ts'
-import { Rig } from './motion.ts'
+import { Rig, traitsRow } from './motion.ts'
+import { build } from './world.ts'
 
 // Read the actual packed mesh and the palette sent to the GPU. Test in the actor's frame,
 // before the common scaling and rotation of the whole costume.
@@ -105,7 +108,7 @@ function localPoint(p: Vertex, rig: Rig) {
     const axis = (i: number) => dx * (d[i] ?? 0) + dy * (d[i + 4] ?? 0) + dz * (d[i + 8] ?? 0)
     return { ...p, x: axis(0), y: axis(1), z: axis(2) }
 }
-function measure(style: number) {
+function measure(style: number, body = standard, samples = 48) {
     const m = figure(style, true)
     const rig = new Rig()
     let breaches = 0,
@@ -113,15 +116,19 @@ function measure(style: number) {
         max = 0,
         worst = ''
 
-    for (const motion of ['walk', 'turn', 'stop', 1, 2, 3, 4, 5, 6]) {
-        for (let frame = 0; frame < 48; frame++) {
-            const phase = frame / 48,
+    for (const motion of ['walk', 'turn', 'stop', 1, 2, 3, 4, 5, 6, 'sack', 'pack', 'basket', 'sit', 'pole']) {
+        for (let frame = 0; frame < samples; frame++) {
+            const phase = frame / samples,
                 time = phase * 0.9
-            const step = typeof motion === 'string' && motion !== 'stop' ? 0.73 * Math.sin(phase * Math.PI * 2) : 0
+            const step =
+                typeof motion === 'string' && motion !== 'stop' && motion !== 'sit'
+                    ? 0.73 * Math.sin(phase * Math.PI * 2)
+                    : 0
             const turn = motion === 'turn' ? Math.cos(phase * Math.PI * 2) : 0
             const trail = motion === 'stop' ? Math.exp(-phase * 6) : Math.abs(step)
+            const load = ['sack', 'pack', 'basket', 'sit', 'pole'].indexOf(String(motion)) + 1
             rig.count = 0
-            rig.pose(step, -step, step, typeof motion === 'number' ? motion : 0, phase, time, turn, trail)
+            rig.pose(step, -step, step, typeof motion === 'number' ? motion : 0, phase, time, turn, trail, load, body)
             const vertices = points(m, rig, time)
             const cape = faces(m, vertices, (v) => v.part === 5 && v.dye === 0)
 
@@ -179,5 +186,54 @@ test('Close garments clear the underlying vertices through the entire movement c
     for (const row of rows) {
         assert.ok(row.checked > 100000)
         assert.equal(row.breaches, 0, JSON.stringify(rows))
+    }
+})
+
+function extremes() {
+    const bodies = crowd(build())
+        .slice(0, 1200)
+        .map((p) => p.body)
+        .toSorted((a, b) => a.height - b.height)
+    return [bodies.at(0), bodies.at(-1)]
+}
+
+function checkLanding(rig: Rig, mesh: Mesh, drop: number) {
+    const root = 0.2 * drop
+    const floor = rig.data[traitsRow * 12 + 4] ?? 0
+    let fabricY = Infinity,
+        heel = Infinity
+    for (const v of points(mesh, rig, 0)) {
+        if (v.part === 1 || v.part === 2) {
+            heel = Math.min(heel, v.y + root)
+        }
+        if (v.part === 5 || v.part === 21) {
+            fabricY = Math.min(fabricY, Math.max(v.y, floor) + root)
+        }
+    }
+    assert.ok(heel >= 0 && fabricY >= 0)
+    if (drop === 1) {
+        assert.ok(heel < 0.025 && fabricY < 0.01)
+    }
+}
+
+test('The shortest and tallest townsfolk clear both skirt and cloak, including under load', () => {
+    const rows = extremes().flatMap((body) => [1, 3].map((style) => measure(style, body, 16)))
+    for (const row of rows) {
+        assert.equal(row.breaches, 0, JSON.stringify(rows))
+    }
+})
+
+test('Both extremes land on the heel, with the cape and robe at the floor', () => {
+    const rig = new Rig()
+    for (const body of extremes()) {
+        for (const style of [1, 3]) {
+            const mesh = figure(style, true)
+            for (const drop of [0, 0.5, 0.85, 1]) {
+                rig.count = 0
+                rig.pose(0, 0, 0, 0, 0, 0, 0, 0, 0, body)
+                rig.fall(drop)
+                checkLanding(rig, mesh, drop)
+            }
+        }
     }
 })

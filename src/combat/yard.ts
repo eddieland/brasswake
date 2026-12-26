@@ -1,4 +1,5 @@
 import { figure, fragments, pose, tools } from '../actors.ts'
+import { measure, playerBody, visitorBody } from '../bodies.ts'
 import { Contacts } from '../contact.ts'
 import { beatSec } from '../life.ts'
 import { Lights } from '../lights.ts'
@@ -170,6 +171,8 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
     const a = actor(1),
         b = actor(-1)
     const fans = [-5.45, -4.5, -3.82, -2, -1.26, 0.23, 1.52, 2.17, 3.76, 4.6]
+    const spectators = fans.map((_, i) => measure(i + 2))
+    const fanRows = new Float32Array(fans.length)
     const dyes = [0xa64e1c, 0x415b69, 0xa02336, 0x376d46, 0x85518b, 0xe9a834, 0x455f9f, 0x873f21, 0xc3b481, 0x456831]
     let now = 0
     let zoom = 0
@@ -252,7 +255,7 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
               : 0
         const step = 0.68 * p.travel * (p.from > p.x ? 1 : -1)
         p.tool = f.weapon === 'Blade' ? 4 : f.weapon === 'Bow' ? 6 : 5
-        p.row = rig.pose(step, 0, 0, parry ? 6 : p.tool, phase, now, 0, p.travel)
+        p.row = rig.pose(step, 0, 0, parry ? 6 : p.tool, phase, now, 0, p.travel, 0, p === a ? playerBody : visitorBody)
         // Rotate the full joint palette around the planted heel, including the weapon and cloth.
         if (p.drop && !f.beast) {
             rig.fall(p.drop)
@@ -353,8 +356,6 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
         gpu.draw(treeBatch, 2)
         for (let i = 0; i < fans.length; i++) {
             const x = fans[i] ?? 0
-            const wave =
-                now - called < 1.45 && i === 5 ? -2.54 + Math.sin(now * 14) * 0.36 : 0.15 * Math.sin(now * 2 + i)
             pose(
                 crowd,
                 x,
@@ -365,9 +366,9 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
                 0x404346,
                 i % 2 ? 0xbe875d : 0xf3ba82,
                 0x362113,
+                fanRows[i] ?? 0,
                 0,
-                wave,
-                -0.12,
+                0,
                 i % 3,
                 i + 2,
             )
@@ -478,7 +479,17 @@ export function yard(canvas: HTMLCanvasElement, ink: HTMLCanvasElement) {
                 0,
                 6,
                 readyToFire ? impact * (1 - remaining / beatSec) : clamp(impact + (now - shotAt) / period),
+                now,
+                0,
+                0,
+                0,
+                visitorBody,
             )
+        }
+        for (let i = 0; i < fans.length; i++) {
+            const wave =
+                now - called < 1.45 && i === 5 ? -2.54 + Math.sin(now * 14) * 0.36 : 0.15 * Math.sin(now * 2 + i)
+            fanRows[i] = rig.pose(0, wave, -0.12, 0, 0, now + i, 0, 0, 0, spectators[i])
         }
         gpu.uploadRig(rig)
         const beast = game.right.home === 'Hoof'

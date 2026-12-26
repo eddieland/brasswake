@@ -1,4 +1,5 @@
 import { sleeve, fragments, pose, tools } from '../actors.ts'
+import { blueBody, measure, playerBody, nellBody, visitorBody } from '../bodies.ts'
 import { feathers, fenLatch, kilnRam, maltRook, pincer } from '../combat/quarry.ts'
 import { Contacts } from '../contact.ts'
 import { freight, onShoulder } from '../freight.ts'
@@ -100,7 +101,12 @@ export function scene(canvas: HTMLCanvasElement, ink: CanvasRenderingContext2D, 
     const rod = gpu.upload(grip(false), 1)
     const crowd = wardrobe(gpu, 10)
     const cargo = [gpu.upload(freight(1), 1), gpu.upload(freight(2), 1)]
+    const riders = [measure(4, 1), blueBody, measure(6, 1)]
     const passengers = new Float32Array(3)
+    const skipper = measure(7, 6)
+    let helm = 0
+    const greeters = Array.from({ length: 4 }, (_, i) => measure(9 + i, i === 3 ? 6 : 1))
+    const arrivals = new Float32Array(greeters.length)
     let nell = 0
     let load = 0
     function onBoard(i: number) {
@@ -437,11 +443,11 @@ export function scene(canvas: HTMLCanvasElement, ink: CanvasRenderingContext2D, 
             0x49332e,
             0xbc7e45,
             0x67371a,
+            helm,
             0,
-            0.12,
-            0.13,
             0,
-            6,
+            0,
+            skipper.seed,
             0,
         )
         // Each booking empties one place on shore and fills a particular seat.
@@ -506,9 +512,9 @@ export function scene(canvas: HTMLCanvasElement, ink: CanvasRenderingContext2D, 
                     0x303c49,
                     0xd8a57c,
                     0x59321b,
+                    arrivals[i] ?? 0,
                     0,
-                    0.22,
-                    0.76 * Math.sin(time * 4 + i) - 0.88,
+                    0,
                     0,
                     9 + i,
                     1,
@@ -592,16 +598,45 @@ export function scene(canvas: HTMLCanvasElement, ink: CanvasRenderingContext2D, 
         if (f || tool || state.sailing) {
             load = 0
         }
-        poseId = rig.pose(moving, -moving, moving, tool, swing, time, 0, Math.abs(moving), load)
+        poseId = rig.pose(moving, -moving, moving, tool, swing, time, 0, Math.abs(moving), load, playerBody)
         if (fallen) {
             hero.y += 0.2 * fallen
             rig.fall(fallen)
         }
-        visitor = rig.pose(0, 0, 0, 6, f?.guest?.due === (f?.beat ?? 0) + 1 ? state.fraction * impact : 0)
-        nell = rig.pose(0, 0.08, Math.sin(time * 2) * 0.34, 0, 0, time)
+        visitor = rig.pose(
+            0,
+            0,
+            0,
+            6,
+            f?.guest?.due === (f?.beat ?? 0) + 1 ? state.fraction * impact : 0,
+            time,
+            0,
+            0,
+            0,
+            visitorBody,
+        )
+        nell = rig.pose(0, 0.08, Math.sin(time * 2) * 0.34, 0, 0, time, 0, 0, 0, nellBody)
         for (let i = 0; i < 3; i++) {
             const aboard = onBoard(i)
-            passengers[i] = rig.pose(0, 0.1, 0.25 * Math.cos(time * 2 + i), 0, 0, time + i, 0, 0, aboard ? 4 : 0)
+            passengers[i] = rig.pose(
+                0,
+                0.1,
+                0.25 * Math.cos(time * 2 + i),
+                0,
+                0,
+                time + i,
+                0,
+                0,
+                aboard ? 4 : 0,
+                riders[i],
+            )
+        }
+        helm = rig.pose(0, 0.12, 0.13, 0, 0, time, 0, 0, 0, skipper)
+        if (state.sailing) {
+            for (let i = 0; i < greeters.length; i++) {
+                const wave = 0.76 * Math.sin(time * 4 + i) - 0.88
+                arrivals[i] = rig.pose(0, 0.22, wave, 0, 0, time + i, 0, 0, 0, greeters[i])
+            }
         }
         gpu.uploadRig(rig)
         field.x = -16

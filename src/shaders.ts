@@ -1,4 +1,5 @@
 import { materialIds } from './materials.ts'
+import { traitsRow } from './motion.ts'
 
 export const vertexSource = `#version 300 es
 layout(location=0) in vec3 pos;
@@ -32,7 +33,7 @@ void main(){
     vec3 p=pos, c=color/255.;
     local=pos;
     surface=mod(code.z,32.);
-    tag=mode==1?(code.x>=23.?20.:0.):code.x;
+    tag=mode==1?(code.x>=23.&&code.x<31.?20.:0.):code.x;
     float part=code.x;
     float dye=code.y;
     if(part==10. && mode==0){
@@ -42,66 +43,110 @@ void main(){
     }
 #ifdef FIGURES
     {
-        if(dye==7. && seed!=17. && seed!=0.)c=vec3(.44,.28,.21);
+        if(dye==7. && seed!=17. && seed!=0.)c=vec3(.28,.20,.153);
+        if(dye==8. && wear>.4){
+            c*=local.y<.3?vec3(.39,.51,.55):vec3(.76,.88,.96);
+        }
         if(dye==1.) c*=unpackDye(clothes.x);
         if(dye==2.) c*=unpackDye(clothes.y);
         if(dye==3.) c*=unpackDye(clothes.z);
         if(dye==4.) c*=unpackDye(clothes.w);
+        bool rigged=pose.x < -1.;
         if(part>=23. || part==6.){
-            bool elder=seed==5. || mod(seed,7.)==0.;
-            bool beard=seed==5. || (wear>.54 && seed!=3.);
-            float shape=mod(seed,4.);
-            float side=abs(p.x);
-            if(part==6.){
-                if(!beard)p=vec3(0.,1.69,0.);
-                else p.y=1.69+(p.y-1.69)*(elder?1.06:.51);
-            }
-            if(part==28.){
-                if(shape==3.)p.y-=max(0.,1.76-p.y)*.53;
-                else if(shape==1.)p.x+=.027*max(0.,p.y-1.81)*6.;
-            }
-            if( (part==6.||part==28.) && elder)
-                c=mix(c,vec3(.79,.73,.64),.24+.45*step(.08,side));
-            float smile=mood==1.?1.:mood==2.?-.83:-.42;
-            if(part==23.){
-                p.y+=(side-.05)*(mood==2.?.33:mood==1.?-.12:-.36);
-                p.y+=mood==2.?-.011:.009;
-            }
-            if(part==24.||part==25.){
-                p.y=1.74+(p.y-1.74)*(mood==2.?.7:mood==1.?.81:1.);
-                if(part==25.){
-                    float gaze=sign(p.x)*.006+(mood==1.?.004:mood==2.?-.002:.001);
-                    p.x+=gaze;
-                    p.z-=gaze*sign(p.x)*.36;
+            vec4 traits=rigged?texelFetch(joints,ivec2(${traitsRow * 3},int(-pose.x-2.)),0):vec4(.4,.3,0.,0.);
+            if(part>=31.){
+                // Fold the two phalanges at the knuckles, leaving the index free to point.
+                float s=sign(p.x);
+                bool point=(traits.w==1. || traits.w==5.) && s>0.;
+                bool hold=point || traits.w==2. || (traits.w==3. && s>0.) || (traits.w>=4. && s<0.);
+                if(part==35.){
+                    if(!hold){
+                        float t=max(0.,.278-abs(p.x));
+                        p.x+=s*t*.41;
+                        p.y-=t*1.17;
+                    }
+                }else{
+                    bool grip=hold && !(point && part>=33.);
+                    vec2 xy=vec2(abs(p.x)-.304,p.y-.766);
+                    if(mod(part,2.)==0.){
+                        xy.y+=.065;
+                        xy=grip?mat2(.12,-.993,.993,.12)*xy:mat2(.997,-.074,.074,.997)*xy;
+                        xy.y-=.065;
+                    }
+                    xy=grip?mat2(.30,-.954,.954,.30)*xy:mat2(.999,-.045,.045,.999)*xy;
+                    if(!hold){
+                        xy.y*=.71;
+                        xy.x+=.22*xy.y;
+                    }
+                    p.xy=vec2(s*(.304+xy.x),.766+xy.y);
                 }
+            }else{
+                float age=traits.x;
+                bool elder=age>.73;
+                bool beard=age>.24 && (elder || (wear>.55 && seed!=3.));
+                float shape=mod(seed,4.);
+                float side=abs(p.x);
+                if(part==6.){
+                    if(!beard)p=vec3(0.,1.69,0.);
+                    else p.y=1.69+(p.y-1.69)*(elder?1.06:.51);
+                }
+                if(part==28.){
+                    if(shape==3. || (shape==2. && wear>.43))p.y-=max(0.,1.76-p.y)*.53;
+                    else if(shape==1.)p.x+=.027*max(0.,p.y-1.81)*6.;
+                }
+                if( (part==6.||part==28.) && elder)
+                    c=mix(c,vec3(.87,.84,.77),.56+.30*step(.075,side));
+                if(part==23. && elder)c=mix(c,vec3(.63,.54,.43),.68);
+                float smile=mood==1.?1.:mood==2.?-.83:-.42;
+                if(part==23.){
+                    p.y+=(side-.05)*(mood==2.?.33:mood==1.?-.12:-.36);
+                    p.y+=mood==2.?-.011:.009;
+                }
+                if(part==24.||part==25.){
+                    float clock=fract(time*(.25+.078*wear)+seed*.688);
+                    float lid=smoothstep(.007,.028,abs(clock-.5));
+                    p.y=1.74+(p.y-1.74)*(.1+.9*lid)*(mood==2.?.7:mood==1.?.81:1.)*(1.08-age*.26);
+                    if(part==24. && lid<.38)c=vec3(.23,.111,.07);
+                    if(part==25.){
+                        float gaze=sign(p.x)*.006+(mood==1.?.004:mood==2.?-.002:.001);
+                        p.x+=gaze;
+                        p.z-=gaze*sign(p.x)*.36;
+                    }
+                }
+                if(part==26.){
+                    p.y+=smile*(side*.44-.004);
+                    if(mood==0.)p.y-=.013*step(p.y,1.651);
+                    p.z+=.004;
+                }
+                if(part==27. && !elder)p=vec3(0.,1.7,0.);
+                if(part==29. || part==6.){
+                    p.x*=1.+(traits.y-.34)*clamp((1.76-p.y)*2.9,0.,.44);
+                    if(part==29.){
+                        if(p.z>.19){
+                            p.z+=.055*traits.z+age*.039-.018;
+                            p.y+=traits.z*.031-age*.009;
+                        }
+                        c*=vec3(1.,1.-age*.078,1.-age*.1);
+                    }
+                }
+                p.x*=.979+.014*shape;
             }
-            if(part==26.){
-                p.y+=smile*(side*.44-.004);
-                if(mood==0.)p.y-=.013*step(p.y,1.651);
-                p.z+=.004;
-            }
-            if(part==27. && !elder)p=vec3(0.,1.7,0.);
-            if(part==29. || part==6.){
-                p.x*=1.+(1.6-shape)*clamp((1.74-p.y)*1.1,0.,.12);
-                if(p.z>.19)p.z+=elder?.02:-.009;
-            }
-            p.x*=.95+.04*shape;
         }
         if(dye>=9. && tool!=dye-8.) p=vec3(.28,.78,.091);
         vec3 bind=p;
-        bool rigged=pose.x < -1.;
         if(rigged){
             ivec2 q=ivec2(int(code.z)/32*3,int(-pose.x-2.));
             vec4 v=vec4(p,1.);
             p=vec3(dot(texelFetch(joints,q,0),v),
                    dot(texelFetch(joints,q+ivec2(1,0),0),v),
                    dot(texelFetch(joints,q+ivec2(2,0),0),v));
+            // Let loose cloth settle on the floor independently of the falling shoulders.
+            if((part==5. || part==21.) && p.y<0.)p.y=max(p.y,texelFetch(joints,ivec2(${traitsRow * 3 + 1},q.y),0).x);
         }
         if(!rigged || pose.y>=8.){
             vec3 gait=pose.xyz;
-            if(rigged){
-                // The two spare slots on a posed row hold the blend amount
-                // and three quantized angles only in the last two meters.
+            if(pose.y>=8.){
+                // Quantized stature and breadth accompany the three packed angles.
                 gait=unpackDye(pose.z)*8.-4.;
             }
             if(part>0. && part<=4.){
@@ -115,12 +160,14 @@ void main(){
             }
             if(part==5.)bind.x+=.22*sin(time*2.+place.x)*(1.54-bind.y);
             bind.y+=.025*abs(gait.x);
-            p=rigged?mix(p,bind,pose.y-8.):bind;
-        }
-        if(seed>0. && seed!=17. && seed!=23.){
-            float scale=.892+.212*fract(seed*.381966);
-            float width=.81+.43*fract(seed*.236068);
-            p*=vec3(width,scale,.79+width*.21);
+            if(pose.y>=8.){
+                float codeBody=floor((pose.y-8.)*.5);
+                float height=1.65+floor(codeBody/128.)/160.;
+                float width=mod(codeBody,128.)*.01;
+                bind.y+=min(1.,bind.y/1.59)*(height-1.88);
+                bind.x*=pos.y>1.56?.875:width;
+            }
+            p=rigged?mix(p,bind,mod(pose.y-8.,2.)):bind;
         }
         {
             float a=place.w;
@@ -293,21 +340,13 @@ vec3 finish(vec3 c){
     float freq=surface==CLOTH||surface==METAL||surface==MAIL?.92:surface==TILE?.356:.43;
     vec2 tex=texture(patterns,vec3(uv*freq,surface)).rg;
     c*=tex.r*1.98;
-    if(surface==MAIL||surface==METAL||surface==CLOTH){
+    if(surface==MAIL||surface==METAL){
         c=mix(c,vec3(.34,.235,.149),wear*wear*(.18+.41*smoothstep(.48,.81,tex.y)));
     }
     if(surface==STONE){
         float moss=1.-smoothstep(.31,1.38,world.y+(.5-tex.y)*1.45);
         c*=.87+.23*tex.y;
         c=mix(c,c*vec3(.53,.66,.28),moss);
-    }
-    if(surface==CLOTH){
-        float hem=1.-smoothstep(.0,.059,abs(local.y-.396));
-        hem=max(hem,1.-smoothstep(.0,.076,abs(local.y-.21)));
-        c=mix(c,c*vec3(1.35,1.25,1.12)+vec3(.079,.055,.01),hem*tex.y);
-
-        c*=.91+.088*sin(uv.x*39.+uv.y*2.);
-        c=mix(c,vec3(.86,.69,.47),.24*smoothstep(.61,.89,tex.y));
     }
     if(surface==PLASTER){
         float stain=1.-smoothstep(.06,.88,local.y+tex.r*.37);
@@ -413,6 +452,26 @@ void main(){
     lit+=metal*vec3(.93,.87,.74)*light*pow(max(0.,dot(reflected,sun)),16.);
     lit+=metal*vec3(.12,.15,.2)*max(0.,reflected.y);
 #ifdef FIGURES
+    if(surface==CLOTH || surface==LINEN){
+        // Broad, dark folds at compression points in garment space. No additive flecks.
+#ifndef LOW
+        float t=local.y;
+        float seam=1.-smoothstep(.0,.19,abs(t-1.03));
+        float sleeve=smoothstep(.155,.245,abs(local.x))*smoothstep(.96,1.07,t);
+        float pull=sin(49.*t+local.x*13.+abs(local.z)*23.);
+        float fold=pow(max(0.,pull),3.)*max(seam,sleeve);
+        lit*=1.-.19*fold;
+#endif
+        if(surface==LINEN)lit+=c*.07;
+    }
+    if(surface==LEATHER){
+        lit*=vec3(1.04,.89,.76);
+        float glint=max(0.,dot(reflected,sun));
+        glint*=glint;
+        glint*=glint;
+        lit+=vec3(.29,.17,.086)*glint*glint*light;
+        lit+=vec3(.085,.046,.022)*pow(1.-abs(dot(ray,n)),3.);
+    }
     if(surface==BRASS){
         float band=smoothstep(.16,.56,reflected.y);
         vec3 skyBand=vec3(1.,.84,.48)*band;
