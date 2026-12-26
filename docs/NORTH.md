@@ -102,13 +102,16 @@ columns reuse the [gate policies](BEASTS.md#what-changed-the-result) unchanged. 
 on its last tick only. The fourth uses the whole warning and starts closing early for Salt wind. Both readers
 use Flare when free. At the pans they eat with eight health missing. At the shrine they reserve bread for the toll.
 
+At one tile, Salt wind now deals 9 damage. Good spacing still reduces the gust and fully avoids Needle bill and Hook step.
+The previous full-warning counts were 5,994 for starter gear and 6,000 for each other kit.
+
 | Sievewing | Click and eat | Best gate policy | Last tick | Full warning |
 | --- | ---: | ---: | ---: | ---: |
-| Starter | 0 | 0 | 27 | 5,994 |
-| Level 15 light | 0 | 3 | 80 | 6,000 |
-| Level 15 mail | 0 | 7 | 141 | 6,000 |
-| Level 40 light | 25 | 75 | 637 | 6,000 |
-| Level 40 mail | 47 | 126 | 890 | 6,000 |
+| Starter | 0 | 0 | 0 | 2,838 |
+| Level 15 light | 0 | 0 | 0 | 5,198 |
+| Level 15 mail | 0 | 0 | 1 | 5,198 |
+| Level 40 light | 0 | 4 | 49 | 5,996 |
+| Level 40 mail | 2 | 30 | 147 | 5,996 |
 
 | Ninth Toll | Click and eat | Best gate policy | Last tick | Full warning |
 | --- | ---: | ---: | ---: | ---: |
@@ -118,8 +121,13 @@ use Flare when free. At the pans they eat with eight health missing. At the shri
 | Level 40 light | 13 | 45 | 1,439 | 5,727 |
 | Level 40 mail | 42 | 107 | 3,841 | 5,725 |
 
-The gate policy won 4,268 of 6,000 with level 15 light at Brinehand, three at Sievewing and none at Ninth Toll.
-All 20 original gate counts matched the previous table. The two new tables cover 240,000 bouts.
+The gate policy won 4,268 of 6,000 with level 15 light at Brinehand, and none at either landing.
+All 20 original gate counts matched the previous table. The two tables cover 240,000 bouts.
+
+Following only the orders displayed on the screen, with no queued order between cues, won 2,838 of 6,000
+starter trials at Sievewing and 710 of 6,000 at Ninth Toll. The shrine split was 183 of 2,000 with Blade,
+202 of 2,000 with Bow and 325 of 2,000 with Spark. A player can pay the two tolls and keep every Vow
+and still run out of health. The fall now tells the player when both rolls went to tolls.
 
 ## Framing
 
@@ -173,6 +181,5 @@ uses the browser’s animation frame timestamps. Other tests were running on the
 * Fir got through two cycles without damage on the return visit and still wondered which of the two bodies
   caused the gap arrow to change. The forecast shows the combined movement. Cairnback also draws the eye
   on the way to the pans, especially on the wide view.
-* Perfect spacing almost solves Sievewing even in starter gear. Ninth Toll is much harsher on that kit. Once
-  the bread is gone the keeper can still demand more. On the other hand, high-level mail forgives many
-  mistakes, particularly missing the first beat of Vow.
+* A starter loan leaves little room for a third toll or repeated salt grazes. High-level mail still forgives many
+  mistakes at the shrine, particularly missing the first beat of Vow.

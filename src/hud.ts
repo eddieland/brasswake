@@ -512,6 +512,8 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         c.clearRect(0, 0, w, h)
         avg += (dt * 1000 - avg) * 0.06
+        root.hidden = Boolean(play.fight)
+        if (play.fight) return
         if (state.weather) {
             c.fillStyle = '#c8edff75'
             for (let i = 0; i < w * 0.35; i++) {
@@ -526,8 +528,6 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 }
             }
         }
-        root.hidden = Boolean(play.fight)
-        if (play.fight) return
         gateSign.hidden = state.flight || state.walking || ui.menu || ui.open !== -1 ||
             state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
             v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160

@@ -138,11 +138,15 @@ export function timer(a: Fighter, b: Fighter, beat: number): Order {
     return 'wait'
 }
 
+export function spendRoll(a: Fighter, beat: number) {
+    a.food--
+    a.hp = Math.min(a.max, a.hp + rollHealth)
+    a.due = Math.max(beat, a.due) + 1
+}
+
 function prepare(a: Fighter, order: Order, beat: number) {
     if (order === 'eat' && a.food && a.hp < a.max) {
-        a.food--
-        a.hp = Math.min(a.max, a.hp + rollHealth)
-        a.due = Math.max(beat, a.due) + 1
+        spendRoll(a, beat)
     } else if (order === 'flare' && a.charge === flareCharge) {
         a.armed = true
     } else if (order === 'Blade' || order === 'Spark' || order === 'Bow') {

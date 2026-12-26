@@ -6,7 +6,8 @@ import { game } from '../life.ts'
 import { Rig } from '../motion.ts'
 import { build } from '../world.ts'
 import { ape, cart, fisher, outline, toll } from './carving.ts'
-import { roadside, spacing } from './field.ts'
+import { roadNotes, roadside } from './field.ts'
+import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { articulate } from './pose.ts'
 import { bird, contest, gate, kits, shrine } from './road.ts'
 
@@ -92,6 +93,7 @@ test('Leaving a live fight clears its order and returns control to the town came
     assert.equal(road.focus, undefined)
     assert.equal(road.order, 'wait')
     assert.equal(state.tool, 0)
+    assert.ok(road.slash > 10 && road.turn > 10 && road.burst > 10 && road.aid > 10)
     assert.equal(first.active, false)
     assert.deepEqual([state.yaw, state.pitch, state.distance], camera)
     assert.deepEqual(state.bag, bag)
@@ -360,13 +362,90 @@ for (const site of [gate, bird, shrine]) {
 test('A late retreat cannot clear a point-blank bill. Waiting with Blade can lose a safe gap.', () => {
     const g = contest(bird, kits[1], 'Blade', 51)
     while (g.tick < 7) g.step('close')
-    assert.match(spacing(g), /Back now.*Back next/)
+    assert.match(guidance(g)?.text ?? '', /Back now.*Back next/)
     g.step('wait')
     assert.equal(g.projectedGap('back'), 2)
-    assert.match(spacing(g), /Too late/)
+    assert.match(guidance(g)?.text ?? '', /Too late/)
     g.left.tile = g.right.tile - 3
     assert.equal(g.projectedGap('wait'), 2)
-    assert.match(spacing(g), /Blade steps in/)
+    assert.match(guidance(g)?.text ?? '', /Back now/)
     g.left.weapon = 'Bow'
-    assert.match(spacing(g), /Clear/)
+    assert.match(guidance(g)?.text ?? '', /clear/)
+})
+
+
+test('The player can follow the shrine cues through two payments and get an actionable fall lesson', () => {
+    const { road, advance } = session('boss=3')
+    while (road.kit !== kits[0]) road.changeKit()
+    road.challenge()
+    advance(1)
+    const g = road.fight
+    assert.ok(g)
+    let next = -1
+    for (let i = 0; i < 650 && !road.result; i++) {
+        if (next !== g.tick) {
+            next = g.tick
+            const cue = guidance(g)
+            if (cue) {
+                assert.ok(orderAvailable(g, cue.order), cue.text)
+                road.command(cue.order)
+            }
+        }
+        advance(1)
+    }
+    assert.match(road.result, /Fell to Bread toll/)
+    assert.equal(g.left.food, 0)
+    assert.match(road.lesson, /both rolls paying tolls.*loan/)
+    road.command('close')
+    assert.equal(road.order, 'wait')
+    road.retry()
+    assert.equal(road.order, 'wait')
+    assert.equal(road.fight?.left.food, 2)
+})
+
+test('A toll lesson distinguishes a roll spent early from one still in hand', () => {
+    const g = contest(shrine, kits[0], 'Blade', 17)
+    assert.match(fallLesson(g, 'wait', 0), /Spend a roll on the tick/)
+    g.left.food = 0
+    assert.match(fallLesson(g, 'wait', 1), /Save your rolls/)
+})
+
+test('Two deliberate presses cancel, and a press in the final 50 ms goes into the current tick', () => {
+    const { world, road } = session('boss=2')
+    road.challenge()
+    let now = road.state.time
+    const update = (dt: number) => road.update(now += dt, dt)
+    update(0.2)
+    const g = road.fight
+    assert.ok(g)
+    road.command('back')
+    road.command('back')
+    assert.equal(road.order, 'wait')
+    const tile = g.left.tile
+    update(0.2)
+    update(0.151)
+    assert.equal(g.tick, 0)
+    road.command('back')
+    update(0.05)
+    assert.equal(g.tick, 1)
+    assert.equal(g.left.tile, tile - 1)
+    assert.equal(road.order, 'wait')
+    assert.ok(world.land.height(road.state.hero.x, road.state.hero.z) > 0)
+})
+
+
+test('Road captions name the current tell and respect the displayed order', () => {
+    const g = contest(shrine, kits[0], 'Blade', 51)
+    g.left.hp = 20
+    g.left.charge = 3
+    g.step('wait')
+    g.step('wait')
+    assert.ok(roadNotes(g).some((n) => n.caption === 'Bread toll · 2 ticks'))
+    assert.ok(!roadNotes(g).some((n) => n.id === 'bread' || n.id === 'ready'))
+    g.step('wait')
+    g.left.hp = g.left.max
+    assert.equal(guidance(g)?.order, 'eat')
+    assert.ok(roadNotes(g).some((n) => n.caption === 'Bread toll · next tick'))
+    assert.ok(roadNotes(g).some((n) => n.id === 'bread' && n.caption === 'Eat · pay one roll'))
+    assert.ok(!roadNotes(g).some((n) => n.id === 'charge' || n.id === 'ready'))
 })

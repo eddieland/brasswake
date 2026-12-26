@@ -109,6 +109,11 @@
 #road .offer {
     padding: 11px 14px;
 }
+#road .offer .road-tip:not([hidden]) {
+    display: block;
+    text-transform: none;
+    letter-spacing: normal;
+}
 #road .offer p {
     font-size: 17px;
     font-weight: 400;
@@ -154,7 +159,7 @@
     background: linear-gradient(#7ccb9b, #317653);
     transform-origin: left;
 }
-#road .scores div:last-child em {
+#road .scores .health:nth-child(2) em {
     background: linear-gradient(#ff9666, #ab3823);
 }
 #road .orders {
@@ -343,7 +348,7 @@
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    top: calc(100% + 9px);
+    bottom: calc(100% + 5px);
     padding: 4px 14px;
     background: var(--deep);
     color: #ffda88;

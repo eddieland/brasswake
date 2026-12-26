@@ -1,12 +1,15 @@
 import { beatSec as tickSec } from '../clock.ts'
-import { distance, readyRolls } from '../combat/bout.ts'
-import type { Bout, Order, Style } from '../combat/bout.ts'
+import { readyRolls } from '../combat/bout.ts'
+import type { Order, Style } from '../combat/bout.ts'
 import { itemNames } from '../life.ts'
 import type { Game } from '../life.ts'
 import { clamp } from '../mesh.ts'
 import { impact } from '../motion.ts'
+import { fightBeat } from '../sound/bout.ts'
+import { note } from '../sound/mix.ts'
 import { thing } from '../world.ts'
 import type { Thing, World } from '../world.ts'
+import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { Action } from './pose.ts'
 import { bird, contest, encounters, gate, kits, shrine } from './road.ts'
 import type { Contest, Kit, Move, Site } from './road.ts'
@@ -23,38 +26,8 @@ export const names: Record<Move, string> = {
     vow: 'Vow',
     toll: 'Bread toll',
 }
-export const advice: Record<Move, string> = {
-    sweep: 'A bare arm hits hard. Eat in the gap.',
-    scoop: 'A bare arm hits hard. Eat in the gap.',
-    pound: 'Back on the last tick. Two fists hit close.',
-    fan: 'Close early. Stay one apart through the hop.',
-    bill: 'Back twice. Keep three tiles clear.',
-    hook: 'Stand two apart, between claw and wing.',
-    knell: 'Answer risks a hit. Keep 12 health.',
-    vow: 'Close at two ticks. Leave the last free.',
-    toll: 'Eat on the toll to pay it.',
-}
-
-// A Blade advances by itself. A hop and an order can also cancel each other.
-// Check the resolved gap before promising a visitor that a single step will work.
-export function spacing(g: Contest) {
-    const gap = distance(g.left, g.right)
-    const ticks = g.right.due - g.tick
-    if (g.move === 'fan') {
-        if (ticks === 1 && gap === 1) return 'Safe under the wings'
-        if (ticks === 1 && gap > 2) return 'Too far · Close earlier'
-        return ticks === 2 ? 'Close now · follow her hop' : 'Close · one step each tick'
-    }
-    if (g.move === 'bill') {
-        if (g.projectedGap('wait') >= 3) return 'Clear of the bill'
-        if (gap + g.left.tile < 3) return 'No room · too near the bill'
-        if (ticks === 1 && gap === 1) return 'Too late · Back on both ticks'
-        if (gap === 1) return 'Back now · Back next tick'
-        return gap === 3 ? 'Back · Blade steps in' : 'Back now · clear the bill'
-    }
-    if (gap === 2) return 'Hold at 2'
-    if (gap > 2) return 'Close to 2'
-    return g.left.tile ? 'Back to 2' : 'At the wall · no room to Back'
+export function gateAdvice(move: Move) {
+    return move === 'pound' ? 'Back on the last tick. Two fists hit close.' : 'A bare arm hits hard. Eat in the gap.'
 }
 
 function company(world: World, play: Game, elapsed: number, aid: number) {
@@ -84,7 +57,31 @@ function company(world: World, play: Game, elapsed: number, aid: number) {
     }
 }
 
-type Sound = (game: Bout, result?: ReturnType<Bout['step']>, ate?: boolean) => void
+type Sound = (game: Contest, result?: ReturnType<Contest['step']>, ate?: boolean) => void
+
+export function roadNotes(g: Contest, result?: ReturnType<Contest['step']>, ate?: boolean) {
+    const notes = fightBeat(g.match, result, 'wait', ate)
+    if (g.site === gate || !g.left.hp || !g.right.hp) return notes
+    const order = guidance(g)?.order
+    const beats = g.right.due - g.tick
+    if (order === 'eat' && !notes.some((n) => n.id === 'bread')) {
+        notes.push(note('bread', 'ready', 0.237))
+    }
+    return notes
+        .filter((n) => {
+            if (n.id === 'ready') return order === 'answer'
+            if (n.id === 'bread') return order === 'eat'
+            if (n.id === 'charge') return order === 'flare'
+            return true
+        })
+        .map((n) => {
+            if (n.id === 'bread' && g.move === 'toll') return { ...n, caption: 'Eat · pay one roll' }
+            if (n.id === 'rise' || n.id === 'hoof') {
+                return { ...n, caption: `${names[g.move]} · ${beats === 1 ? 'next tick' : '2 ticks'}` }
+            }
+            return n
+        })
+}
 
 export function roadside(world: World, play: Game, query: URLSearchParams, sound?: Sound) {
     const { state } = play
@@ -156,6 +153,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         result = '',
         spent = ''
     let last: Move = 'sweep'
+    let paid = 0
     let backZ = 0,
         enemyZ = 0
     let seen: Action | undefined
@@ -269,11 +267,12 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         state.end = 0
         order = 'wait'
         fraction = 0
+        paid = 0
         result = lesson = message = ''
         aidAt = burstAt = lastAt = turnAt = slashAt = ended = -100
         backZ = hero.z
         enemyZ = a.body.z
-        sound?.(fight.match)
+        sound?.(fight)
     }
     function finish(g: Contest, hit: number, why: string) {
         const { site, left, right } = g
@@ -314,13 +313,13 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         fight = undefined
         order = 'wait'
         fraction = 0
-        burstAt = aidAt = -100
-        ended = -100
+        aidAt = burstAt = lastAt = turnAt = slashAt = ended = -100
     }
     function resolve(g: Contest, a: Action, t: number) {
         backZ = hero.z
         enemyZ = a.body.z
         const ate = g.left.food
+        const why = g.site !== gate && g.right.due === g.tick + 1 ? fallLesson(g, order, paid) : undefined
         const r = g.step(order)
         order = 'wait'
         if (r.b.contact || r.payment || r.kept) {
@@ -340,10 +339,11 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             message = r.b.contact
         }
         if (r.b.contact === 'Short') {
-            message = 'Clear!'
+            message = r.salted ? `Under the wings · salt stings for ${r.b.damage}` : 'Clear!'
         }
         if (r.kept) message = 'Vow kept'
         if (r.payment) {
+            paid++
             message = 'Toll paid'
         }
         if (r.aid) {
@@ -362,18 +362,18 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (r.turn) {
             turnAt = t
         }
-        sound?.(g.match, r, ate > g.left.food)
+        sound?.(g, r, ate > g.left.food)
         if (r.burst || r.turn || r.aid) state.sound(r.burst || r.intervention ? 'split' : r.turn ? 'ring' : 'rail')
         if (!g.left.hp || !g.right.hp) {
             const pinned = last === 'pound' && g.left.tile === 0
             finish(
                 g,
                 r.b.damage,
-                pinned
+                why ?? (pinned
                     ? 'At the wall. Close earlier to make room.'
                     : r.bell
                       ? 'Answer only if you can take the hit.'
-                      : advice[last],
+                      : gateAdvice(last)),
             )
         }
     }
@@ -384,9 +384,12 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 fraction--
                 resolve(g, a, t)
             }
-        } else if (t - ended > 2.5) {
-            leave()
-            return
+        } else {
+            if (t - ended > 2.5) {
+                leave()
+                return
+            }
+            if (g.site !== gate) fraction = clamp(fraction + dt / tickSec)
         }
         const u = clamp(fraction * 2.6)
         const { site, left, right } = g
@@ -468,6 +471,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     }
     function command(next: Order) {
         if (fight) {
+            if (ended >= 0 || (fight.site !== gate && !orderAvailable(fight, next))) return
             order = order === next ? 'wait' : next
         } else if (next === 'Blade' || next === 'Bow' || next === 'Spark') {
             style = next
@@ -531,7 +535,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
         },
         changeKit() {
-            kit = kits[kits.indexOf(kit) + 1] ?? kits[0]
+            if (!fight) kit = kits[kits.indexOf(kit) + 1] ?? kits[0]
         },
         get phase() {
             if (!fight) {

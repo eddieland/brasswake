@@ -1,7 +1,7 @@
 import { beatSec } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
-import { roadside } from './beasts/field.ts'
+import { roadNotes, roadside } from './beasts/field.ts'
 import { panel } from './beasts/panel.ts'
 import { models } from './beasts/render.ts'
 import { Contacts } from './contact.ts'
@@ -16,7 +16,6 @@ import { music } from './music.ts'
 import { Quality, levels } from './quality.ts'
 import { View, renderer } from './renderer.ts'
 import type { Batch } from './renderer.ts'
-import { fightBeat } from './sound/bout.ts'
 import { isolate, poseName } from './studies/scene.ts'
 import { tuft, pebble, verge } from './verge.ts'
 import { detailAt, wardrobe } from './wardrobe.ts'
@@ -68,8 +67,8 @@ quality.select(levels.findIndex((name) => name.toLowerCase() === query.get('qual
 const townGame = game(world, query)
 const { state } = townGame
 const song = music(state)
-const play = roadside(world, townGame, query, (match, result, ate) => {
-    song.out.battle(fightBeat(match, result, 'wait', ate))
+const play = roadside(world, townGame, query, (contest, result, ate) => {
+    song.out.battle(roadNotes(contest, result, ate))
 })
 const beasts = models(gpu, view, world, play)
 const town = wardrobe(gpu, state.people)

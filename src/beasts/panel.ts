@@ -1,15 +1,16 @@
 import { text } from '../art.ts'
-import { fighter, baseDamage, distance, flareCharge, maxDamage, styles } from '../combat/bout.ts'
+import { fighter, baseDamage, distance, maxDamage, styles } from '../combat/bout.ts'
 import type { Order } from '../combat/bout.ts'
 import type { Input } from '../input.ts'
 import type { Icon } from '../menus/icons.ts'
 import { picture } from '../menus/roll.ts'
 import type { View } from '../renderer.ts'
-import { advice, names, spacing } from './field.ts'
+import { gateAdvice, names } from './field.ts'
+import { guidance, orderAvailable } from './guidance.ts'
 import type { Road } from './field.ts'
 import { trophy } from './prizes.ts'
 import type { Contest } from './road.ts'
-import { bird, encounters, gate } from './road.ts'
+import { bird, encounters, gate, shelteredSalt, shrine } from './road.ts'
 import { effects } from './spray.ts'
 
 import './road.css'
@@ -51,14 +52,17 @@ export function panel(
         // Combat commits on press. The release may land on the far side of a tick.
         if (parent.tagName === 'NAV') {
             b.addEventListener('pointerdown', (e) => {
-                if (e.button === 0 && !b.disabled) {
+                if (e.isPrimary && e.button === 0 && !b.disabled && !document.hidden) {
                     unlock()
                     run()
                 }
             })
+            b.addEventListener('keydown', (e) => {
+                if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+            })
         }
         b.addEventListener('click', (e) => {
-            if (parent.tagName === 'NAV' && e.detail > 0) {
+            if (document.hidden || (parent.tagName === 'NAV' && e.detail > 0)) {
                 return
             }
             unlock()
@@ -74,6 +78,7 @@ export function panel(
     label(close, '×')
     close.setAttribute('aria-label', 'Leave in peace')
     const line = add('p', card)
+    const offerTip = add('small', card, 'road-tip')
     const aside = add('aside', card)
     const jewel = document.createElement('canvas')
     jewel.height = jewel.width = 30
@@ -100,7 +105,7 @@ export function panel(
     label(map, 'World map')
     const scores = add('section', root, 'scores')
     function score() {
-        const side = add('div', scores)
+        const side = add('div', scores, 'health')
         const caption = add('b', side)
         const bar = add('em', add('i', side))
         return (name: string, hp: number, max: number) => {
@@ -118,7 +123,7 @@ export function panel(
     const leave = button(scores, leaveFight, 'leave-fight')
     label(leave, 'Leave fight')
     globalThis.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && road.fight) {
+        if (event.key === 'Escape' && road.fight && !document.hidden) {
             leaveFight()
         }
     })
@@ -138,7 +143,7 @@ export function panel(
     })
     const again = button(deck, () => road.retry(), 'again')
     label(again, 'Retry · same dice')
-    const range = add('div', scores, 'range')
+    const range = add('div', deck, 'range')
     let last: Contest | undefined
     let lastTick = -1
     let lastOrder: Order = 'wait'
@@ -162,8 +167,8 @@ export function panel(
         if (!range.hidden) {
             const now = distance(a, b)
             const after = g.projectedGap(road.order)
-            const goal = move === 'fan' ? '1' : move === 'bill' ? '3+' : '2'
-            label(range, `Gap ${now} → ${after}  ·  Safe at ${goal}`)
+            const goal = move === 'fan' ? 'Shelter at 1' : move === 'bill' ? 'Safe at 3+' : 'Safe at 2'
+            label(range, `Gap ${now} → ${after}  ·  ${goal}`)
         }
         keys.hidden = done
         clock.hidden = done
@@ -176,7 +181,7 @@ export function panel(
         }
 
         const n = b.due - tick
-        let hint = advice[move]
+        let hint = gateAdvice(move)
         if (move === 'pound') {
             if (a.tile === 0) {
                 hint = 'At the wall · no room to Back'
@@ -194,26 +199,6 @@ export function panel(
                 const low = baseDamage(b)
                 hint = `Answer now · risk ${low}–${maxDamage(b)}`
             }
-        } else if (move === 'toll') {
-            hint = !a.food ? 'No bread left' : n === 1 ? 'Eat now · pay one roll' : 'Wait · Eat next tick'
-        } else if (move === 'knell') {
-            hint =
-                !a.bells || a.muted || a.weapon !== a.home
-                    ? 'No Answer ready · expect a hit'
-                    : n === 2
-                      ? 'Wait · Answer next tick'
-                      : g.intact
-                        ? `Answer · beam falls · take ${baseDamage(b)}–${maxDamage(b)}`
-                        : 'Answer risks a return hit'
-        } else if (move === 'vow') {
-            hint =
-                n === 2
-                    ? 'Close now · then hold still'
-                    : g.bowed
-                      ? 'Hold · leave this tick empty'
-                      : 'Too late to Close · brace'
-        } else if (site === bird) {
-            hint = road.order === 'wait' ? spacing(g) : `${labels[orders.indexOf(road.order)]} queued · tap to cancel`
         }
         const signal = shifting
             ? a.bells && !a.muted && a.weapon === a.home
@@ -225,23 +210,20 @@ export function panel(
         label(warning, signal)
         const due = Math.max(1, a.due - tick)
         const next = road.order === 'wait' ? 'Auto' : labels[orders.indexOf(road.order)]
-        const early = site === bird && move === 'fan' && distance(a, b) > 1
         const pursuing = site === bird && move !== 'fan' && n > 2 && g.projectedGap('wait') < distance(a, b)
         const timing = pursuing
             ? `She closes · ${names[move]} in ${n}`
             : `${next}  ·  Your swing in ${due}  ·  Theirs in ${n}`
-        label(prompt, n <= 2 || early ? hint : timing)
+        if (site === gate) {
+            label(prompt, n <= 2 ? hint : timing)
+        } else {
+            const cue = guidance(g)
+            label(prompt, road.order !== 'wait' ? `${next} queued · press again to clear` : cue?.text ?? timing)
+        }
         for (const { order, b: btn, count } of buttons) {
             const num = order === 'answer' ? a.bells : order === 'eat' ? a.food : order === 'flare' ? a.charge : -1
             label(count, num < 0 ? '' : String(num))
-            btn.disabled =
-                order === 'answer'
-                    ? a.muted || !a.bells || a.weapon !== a.home
-                    : order === 'eat'
-                      ? !a.food || (a.hp === a.max && !(move === 'toll' && n === 1))
-                      : order === 'flare'
-                        ? a.charge < flareCharge || a.armed
-                        : order === 'back' && a.tile === 0
+            btn.disabled = !orderAvailable(g, order)
             btn.setAttribute('aria-pressed', String(order === a.weapon))
             btn.dataset['queued'] = String(order === road.order)
         }
@@ -269,7 +251,6 @@ export function panel(
         }
         const { site } = seen
         if (fight) {
-            c.clearRect(0, 0, view.width, view.height)
             fightPanel(fight)
             effects(c, view, road, fight)
             state.hits.draw(c, view, state.time, state.hero)
@@ -287,6 +268,10 @@ export function panel(
             label(title, road.result || site.name)
             label(kind, site.kind)
             label(line, road.lesson || site.note)
+            const tip = site === shrine ? 'Two rolls. Save them for the tolls.' :
+                site === bird ? `Get under Salt wind to take only ${shelteredSalt} damage.` : ''
+            label(offerTip, tip)
+            offerTip.hidden = !tip || Boolean(road.result)
             const index = encounters.indexOf(site)
             if (index !== prizeIndex && jewelInk) {
                 jewelInk.clearRect(0, 0, 30, 30)

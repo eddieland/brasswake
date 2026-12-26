@@ -62,7 +62,7 @@ At the wall she leaves just enough room to hold the hook’s safe gap. A blade w
 
 | Read the body | On contact | Try this |
 | --- | ---: | --- |
-| Salt wind, both wings spread | 18–23 | Close early, follow the hop on the first warning and finish one apart. |
+| Salt wind, both wings spread | 18–23 in the open, 9 at one apart | Close early and follow the hop into shelter. |
 | Needle bill, head low between folded wings | 19–24 | Get three or more apart. From one, Back on both ticks. |
 | Hook step, one foot lifted and wings high | 17–21 | Hold exactly two apart, between claw and wing. |
 
@@ -75,17 +75,17 @@ The last tick turns the rim white. The hands tell you which clock to follow.
 | Read the body | On contact | Try this |
 | --- | ---: | --- |
 | Bread toll, low open palms and bell left | 20–24 | Wait, then Eat exactly on the toll. He takes a roll even at full health. |
-| Knell, one hand and bell to the right | 8–11 | Wait, then Answer with the borrowed weapon in reach. Budget for the return. |
+| Knell, one hand and bell to the right | 8–11 | Answer with the borrowed weapon in reach when you can survive the return. |
 | Vow, both hands above the hood and bell still | 20–24 | Close on the first warning, then leave the last tick empty. |
 
 The first Answer that connects on Knell drops the beam if both survive the exchange. The keeper reels for
-three extra ticks and loses 12 health. Two rolls have to last the fight. An early meal cannot pay a later toll.
+three extra ticks and loses 12 health. Save both rolls for the first two tolls. Use Flare when the warnings leave a free tick.
 
 ## After the fight
 
 The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. **Retry · same dice** immediately
 replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. **Leave fight** or Escape
-puts the loaned gear down and returns control during a bout. The fight clock pauses while the tab is hidden.
+puts the loaned gear down and returns control during a bout. Press an order again to clear it. The fight clock pauses while the tab is hidden and keeps the order already queued.
 A fresh fight refills the loaned kit.
 Nobody takes items out of the town satchel. Trophies stack there for this page session. A double fall pays nothing.
 

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import type { Order, Style } from '../combat/bout.ts'
 import { distance, flareCharge, rollHealth, styles } from '../combat/bout.ts'
 import { dice } from '../mesh.ts'
-import { bird, contest, gate, kits, shrine } from './road.ts'
+import { guidance, orderAvailable } from './guidance.ts'
+import { bird, contest, gate, kits, shelteredSalt, shrine } from './road.ts'
 import type { Contest, Kit } from './road.ts'
 
 function choose(g: Contest, policy: number): Order {
@@ -91,7 +92,11 @@ for (const site of [bird, shrine]) {
             })
             console.log(site.name, kit.name, wins)
             const [click = 0, ape = 0, last = 0, both = 0] = wins
-            assert.ok(both > 600 && both > last && last > Math.max(click, ape), kit.name)
+            if (site === bird) {
+                assert.ok(both > 2000 && both < 6000 && both > last && last >= Math.max(click, ape), kit.name)
+            } else {
+                assert.ok(both > 600 && both > last && last > Math.max(click, ape), kit.name)
+            }
             assert.ok(ape < 180, kit.name)
         }
     })
@@ -168,5 +173,35 @@ test('A second retreat to the wall still leaves a pocket for the hook. Preview i
         assert.equal(distance(g.left, g.right), gap)
         assert.equal(gap, 2)
         assert.equal(b.inside, false)
+    }
+})
+
+test('Shelter reduces Salt wind to a known cost without changing the open hit', () => {
+    for (const shelter of [true, false]) {
+        const g = contest(bird, kits[0], 'Bow', 51)
+        g.step('close')
+        g.step('close')
+        g.step('wait')
+        const wind = g.step(shelter ? 'close' : 'back')
+        assert.equal(wind.b.inside, !shelter)
+        assert.equal(wind.salted, shelter)
+        assert.equal(g.left.hp, g.left.max - wind.b.damage)
+        if (shelter) assert.equal(wind.b.damage, shelteredSalt)
+        else assert.ok(wind.b.damage > shelteredSalt)
+    }
+})
+
+
+test('A starter Blade can win both fights by following the displayed orders', () => {
+    for (const [site, run] of [[bird, 1], [shrine, 3]] as const) {
+        let seed = 1539
+        for (let i = 0; i < run; i++) seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        const g = contest(site, kits[0], 'Blade', seed)
+        while (g.tick < 120 && g.left.hp && g.right.hp) {
+            const order = guidance(g)?.order ?? 'wait'
+            assert.ok(orderAvailable(g, order))
+            g.step(order)
+        }
+        assert.ok(g.left.hp > 0 && g.right.hp === 0, site.name)
     }
 })

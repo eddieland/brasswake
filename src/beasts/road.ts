@@ -1,4 +1,4 @@
-import { distance, exchange, fighter } from '../combat/bout.ts'
+import { distance, exchange, fighter, spendRoll } from '../combat/bout.ts'
 import type { Order, Style, Stroke } from '../combat/bout.ts'
 
 export const encounters = [
@@ -63,6 +63,7 @@ export const moves = {
     toll: { reach: 7, low: 17, spread: 5, speed: 5 },
 } satisfies Record<string, Stroke>
 export type Move = keyof typeof moves
+export const shelteredSalt = 9
 const light = { ...moves.sweep, low: 1, spread: 4 }
 const sequence: Move[] = ['sweep', 'pound', 'scoop', 'pound']
 
@@ -109,14 +110,19 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
         if (move === 'vow' && beats === 2) bowed = order === 'close'
         // A whole roll may be given away even in perfect health. The yard only eats when hurt.
         if (payment && left.hp === left.max) {
-            left.food--
-            left.due = Math.max(match.tick + 1, left.due) + 1
+            spendRoll(left, match.tick + 1)
         }
         if (payment || kept) {
             right.due++
         }
         const result = match.step(order, pursuit())
         const { a, b, tick } = result
+        // One tile shelters the visitor from the full gust. The salt still lands.
+        const salted = incoming === 'fan' && b.contact === 'Short'
+        if (salted) {
+            b.damage = shelteredSalt
+            left.hp = Math.max(0, left.hp - shelteredSalt)
+        }
         let aid = 0
         let burst = false
         let turn = false
@@ -166,7 +172,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
             right.due += 2
         }
         setStroke()
-        return { ...result, incoming, aid, turn, burst, payment, kept, intervention, bell }
+        return { ...result, incoming, aid, turn, burst, payment, kept, intervention, bell, salted }
     }
     return {
         site,
@@ -179,6 +185,9 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
         projectedGap(order: Order) {
             const { left, right } = match.preview(order, pursuit())
             return distance(left, right)
+        },
+        get canAnswer() {
+            return match.preview('answer', pursuit()).a.first
         },
         get tick() {
             return match.tick

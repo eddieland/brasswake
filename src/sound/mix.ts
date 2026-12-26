@@ -6,6 +6,7 @@ export const rank = { music: 0, crowd: 1, ground: 2, contact: 3, ready: 4, warni
 export type Lane = keyof typeof rank
 export interface Note {
     id: Cue
+    caption?: string
     lane: Lane
     delay: number
     level: number

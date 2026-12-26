@@ -28,7 +28,7 @@ export function describe(events: Note[]) {
     return events
         .filter((n) => n.id !== 'pulse' && n.id !== 'seat' && n.lane !== 'crowd')
         .toSorted((a, b) => rank[b.lane] - rank[a.lane])
-        .map((n) => instrument(n.id).label)
+        .map((n) => n.caption ?? instrument(n.id).label)
         .join('  /  ')
 }
 
