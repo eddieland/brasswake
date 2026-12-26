@@ -183,3 +183,21 @@ uses the browser’s animation frame timestamps. Other tests were running on the
   on the way to the pans, especially on the wide view.
 * A starter loan leaves little room for a third toll or repeated salt grazes. High-level mail still forgives many
   mistakes at the shrine, particularly missing the first beat of Vow.
+
+## Repeating a fight
+
+In Chromium with SwiftShader, I started at Bellwick and played five fights at each landing without reloading.
+After the tenth fight and a forced collection, the JavaScript heap was up 0.51 MiB at 1440 × 900 High and
+0.48 MiB at 390 × 844 Low. DOM nodes went from 422 to 425 on the first result and stayed there. The listener,
+texture, framebuffer, vertex-array and buffer counts stayed flat.
+
+Near the start of the tenth fight, 24 animation callbacks with draw execution skipped took a median of
+2.5 ms and a 95th percentile of 11.9 ms on High. Low took 0.5 ms and 1.0 ms. These are CPU samples.
+The town still updates every resident before the combat staging code overwrites nearby spectators' routes
+and poses. The shadow and color passes still walk the crowd separately. A sustained rendering test on
+physical devices is needed to see how much of the frame budget those passes leave.
+
+A long visible frame advances the time used by the falling rack, beam and results tray by the full delay.
+The combat clock advances by at most 250 ms in that frame. Under a stall, the display can skip the prop's
+motion or much of the result. Keeping the presentation on the fight clock needs a change across camera,
+effects and audio timing.

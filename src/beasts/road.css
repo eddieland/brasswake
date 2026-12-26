@@ -360,3 +360,10 @@
 #road .range[hidden] {
     display: none;
 }
+@media (min-width: 1024px) {
+    #road .range {
+        left: calc(100% + 9px);
+        bottom: 0;
+        transform: none;
+    }
+}
