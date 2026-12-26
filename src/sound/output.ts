@@ -110,6 +110,9 @@ export class Output {
     }
     clear() {
         this.post('clear')
+        clearTimeout(this.timer)
+        this.priority = 0
+        if (this.caption) this.caption.hidden = true
     }
     toggle = () => {
         this.muted = !this.muted

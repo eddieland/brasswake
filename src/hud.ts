@@ -258,7 +258,7 @@ export function hud(
         trail.append(stop)
     }
     const route = document.createElement('p')
-    route.textContent = 'North gate · Walk the salt road'
+    route.textContent = 'North gate · Walk the salt road. Bellwick returns to the market.'
     const atlasPanel = panel('World map', sheet, route, trail, legend)
     const gateSign = button('North gate · Giant ape', 'bell')
     gateSign.id = 'north-gate'
@@ -536,7 +536,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             gateSign.style.top = `${Math.max(w < 600 ? 174 : 92, Math.round(v.sy))}px`
         }
         sign.hidden = state.flight
-        dock.hidden = state.flight || Boolean(play.seen)
+        dock.hidden = state.flight || (Boolean(play.seen) && ui.open === -1)
         intro.hidden = !state.flight || t > 6.5
         skip.hidden = !state.flight
         if (state.flight) {

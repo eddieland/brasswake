@@ -95,6 +95,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     land.fence(oak.x, oak.z, 0.5, 0.5)
     const spawn = actors.find((a) => a.site.id === query.get('boss'))
     let focus: Action | undefined
+    let camera: Pick<Game['state'], 'yaw' | 'pitch' | 'distance'> | undefined
     let approach: Action | undefined
     let dismissed: Action | undefined
     let committed = false
@@ -137,12 +138,20 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
     }
     function aim(a: Action) {
+        camera ??= { yaw: state.yaw, pitch: state.pitch, distance: state.distance }
         state.yaw = a.site === gate ? -0.1 : 0.77
         state.pitch = a.site === gate ? 0.19 : 0.14
         state.distance = a.site === gate ? 7.1 : 7.5
         state.angle = Math.PI
         state.flight = false
         focus = a
+    }
+    function releaseFocus() {
+        focus = undefined
+        if (camera) {
+            Object.assign(state, camera)
+            camera = undefined
+        }
     }
     if (spawn) {
         hero.x = spawn.site.x
@@ -155,7 +164,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
         approach = undefined
         committed = false
-        focus = undefined
+        releaseFocus()
         result = lesson = ''
         play.walk(x, z, target)
     }
@@ -174,7 +183,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (a) {
             inspect(a, false)
         } else {
-            focus = undefined
+            releaseFocus()
             result = lesson = ''
             approach = undefined
             play.use(o)
@@ -225,10 +234,17 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             hero.z = start(a.site)
             hero.y = land.height(hero.x, hero.z)
             a.stride = 0
+            for (const mark of state.hits.marks) {
+                if (mark.target === hero || mark.target === a.chest) {
+                    mark.target = undefined
+                }
+            }
         }
         state.tool = 0
+        state.step = 0
         fight = undefined
         order = 'wait'
+        fraction = 0
         burstAt = aidAt = -100
         ended = -100
     }
@@ -360,6 +376,14 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             style = next
         }
     }
+    function dismiss() {
+        if (!fight) {
+            dismissed = seen
+            seen = undefined
+            releaseFocus()
+            result = lesson = ''
+        }
+    }
     return {
         ...play,
         walk,
@@ -369,12 +393,11 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         oak,
         wagon,
         command,
-        dismiss() {
-            if (!fight) {
-                dismissed = seen
-                seen = focus = undefined
-                result = lesson = ''
-            }
+        dismiss,
+        leaveFight() {
+            if (!fight) return
+            leave()
+            dismiss()
         },
         get destination() {
             return approach?.site

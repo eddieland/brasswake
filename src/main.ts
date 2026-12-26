@@ -78,9 +78,13 @@ const { hero } = state
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
 const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
-const notices = panel(ink, view, play, input.ui, song.unlock)
-let start = -1
-let previous = 0
+const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
+let time = 0
+let previousFrame: number | undefined
+document.addEventListener('visibilitychange', () => {
+    previousFrame = undefined
+    if (document.hidden && play.fight) song.out.clear()
+})
 function resize() {
     canvas.width = ink.width = view.width = innerWidth
     canvas.height = ink.height = view.height = innerHeight
@@ -269,16 +273,17 @@ function animate(t: number, swing: number, dt: number) {
     gpu.uploadRig(rig)
 }
 function frame(ms: number) {
-    if (start < 0) {
-        start = ms
+    if (document.hidden) {
+        requestAnimationFrame(frame)
+        return
     }
-    const t = (ms - start) * 0.001
-    const dt = Math.min(0.25, t - previous)
-    if (!document.hidden) {
-        quality.sample(Math.min(500, (t - previous) * 1000))
-    }
-    previous = t
-    play.update(t, document.hidden ? 0 : dt)
+    const elapsed = ms - (previousFrame ?? ms)
+    previousFrame = ms
+    time += elapsed * 0.001
+    const t = time
+    const dt = Math.min(0.25, elapsed * 0.001)
+    quality.sample(Math.min(500, elapsed))
+    play.update(t, dt)
     input.update(dt)
     song.update(Boolean(play.fight))
     const arrival = state.flight ? clamp(t / 20) : 1

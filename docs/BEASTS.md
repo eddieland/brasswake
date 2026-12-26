@@ -4,6 +4,7 @@ Run `npm run dev` and open `/`. In Bellwick the **North gate · Giant ape** sign
 You can also walk there yourself. The map lists all three stops. Approaching Brinehand brings up his story, the salt
 bell you can win and a choice. **Fight** borrows a kit and automatically swings when ready. Tap the kit or weapon to
 change it first. **Walk on** continues to Sievewing, then Ninth Toll, then Crownfrost. The × closes the offer.
+Choose **World map**, then **Bellwick**, to walk back to the market.
 
 One fresh playtester tried the horn and headed west to Brambleholt looking for the ape. The sign, map stops and Walk on came
 out of that attempt. A second player, given only the front page and the goal, found the sign, took the default blade
@@ -53,7 +54,9 @@ the beak. Ninth Toll reaches the entire road. Eat while hurt on the exact tick o
 in payment. Eating early spends bread without settling the toll.
 
 The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. Same rolls immediately
-replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. A fresh fight refills the loaned kit.
+replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. **Leave fight** or Escape
+puts the loaned gear down and returns control during a bout. The fight clock pauses while the tab is hidden.
+A fresh fight refills the loaned kit.
 Nobody takes items out of the town satchel. Trophies stack there for this page session. A double fall pays nothing.
 
 ## What changed the result

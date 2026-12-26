@@ -29,7 +29,14 @@ const orders: Order[] = [...styles, 'answer', 'eat', 'flare', 'back', 'close']
 const icons: Icon[] = ['knife', 'bow', 'rod', 'bell', 'roll', 'flare', 'back', 'close']
 const labels = [...styles, 'Answer', 'Eat', 'Flare', 'Back', 'Close']
 
-export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input, unlock: () => void) {
+export function panel(
+    ink: HTMLCanvasElement,
+    view: View,
+    road: Road,
+    ui: Input,
+    unlock: () => void,
+    clearSound: () => void,
+) {
     const c = ink.getContext('2d')
     if (!c) {
         throw new Error('Missing road overlay')
@@ -83,7 +90,12 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
         road.command(styles[(styles.indexOf(road.style) + 1) % styles.length] ?? 'Blade')
     })
     const start = button(footer, () => road.challenge(), 'challenge')
-    const onward = button(card, () => road.walkOn(), 'onward')
+    const travel = add('footer', card, 'travel')
+    const onward = button(travel, () => road.walkOn(), 'onward')
+    const map = button(travel, () => {
+        ui.open = 1
+    })
+    label(map, 'World map')
     const scores = add('section', root, 'scores')
     function score() {
         const side = add('div', scores)
@@ -96,6 +108,18 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
     }
     const mine = score()
     const theirs = score()
+    function leaveFight() {
+        clearSound()
+        road.leaveFight()
+        requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#tool-1')?.focus())
+    }
+    const leave = button(scores, leaveFight, 'leave-fight')
+    label(leave, 'Leave fight')
+    globalThis.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && road.fight) {
+            leaveFight()
+        }
+    })
     const deck = add('section', root, 'orders')
     const read = add('div', deck)
     const warning = add('b', read, 'warning')
@@ -202,6 +226,7 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
     ui.tap = (x, y, held) => Boolean(road.fight) || tap(x, y, held)
     return () => {
         const { seen, fight, state } = road
+        if (!fight) last = undefined
         const busy = ui.open !== -1 || ui.menu || state.flight
         if (root.hidden !== (!seen || busy)) {
             root.hidden = !seen || busy

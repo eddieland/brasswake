@@ -70,6 +70,36 @@ test('A fall explains the blow, repeats dice on request and returns the satchel 
     assert.deepEqual(road.state.bag, bag)
 })
 
+test('Leaving a live fight clears its order and returns control to the town camera', () => {
+    const { road, advance } = session('skip')
+    const { state } = road
+    const first = road.actors[0]
+    assert.ok(first)
+    const camera = [state.yaw, state.pitch, state.distance]
+    const bag = [...state.bag]
+    road.use(first.body)
+    advance(125)
+    road.challenge()
+    advance(27)
+    assert.ok(road.fight?.tick)
+    road.command('answer')
+    assert.equal(road.order, 'answer')
+    state.yaw += 0.36
+    road.leaveFight()
+    advance(1)
+    assert.equal(road.fight, undefined)
+    assert.equal(road.seen, undefined)
+    assert.equal(road.focus, undefined)
+    assert.equal(road.order, 'wait')
+    assert.equal(state.tool, 0)
+    assert.equal(first.active, false)
+    assert.deepEqual([state.yaw, state.pitch, state.distance], camera)
+    assert.deepEqual(state.bag, bag)
+    road.walk(0, 4)
+    advance(145)
+    assert.equal(state.hero.z, 4)
+})
+
 test('One queued order per tick, townspeople take cover, both helpers fire and the prize survives leaving', () => {
     const { road, advance } = session('boss=ape')
     road.challenge()

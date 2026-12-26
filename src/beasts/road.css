@@ -124,6 +124,12 @@
 #road .scores div {
     flex: 1;
 }
+#road .leave-fight {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding: 3px 8px;
+    font-size: 14px;
+}
 #road .scores b {
     color: #fff1cf;
     font-size: 15px;
@@ -303,8 +309,10 @@
     margin-right: auto;
 }
 
-#road .onward {
-    width: 100%;
-    color: var(--thread);
+#road .travel {
     margin-top: 5px;
+}
+#road .onward {
+    flex: 1.65;
+    color: var(--thread);
 }
