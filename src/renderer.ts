@@ -349,11 +349,27 @@ export function renderer(canvas: HTMLCanvasElement, view: View) {
             }
         }
     }
+    // After opaque geometry, blend only the nearest surface. Overlapping
+    // leaves would otherwise keep the crown opaque for most of the fade.
+    function fade(batch: Batch, opacity: number) {
+        const size = batch.size
+        gl.colorMask(false, false, false, false)
+        draw(batch, 2)
+        gl.colorMask(true, true, true, true)
+        gl.depthFunc(gl.EQUAL)
+        gl.enable(gl.BLEND)
+        gl.blendColor(0, 0, 0, opacity)
+        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
+        batch.size = size
+        draw(batch, 2)
+        gl.disable(gl.BLEND)
+        gl.depthFunc(gl.LESS)
+    }
     function flames(batch: Batch) {
         gl.enable(gl.BLEND)
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
         draw(batch, 2)
         gl.disable(gl.BLEND)
     }
-    return { uploadRig, flames, illuminate, occlusion, begin, visible, upload, draw, counts, landscape }
+    return { uploadRig, fade, flames, illuminate, occlusion, begin, visible, upload, draw, counts, landscape }
 }

@@ -329,6 +329,23 @@ function frame(ms: number) {
     requestAnimationFrame(frame)
 }
 
+function placeTree(b: Batch, o: Thing, t: number) {
+    const remain = o.until - t
+    instance(
+        b,
+        o.x,
+        o.y,
+        o.z,
+        o.x * 4.23,
+        (o.h / 5.2) * clamp(-remain / 3 + 0.02, 0.02, 1) + (remain > 0 ? 0.87 : 0),
+        remain > 0
+            ? clamp((17 - remain) * 0.78) * 1.51
+            : o === play.oak
+              ? (play.actors[0]?.shake ?? 0) * 0.11
+              : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
+        0.84 + Math.abs(o.x % 7) * 0.046,
+    )
+}
 function scene(t: number, day: number, phase: number, distance: number, depth: boolean) {
     const level = quality.level
     gpu.begin(t, day, phase, distance, depth, level)
@@ -370,8 +387,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             gpu.draw(h.door)
         }
     }
+    let fadingOak: Batch | undefined
     for (const o of world.trees) {
-        if (!depth && gateView && play.fight && o === play.oak) continue
         const near = level > 0 && (o.x - view.x) ** 2 + (o.z - view.z) ** 2 < (level === 2 ? 31 : 21) ** 2
         const b = near ? (canopies[o.kind] ?? trees[o.kind]) : trees[o.kind]
         if (!b || !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) || (!depth && view.obstructs(o.x, o.z, 2.45, distance))) {
@@ -384,20 +401,11 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (remain > 0 && remain < 15.65) {
             continue
         }
-        instance(
-            b,
-            o.x,
-            o.y,
-            o.z,
-            o.x * 4.23,
-            (o.h / 5.2) * clamp(-remain / 3 + 0.02, 0.02, 1) + (remain > 0 ? 0.87 : 0),
-            remain > 0
-                ? clamp((17 - remain) * 0.78) * 1.51
-                : o === play.oak
-                  ? (play.actors[0]?.shake ?? 0) * 0.11
-                  : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
-            0.84 + Math.abs(o.x % 7) * 0.046,
-        )
+        if (!depth && o === play.oak && play.oakOpacity < 1) {
+            if (play.oakOpacity > 0) fadingOak = b
+        } else {
+            placeTree(b, o, t)
+        }
     }
     for (const b of trees) {
         gpu.draw(b, 2)
@@ -517,6 +525,10 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.draw(chips, 2)
         gpu.draw(dust, 2)
         gpu.draw(sparks, 2)
+        if (fadingOak) {
+            placeTree(fadingOak, play.oak, t)
+            gpu.fade(fadingOak, play.oakOpacity)
+        }
         gpu.flames(flames)
     }
 }

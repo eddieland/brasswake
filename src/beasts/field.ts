@@ -78,6 +78,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         return new Action(site, o)
     })
     const oak = thing(3.25, land.height(3.25, -28.4), -28.4, 1, 5.2, 'Salt oak', 'Look at', 'Fresh claw marks.')
+    let oakOpacity = 1
     world.trees.push(oak)
     world.objects.push(oak)
     const wagon = thing(
@@ -346,6 +347,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (fight && focus) {
             engage(fight, focus, t, dt)
         }
+        oakOpacity = clamp(oakOpacity + (fight?.site === gate ? -dt : dt) / 0.45)
         if (focus) {
             clearLane(focus)
         }
@@ -392,6 +394,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         update,
         actors,
         oak,
+        get oakOpacity() {
+            return oakOpacity
+        },
         wagon,
         command,
         dismiss,

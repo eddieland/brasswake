@@ -102,8 +102,8 @@ so flat terrain can be culled sooner.
 
 The old camera climbed above the gate when Back pushed it into the building. The gate view now looks along the road.
 It fits the full overhead arc, side reach and falling player. Drag and zoom are bounded while inspecting or fighting
-Brinehand. The arch and watchtowers still cast shadows. During combat the oak also leaves the colour pass. Damage
-numbers sit under the two health bars so a hit cannot hide the player or the wrist exchange.
+Brinehand. The arch and watchtowers still cast shadows. The oak fades out over 0.45 seconds when combat starts
+and fades back in when it ends. Its shadow stays. Damage numbers sit under the two health bars so a hit cannot hide the player or the wrist exchange.
 
 [Long sweep](road/sweep.jpg) · [Two fists at the wall](road/wall-fists.jpg) · [Impact at the wall](road/wall-impact.jpg)
 · [Changing wrists after the cart tips](road/change.jpg)
@@ -165,6 +165,5 @@ Back through defeat at 60 Hz. The worst depth below ground over 4,736 poses was 
 
 ## Remaining rough edges
 
-The shrine clapper is hard to read against the stone. The gate cutaway makes the oak vanish abruptly and the crowd
-can stipple between detail levels. The high guard briefly hides most of one upper arm behind the forearm. The falling
+The shrine clapper is hard to read against the stone. The crowd can stipple between detail levels. The high guard briefly hides most of one upper arm behind the forearm. The falling
 fighter still moves as one piece.

@@ -289,3 +289,19 @@ test('A first visit on foot can pass every offer or take the loan and strike', (
     assert.equal(match.right.hp, gate.hp - 6)
     assert.deepEqual(road.state.bag, bag)
 })
+
+test('the oak fades in place and reverses when the visitor leaves', () => {
+    const { road, advance } = session('boss=ape')
+    assert.equal(road.oakOpacity, 1)
+    road.challenge()
+    advance(2)
+    const half = road.oakOpacity
+    assert.ok(half > 0 && half < 1)
+    advance(3)
+    assert.equal(road.oakOpacity, 0)
+    road.leaveFight()
+    advance(1)
+    assert.ok(road.oakOpacity > 0 && road.oakOpacity < half)
+    advance(4)
+    assert.equal(road.oakOpacity, 1)
+})
