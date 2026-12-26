@@ -28,7 +28,7 @@
 | What should the first minute feel like? | [Flight and walk](FIRST-MINUTE.md) · [World measurements](MEASUREMENTS.md)                                                          |
 | How did the island get its ferry?       | [Three sketches](ISLAND.md) · [Paper trials](ISLAND-PAPER.md) · [The missed ferry](REASON.md) · [Six crossings](ISLAND-PLAY.md)     |
 | Why spend a bell or leave a space free? | [Combat](COMBAT.md) · [Skills](SKILLS.md) · [The bag](BAG.md) · [Worth](WORTH.md)                                                   |
-| What lies beyond the north gate?       | [The north road, camera sweep and draw counts](BEASTS.md)                                                                          |
+| What lies beyond the north gate?       | [The north road](BEASTS.md) · [Sievewing and Ninth Toll in pictures, play and trials](NORTH.md)                                    |
 | Can you read the next move?             | [Baseline](BEFORE.md) · [Three looks](DIRECTIONS.md) · [Results](RESULTS.md) · [Second reading](SECOND.md) · [Menu parts](MENUS.md) |
 | What can you see and hear?              | [Figures](FIGURES.md) · [Eight builds](BODIES.md) · [Listening priorities](SOUND.md) · [Mixer and listening tests](SOUND-MEASUREMENTS.md)                       |
 | How much delay can the yard take?       | [Shared play and the ledger](SHARED.md)                                                                                             |
