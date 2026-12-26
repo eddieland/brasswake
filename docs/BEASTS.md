@@ -160,10 +160,11 @@ The shared host has no hardware graphics device. Sustained delivery on a phone a
 
 Run `node --test src/fall.test.ts`. The test reads the final joint matrices and measures the distance from the
 paving to vertices and points along triangle edges. Across 61 poses per fall it checks the shortest and tallest
-residents in robes, mail and both road coats on the yard, slope and at the wall. The test fits a shield to the
-free hand alongside the blade. The bow and rod use the in-game models. At rest both a heel and the upper body
-must touch within 0.025 tiles. It also checks all three foes, including Brinehand across the crest, and replays
-Back through defeat at 60 Hz. The worst depth below ground over 4,736 poses was zero.
+residents in robes, both suits of yard mail and both road coats on the yard, slope and at the wall. The blade,
+bow and rod use the in-game models. A separate case fits a test shield to the free hand alongside the blade.
+At rest both a heel and the upper body must touch within 0.025 tiles. The test also checks all three foes,
+including Brinehand across the crest, and replays Back through defeat at 60 Hz. The worst depth below ground
+over 7,664 poses was zero.
 
 ## Remaining rough edges
 

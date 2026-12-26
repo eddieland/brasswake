@@ -6,7 +6,7 @@ import { roadside } from './beasts/field.ts'
 import { Action, articulate, coats, landPlayer, skins } from './beasts/pose.ts'
 import { encounters } from './beasts/road.ts'
 import { playerBody } from './bodies.ts'
-import { bowGrip, held, rodGrip } from './combat/grip.ts'
+import { blade, bowGrip, held, rodGrip } from './combat/grip.ts'
 import { Landing } from './fall.ts'
 import { crowd, game } from './life.ts'
 import type { Mesh } from './mesh.ts'
@@ -75,19 +75,25 @@ function sweep() {
 
 test('shortest and tallest residents fall in robe and mail on the yard, north slope and wall', () => {
     const bodies = crowd(world).slice(0, 1200).map((p) => p.body).sort((a, b) => a.height - b.height)
-    // There is no shield item. Put a buckler on the free hand alongside the real blade.
+    // The heat shield is cargo. Model a buckler on the free hand for this test.
     const guard = tools(4)
     guard.bone = 12
     guard.dye = 0
     guard.tube([-0.3, 0.798, 0.095], [-0.39, 0.798, 0.095], 0.29, 0.29, 0xbabab0, 12)
     const shield = new Landing(guard)
-    const suits = [new Landing(figure(1, true)), new Landing(figure(2, true)), coats.Pure, coats.Half]
+    const suits = [
+        new Landing(figure(1, true)),
+        new Landing(figure(2, true)),
+        new Landing(figure(3, true)),
+        coats.Pure,
+        coats.Half,
+    ]
+    const grips = [[4, blade], [4, shield], [6, bowGrip], [5, rodGrip]] as const
     const results = sweep()
     for (const body of [bodies.at(0), bodies.at(-1)]) {
         assert.ok(body)
         for (const suit of suits) {
-            for (const gear of [shield, bowGrip, rodGrip]) {
-                const tool = gear === shield ? 4 : gear === bowGrip ? 6 : 5
+            for (const [tool, gear] of grips) {
                 for (const z of [0, -24, -22]) {
                     const floor = z ? land : flat
                     const at = { x: 0, y: floor.height(0, z), z }
