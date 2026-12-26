@@ -1,3 +1,4 @@
+import { beatSec } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { Contacts } from './contact.ts'
@@ -297,7 +298,7 @@ function frame(ms: number) {
     if (Math.floor((t + 52) / 74) !== Math.floor((t - dt + 52) / 74)) {
         state.weather = 0
     }
-    animate(t, Math.sin((t * Math.PI) / 0.6), dt)
+    animate(t, Math.sin((t * Math.PI) / beatSec), dt)
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
     paint(t, dt, day)
@@ -394,7 +395,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             }
         }
     }
-    const swing = Math.sin((t * Math.PI) / 0.6)
+    const swing = Math.sin((t * Math.PI) / beatSec)
     const dance = state.dance > t
     pose(
         people,

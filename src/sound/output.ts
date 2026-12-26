@@ -1,3 +1,4 @@
+import { beatSec } from '../clock.ts'
 import { defaults, rank } from './mix.ts'
 import type { Note } from './mix.ts'
 import { places, PlaceScore } from './place.ts'
@@ -184,7 +185,7 @@ export class Output {
         }
     }
     environment(place: Place, t: number, fighting = false, hour = -1, traffic = false) {
-        const tick = Math.floor(t / 0.6)
+        const tick = Math.floor(t / beatSec)
         if (!this.awake || fighting || this.last === tick) {
             return
         }

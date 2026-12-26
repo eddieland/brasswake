@@ -1,3 +1,4 @@
+import { beatSec } from './clock.ts'
 import { river } from './land.ts'
 import type { Game } from './life.ts'
 import { note } from './sound/mix.ts'
@@ -51,7 +52,7 @@ export function music(state: State) {
         }
     }
     function update() {
-        const tick = Math.floor(state.time / 0.6)
+        const tick = Math.floor(state.time / beatSec)
         if (!out.awake || tick === last) {
             return
         }

@@ -1,9 +1,11 @@
 import { icon, icons } from '../menus/icons.ts'
-import { cueMs, policies } from './hunt.ts'
+import { beatMs, cueMs, policies } from './hunt.ts'
 import type { Action, Policy } from './hunt.ts'
 import { read } from './world.ts'
 import { Yard } from './yard.ts'
 import type { Pane } from './yard.ts'
+
+document.documentElement.style.setProperty('--tick-time', `${beatMs}ms`)
 
 function find<T extends Element>(selector: string, kind: new () => T, parent: ParentNode = document) {
     const el = parent.querySelector<T>(selector)

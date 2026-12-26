@@ -1,6 +1,7 @@
+import { tickMs } from '../clock.ts'
 import { bout } from '../combat/bout.ts'
 
-export const beatMs = 600
+export { tickMs as beatMs }
 export const policies = ['receipt', 'clock', 'reserve'] as const
 export type Policy = (typeof policies)[number]
 export type Action = 'hunt' | 'answer' | 'back' | 'eat' | 'flare'
@@ -16,7 +17,7 @@ export function transit(random: () => number, delayMs: number, rough: boolean) {
 
 // A clock client reveals a previously announced tell on its estimate of the last tick.
 export function cueMs(policy: Policy, due: number, receivedMs: number) {
-    return policy === 'clock' ? Math.max(receivedMs, (due - 1) * beatMs) : receivedMs
+    return policy === 'clock' ? Math.max(receivedMs, (due - 1) * tickMs) : receivedMs
 }
 
 export class Hunt {

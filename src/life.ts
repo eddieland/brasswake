@@ -1,3 +1,4 @@
+import { beatSec } from './clock.ts'
 import { measure } from './bodies.ts'
 import { east, index, places, region, south } from './land.ts'
 import { clamp, dice, shade } from './mesh.ts'
@@ -126,7 +127,7 @@ function resident(i: number, random: () => number, world: World) {
     }
 }
 export type Resident = ReturnType<typeof resident>
-export const beatSec = 0.6
+export { beatSec }
 export function crowd(world: World) {
     const random = dice(812)
     return Array.from({ length: limit }, (_, i) => resident(i, random, world))

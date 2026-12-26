@@ -1,3 +1,5 @@
+import { bagSize, shotLimit } from '../bag/carry.ts'
+import { arms } from '../combat/bout.ts'
 import { name } from '../bag/run.ts'
 import type { Item } from '../bag/run.ts'
 import { gate } from '../menus/gate.ts'
@@ -49,12 +51,12 @@ function place(where: string) {
 }
 const items: Item[] = ['sap', 'wedge', 'roll', 'roll', 'bow', 'shafts', 'coins', 'wood', 'wood', 'scale']
 function pack() {
-    const cells = Array.from({ length: 12 }, (_, i) => {
+    const cells = Array.from({ length: bagSize }, (_, i) => {
         const k = items[i]
         if (!k) {
             return '<span class="cell empty"><span>Free</span></span>'
         }
-        const n = k === 'sap' ? 10 : k === 'shafts' ? 12 : k === 'coins' ? 40 : 0
+        const n = k === 'sap' ? 10 : k === 'shafts' ? shotLimit : k === 'coins' ? 40 : 0
         const label =
             k === 'wood'
                 ? 'Wood'
@@ -71,7 +73,7 @@ function pack() {
     const gear = `<div class="gear">
  <div>${icon('axe')}${words('Axe', 'In hand')}</div>
  <div>${icon('ladder')}${words('Ladder', 'Shoulder')}</div></div>`
-    const info = `<div class="totals"><span>10 / 12 places</span><span>Bread   2</span></div>`
+    const info = `<div class="totals"><span>10 / ${bagSize} places</span><span>Bread   2</span></div>`
     const action = `<div class="item">${icon('scale')}${words('Mirror scale', 'Selected')}
  <button class="accent">Drop here</button></div>`
     return `${place('River jig')}<section class="plate load">${heading('Satchel', 'West road')}${info}
@@ -85,7 +87,7 @@ function fight() {
     return `<div class="plate scores">${score('You', 22, 30, 'First on 11')}
  <div class="tick"><small>Tick</small>10</div>${score('Kiln ram', 38, 55, 'Stomp on 11')}</div>
  <section class="plate deck">
- <div class="call"><span>${icon('knife')} Reed knife</span><strong>You strike first</strong>
+ <div class="call"><span>${icon('knife')} ${arms.Blade.name}</span><strong>You strike first</strong>
  <span class="bells">${icon('bell')}${icon('bell')} 2 bells</span></div>
  <div class="ledger"><span>9 · You hit 10</span><span>11 · Answer queued</span></div>
  <div class="track"></div><div class="actions">

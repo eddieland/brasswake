@@ -1,7 +1,7 @@
 import { figure, fragments, pose, tools } from '../actors.ts'
 import { measure, playerBody, visitorBody } from '../bodies.ts'
 import { Contacts } from '../contact.ts'
-import { beatSec } from '../life.ts'
+import { beatSec } from '../clock.ts'
 import { Lights } from '../lights.ts'
 import { wall } from '../masonry.ts'
 import { fabric } from '../materials.ts'

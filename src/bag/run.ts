@@ -1,7 +1,8 @@
-import { bout } from '../combat/bout.ts'
+import { bagSize, bundle, shotLimit } from './carry.ts'
+import { arms, bout } from '../combat/bout.ts'
 import type { Bout, Order } from '../combat/bout.ts'
 
-export const stock = { axe: 1, flask: 3, wedge: 1, roll: 8, bow: 1, shafts: 2, coins: 1, pole: 1 }
+export const stock = { axe: 1, flask: 3, wedge: 1, roll: 8, bow: 1, shafts: shotLimit / bundle, coins: 1, pole: 1 }
 export function stocked(k: string): k is keyof typeof stock {
     return Object.hasOwn(stock, k)
 }
@@ -12,7 +13,7 @@ export const name: Record<Item, string> = {
     flask: 'Empty flask',
     wedge: 'Wedge',
     roll: 'Hearth roll',
-    bow: 'Rook bow',
+    bow: arms.Bow.name,
     shafts: 'Rook shafts',
     coins: 'Coins',
     pole: 'Waxed pole',
@@ -27,7 +28,7 @@ export const purpose: Record<Item, string> = {
     wedge: 'Pry a second scale loose.',
     roll: 'Heal 8. Two ready per bout.',
     bow: 'Your home weapon. Needs shafts.',
-    shafts: 'Six per bundle. Twelve fit together.',
+    shafts: `${bundle} per bundle. ${shotLimit} fit together.`,
     coins: 'Pay 40 for a Round escort.',
     pole: 'One shoulder. Leave it for the ladder.',
     wood: 'One length per place.',
@@ -41,7 +42,7 @@ export type Stage = 'gate' | 'stem' | 'cart' | 'jig' | 'rook' | 'fight' | 'clear
 export class Run {
     stage: Stage = 'gate'
     chest = { ...stock }
-    bag: Slot[] = Array.from({ length: 12 })
+    bag: Slot[] = Array.from({ length: bagSize })
     hand: Slot
     shoulder: Slot
     ground: Item[] = []
@@ -105,7 +106,7 @@ export class Run {
         }
         this.chest[item]--
         if (item === 'shafts') {
-            this.shots += 6
+            this.shots += bundle
         }
         this.report = `${name[item]} · ${purpose[item]}`
     }
@@ -120,7 +121,7 @@ export class Run {
             this[from] = undefined
         }
         if (this.atGate && stocked(item)) {
-            this.chest[item] += item === 'shafts' ? this.shots / 6 : 1
+            this.chest[item] += item === 'shafts' ? this.shots / bundle : 1
             if (item === 'shafts') {
                 this.shots = 0
             }

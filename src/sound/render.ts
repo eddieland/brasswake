@@ -1,3 +1,4 @@
+import { beatSec } from '../clock.ts'
 import { rate } from './forge.ts'
 import { Mixer } from './mix.ts'
 import type { Note, Levels } from './mix.ts'
@@ -18,7 +19,7 @@ export function render(beats: Note[][], settings?: Levels) {
         mix.effects = settings.effects
         mix.music = settings.music
     }
-    const size = rate * 0.6
+    const size = rate * beatSec
     const pcm = new Float32Array(beats.length * size)
     for (const [i, events] of beats.entries()) {
         playBlock(mix, events, pcm.subarray(i * size, (i + 1) * size))
