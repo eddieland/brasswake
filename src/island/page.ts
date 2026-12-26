@@ -13,6 +13,7 @@ import { beat } from '../skills/cut.ts'
 import { note as cue } from '../sound/mix.ts'
 import { Output } from '../sound/output.ts'
 import { step } from '../sound/voices.ts'
+import { canExplore } from './explore.ts'
 import { bids, goods, orders, Passage, seeds } from './passage.ts'
 import type { Good, Job } from './passage.ts'
 import { scene } from './scene.ts'
@@ -1091,6 +1092,7 @@ let originY = 0
 let tilt = 0
 let yaw = 0
 let dragged = false
+let blocked = false
 // Two fingers zoom and one turns the view, as in town.
 const fingers = new Map<number, PointerEvent>()
 let spread = 0
@@ -1105,57 +1107,69 @@ function hold(e: PointerEvent) {
     yaw = state.yaw
 }
 canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) {
+        return
+    }
     canvas.setPointerCapture(e.pointerId)
     fingers.set(e.pointerId, e)
     dragged = fingers.size > 1
+    blocked = !canExplore(!panel.hidden, state) || (dragged && blocked)
     spread = separation()
     hold(e)
+    if (!blocked) {
+        takeControl()
+    }
 })
 canvas.addEventListener('pointermove', (e) => {
-    if (fingers.has(e.pointerId)) {
-        fingers.set(e.pointerId, e)
+    if (!fingers.has(e.pointerId) || !canvas.hasPointerCapture(e.pointerId)) {
+        return
     }
+    fingers.set(e.pointerId, e)
+    blocked ||= !canExplore(!panel.hidden, state)
     if (fingers.size > 1) {
         const distance = separation()
-        if (distance > 0 && spread > 0) {
+        if (!blocked && distance > 0 && spread > 0) {
             state.zoom = clamp((state.zoom * distance) / spread, 0.52, 1.62)
         }
         spread = distance
         return
     }
-    if (!canvas.hasPointerCapture(e.pointerId) || p.game || state.overview || state.sailing || p.job) {
-        return
-    }
     const dx = e.clientX - originX,
         dy = e.clientY - originY
     if (Math.hypot(dx, dy) > 5) {
-        if (state.site) {
-            state.site = undefined
-            paint()
-        }
         dragged = true
-        state.yaw = yaw - dx * 0.007
-        state.pitch = clamp(tilt - dy * 0.005, 0.13, 1.29)
+        if (!blocked) {
+            state.yaw = yaw - dx * 0.007
+            state.pitch = clamp(tilt - dy * 0.005, 0.13, 1.29)
+        }
     }
 })
 canvas.addEventListener('wheel', (e) => {
-    state.zoom = clamp(state.zoom - e.deltaY * 0.001, 0.52, 1.62)
+    if (canExplore(!panel.hidden, state)) {
+        takeControl()
+        state.zoom = clamp(state.zoom - e.deltaY * 0.001, 0.52, 1.62)
+    }
 })
 function lift(e: PointerEvent) {
-    fingers.delete(e.pointerId)
+    if (!fingers.delete(e.pointerId)) {
+        return false
+    }
     const [left] = fingers.values()
     if (left) {
         hold(left)
     }
+    return true
 }
 canvas.addEventListener('pointercancel', lift)
+canvas.addEventListener('lostpointercapture', lift)
 canvas.addEventListener('pointerup', (e) => {
-    lift(e)
-    if (dragged || p.game || state.sailing) {
+    if (!lift(e) || dragged || e.button !== 0) {
         return
     }
-    if (hud || state.site) {
-        close()
+    if (blocked || !canExplore(!panel.hidden, state)) {
+        if (!p.game && !state.sailing && (hud || state.site)) {
+            close()
+        }
         return
     }
     const rect = canvas.getBoundingClientRect()
@@ -1188,7 +1202,6 @@ canvas.addEventListener('pointerup', (e) => {
     if (length > 0) {
         const front = view.cp - v * view.sp
         w.walk(view.x + length * (u * view.co + front * view.si), view.z + length * (u * view.si - front * view.co))
-        state.overview = false
         paint()
     }
 })
@@ -1207,8 +1220,6 @@ function takeControl() {
 }
 bar.addEventListener('click', takeControl, true)
 markers.addEventListener('click', takeControl, true)
-canvas.addEventListener('pointerdown', takeControl)
-canvas.addEventListener('wheel', takeControl)
 document.addEventListener('pointerdown', audio)
 document.addEventListener('keydown', audio)
 document.addEventListener('click', audio, true)
