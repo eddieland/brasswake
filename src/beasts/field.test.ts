@@ -224,3 +224,38 @@ test('The other opening gives the same warning. Mail trades a bell for a thicker
     assert.equal(hit.aid, 0)
     assert.ok(hit.b.damage >= 10)
 })
+
+test('A first visit on foot can pass every offer or take the loan and strike', () => {
+    const { road, advance } = session('')
+    const bag = [...road.state.bag]
+    assert.ok(road.state.flight)
+    advance(200)
+    road.state.flight = false
+    road.walk(0, -24)
+    advance(100)
+    assert.equal(road.seen?.site, gate)
+    assert.equal(road.kit, kits[0])
+    for (const site of [bird, shrine]) {
+        assert.equal(road.nextSite, site)
+        road.walkOn()
+        advance(70)
+        assert.equal(road.seen?.site, site)
+        assert.equal(road.fight, undefined)
+    }
+    road.walkOn()
+    advance(90)
+    assert.equal(road.seen?.site, undefined)
+    assert.deepEqual(road.state.bag, bag)
+
+    const first = road.actors[0]
+    assert.ok(first)
+    road.use(first.body)
+    advance(135)
+    assert.equal(road.seen?.site, gate)
+    road.challenge()
+    advance(15)
+    const match = road.fight
+    assert.ok(match)
+    assert.equal(match.right.hp, gate.hp - 6)
+    assert.deepEqual(road.state.bag, bag)
+})

@@ -93,7 +93,7 @@ export class Splats {
             }
         }
     }
-    draw(c: CanvasRenderingContext2D, view: View, t: number) {
+    draw(c: CanvasRenderingContext2D, view: View, t: number, hero?: Thing) {
         let prevX = -200,
             prevY = -200
         for (let i = 0; i < this.marks.length; i++) {
@@ -106,8 +106,13 @@ export class Splats {
                 continue
             }
             let x = Math.round(view.sx)
-            const y = Math.round(view.sy)
-            if (m.offset) {
+            let y = Math.round(view.sy)
+            if (o === hero) {
+                // Keep road damage below the fighter and clear of the two incoming fists.
+                view.project(o.x, o.y, o.z)
+                x -= 56
+                y = Math.min(view.height - 183, Math.round(view.sy) + 24)
+            } else if (m.offset) {
                 x += x + 84 > view.width ? -m.offset : m.offset
             }
             if (Math.abs(x - prevX) < 56 && Math.abs(y - prevY) < 56) {

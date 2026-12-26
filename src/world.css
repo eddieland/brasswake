@@ -205,3 +205,37 @@ body {
         max-height: calc(100dvh - 135px);
     }
 }
+
+#satchel .bw-slot canvas {
+    position: static;
+    width: 30px;
+    height: 30px;
+}
+
+#north-gate {
+    position: absolute;
+    translate: -50% -100%;
+    background: var(--deep);
+    border: 1px solid var(--thread);
+    color: var(--thread);
+    font-size: 18px;
+    white-space: nowrap;
+}
+#north-gate::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    border: 7px solid transparent;
+    border-top-color: var(--thread);
+}
+#north-gate svg {
+    width: 22px;
+}
+#town .bw-panel > p {
+    color: var(--thread);
+    text-align: center;
+    margin: 8px auto;
+}
+#town .bw-panel > p + .bw-row {
+    margin-bottom: 12px;
+}

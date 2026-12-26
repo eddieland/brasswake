@@ -1,9 +1,9 @@
 import { text } from '../art.ts'
-import type { Icon } from '../menus/icons.ts'
-import { picture } from '../menus/roll.ts'
-import { baseDamage, distance, stroke, styles } from '../combat/bout.ts'
+import { baseDamage, distance, flareCharge, maxDamage, styles } from '../combat/bout.ts'
 import type { Order } from '../combat/bout.ts'
 import type { Input } from '../input.ts'
+import type { Icon } from '../menus/icons.ts'
+import { picture } from '../menus/roll.ts'
 import type { View } from '../renderer.ts'
 import { advice, names } from './field.ts'
 import type { Road } from './field.ts'
@@ -27,7 +27,7 @@ function label(node: HTMLElement, value: string) {
 }
 const orders: Order[] = [...styles, 'answer', 'eat', 'flare', 'back', 'close']
 const icons: Icon[] = ['knife', 'bow', 'rod', 'bell', 'roll', 'flare', 'back', 'close']
-const labels = ['Blade', 'Bow', 'Spark', 'Answer', 'Eat', 'Flare', 'Back', 'Close']
+const labels = [...styles, 'Answer', 'Eat', 'Flare', 'Back', 'Close']
 
 export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input, unlock: () => void) {
     const c = ink.getContext('2d')
@@ -79,8 +79,11 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
     const footer = add('footer', card)
     const gear = button(footer, () => road.changeKit())
     gear.setAttribute('aria-label', 'Change kit')
-    const weapon = button(footer, () => road.command(styles[(styles.indexOf(road.style) + 1) % 3] ?? 'Blade'))
+    const weapon = button(footer, () => {
+        road.command(styles[(styles.indexOf(road.style) + 1) % styles.length] ?? 'Blade')
+    })
     const start = button(footer, () => road.challenge(), 'challenge')
+    const onward = button(card, () => road.walkOn(), 'onward')
     const scores = add('section', root, 'scores')
     function score() {
         const side = add('div', scores)
@@ -155,7 +158,7 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
                 hint = 'Brass wrist · Answer next tick'
             } else {
                 const low = baseDamage(b)
-                hint = `Answer now · risk ${low}–${low + stroke(b).spread - 1}`
+                hint = `Answer now · risk ${low}–${maxDamage(b)}`
             }
         } else if (move === 'toll') {
             hint = a.food
@@ -186,7 +189,7 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
                     : order === 'eat'
                       ? !a.food || a.hp === a.max
                       : order === 'flare'
-                        ? a.charge < 3 || a.armed
+                        ? a.charge < flareCharge || a.armed
                         : order === 'back' && a.tile === 0
             btn.setAttribute('aria-pressed', String(order === a.weapon))
             btn.dataset['queued'] = String(order === road.order)
@@ -217,7 +220,7 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
             c.clearRect(0, 0, view.width, view.height)
             fightPanel(fight)
             effects(c, view, road, fight)
-            state.hits.draw(c, view, state.time)
+            state.hits.draw(c, view, state.time, state.hero)
         } else {
             if (
                 encounters[prizeIndex] === site &&
@@ -238,9 +241,10 @@ export function panel(ink: HTMLCanvasElement, view: View, road: Road, ui: Input,
                 trophy(jewelInk, index, 14, 14)
                 prizeIndex = index
             }
+            label(onward, `Walk on · ${road.nextSite?.kind ?? 'Crownfrost'} →`)
             label(prize, `Win · ${site.prize}`)
-            label(risk, 'Loaned kit · keep your bag')
-            label(gear, road.kit.name)
+            label(risk, 'Borrow gear · keep your bag')
+            label(gear, road.kit.name === 'New' ? 'Starter kit' : road.kit.name)
             if (lastStyle !== road.style) {
                 lastStyle = road.style
                 label(weapon, road.style)

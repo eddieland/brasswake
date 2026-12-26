@@ -1,6 +1,6 @@
+import { beatSec as tickSec } from '../clock.ts'
 import { readyRolls } from '../combat/bout.ts'
 import type { Bout, Order, Style } from '../combat/bout.ts'
-import { beatSec as tickSec } from '../clock.ts'
 import { itemNames } from '../life.ts'
 import type { Game } from '../life.ts'
 import { clamp } from '../mesh.ts'
@@ -42,7 +42,7 @@ function company(world: World, play: Game, elapsed: number, aid: number) {
         const helper = i < 2
         const watch = i === 4
         const run = !helper && !watch
-        o.x = watch ? 3.75 : side * (helper ? 2.6 - progress * 0.2 : 2.65 - progress)
+        o.x = watch ? 3.75 : side * (helper ? 4.2 - progress * 0.2 : 2.65 - progress)
         o.z = watch ? -19 : helper ? -22.5 - progress * 1.6 : -23 + progress * 7
         o.y = watch ? 8 : world.land.height(o.x, o.z)
         p.angle = run ? 0 : Math.PI + side * 0.38
@@ -81,8 +81,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     world.trees.push(oak)
     world.objects.push(oak)
     const wagon = thing(
-        -1.35,
-        land.height(-1.35, -25),
+        -3.35,
+        land.height(-3.35, -25),
         -25,
         0.83,
         1.14,
@@ -137,8 +137,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
     }
     function aim(a: Action) {
-        state.yaw = a.site === gate ? 0.93 : 0.77
-        state.pitch = 0.14
+        state.yaw = a.site === gate ? -0.1 : 0.77
+        state.pitch = a.site === gate ? 0.19 : 0.14
         state.distance = a.site === gate ? 7.1 : 7.5
         state.angle = Math.PI
         state.flight = false
@@ -161,9 +161,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     }
     function inspect(a: Action, commit: boolean) {
         const { site } = a
-        dismissed = undefined
         walk(site.x, start(site))
         approach = a
+        dismissed = undefined
         committed = commit
     }
     function use(o: Thing) {
@@ -341,7 +341,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             if (a === dismissed && gap >= 7) {
                 dismissed = undefined
             }
-            if (!focus && !approach && gap < nearest) {
+            if (!focus && !approach && !dismissed && gap < nearest) {
                 seen = a
                 nearest = gap
             }
@@ -351,9 +351,6 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             if (a.site === gate && gap < 17) {
                 company(world, play, a.active && fight ? (fight.tick + fraction) * tickSec : 0, t - aidAt)
             }
-        }
-        if (dismissed) {
-            seen = undefined
         }
     }
     function command(next: Order) {
@@ -377,6 +374,22 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 dismissed = seen
                 seen = focus = undefined
                 result = lesson = ''
+            }
+        },
+        get destination() {
+            return approach?.site
+        },
+        get nextSite() {
+            return seen ? actors[actors.indexOf(seen) + 1]?.site : undefined
+        },
+        walkOn() {
+            if (!seen || fight) return
+            const next = actors[actors.indexOf(seen) + 1]
+            if (next) {
+                inspect(next, false)
+            } else {
+                dismissed = seen
+                walk(-6, -47)
             }
         },
         challenge() {

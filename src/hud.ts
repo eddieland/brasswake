@@ -247,7 +247,28 @@ export function hud(
         })
         legend.append(destination)
     }
-    const atlasPanel = panel('World map', sheet, legend)
+    const trail = document.createElement('div')
+    trail.className = 'bw-row'
+    for (const a of play.actors) {
+        const stop = button(a.site.kind)
+        stop.addEventListener('click', () => {
+            play.use(a.body)
+            close()
+        })
+        trail.append(stop)
+    }
+    const route = document.createElement('p')
+    route.textContent = 'North gate · Walk the salt road'
+    const atlasPanel = panel('World map', sheet, route, trail, legend)
+    const gateSign = button('North gate · Giant ape', 'bell')
+    gateSign.id = 'north-gate'
+    gateSign.addEventListener('click', () => {
+        const first = play.actors[0]
+        if (!first) return
+        song.unlock()
+        play.use(first.body)
+    })
+    root.append(gateSign)
     const stats = document.createElement('div')
     const weather = button('Change sky')
     const cycle = button('Day / night')
@@ -410,7 +431,9 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 k.setAttribute('aria-pressed', String(quality.manual === i - 1))
             }
         }
-        const line = t < state.end ? state.line : ''
+        const line = play.destination
+            ? `Walking to ${play.destination.name} · ${play.destination.kind}`
+            : t < state.end ? state.line : ''
         if (toast.textContent !== line) {
             toast.textContent = line
         }
@@ -505,6 +528,13 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         root.hidden = Boolean(play.fight)
         if (play.fight) return
+        gateSign.hidden = state.flight || state.walking || ui.menu || ui.open !== -1 ||
+            state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
+            v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160
+        if (!gateSign.hidden) {
+            gateSign.style.left = `${Math.round(v.sx - (v.sx > 320 && w > 760 ? 188 : 0))}px`
+            gateSign.style.top = `${Math.max(w < 600 ? 174 : 92, Math.round(v.sy))}px`
+        }
         sign.hidden = state.flight
         dock.hidden = state.flight || Boolean(play.seen)
         intro.hidden = !state.flight || t > 6.5
