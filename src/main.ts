@@ -1,6 +1,10 @@
 import { beatSec } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
+import { roadside } from './beasts/field.ts'
+import { panel } from './beasts/panel.ts'
+import { models } from './beasts/render.ts'
+import { fightBeat } from './sound/bout.ts'
 import { Contacts } from './contact.ts'
 import { hud } from './hud.ts'
 import { controls } from './input.ts'
@@ -60,14 +64,19 @@ const flames = gpu.upload(fire(), world.fires.length)
 const query = new URLSearchParams(location.search)
 const quality = new Quality()
 quality.select(levels.findIndex((name) => name.toLowerCase() === query.get('quality')))
-const play = game(world, query)
-const { state } = play
+const townGame = game(world, query)
+const { state } = townGame
+const song = music(state)
+const play = roadside(world, townGame, query, (match, result, ate) => {
+    song.out.battle(fightBeat(match, result, 'wait', ate))
+})
+const beasts = models(gpu, view, world, play)
 const town = wardrobe(gpu, state.people)
 const { hero } = state
-const song = music(state)
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
 const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
+const notices = panel(ink, view, play, input.ui, song.unlock)
 let start = -1
 let previous = 0
 function resize() {
@@ -198,7 +207,7 @@ function animate(t: number, swing: number, dt: number) {
     }
     playerLook += ((attention[0] ?? 0) - playerLook) * tracking
     const dance = state.dance > t
-    const phase = ((t - state.started) / period) % 1
+    const phase = play.fight ? play.phase : ((t - state.started) / period) % 1
     garmentMotion(0, state.angle, state.walking, dt)
     rig.pose(
         state.step,
@@ -213,7 +222,10 @@ function animate(t: number, swing: number, dt: number) {
         playerBody,
         playerLook,
     )
-    strike(hero, state.target, state.angle, state.tool, phase, t)
+    if (!play.fight) {
+        strike(hero, state.target, state.angle, state.tool, phase, t)
+    }
+    beasts.animate(rig, t)
     const radius = rigRadius(quality.level)
     for (let i = 0; i < state.count; i++) {
         const a = state.people[i]
@@ -264,9 +276,9 @@ function frame(ms: number) {
         quality.sample(Math.min(500, (t - previous) * 1000))
     }
     previous = t
-    play.update(t, dt)
+    play.update(t, document.hidden ? 0 : dt)
     input.update(dt)
-    song.update()
+    song.update(Boolean(play.fight))
     const arrival = state.flight ? clamp(t / 20) : 1
     if (arrival >= 1) {
         state.flight = false
@@ -290,6 +302,7 @@ function frame(ms: number) {
         pitch,
         distance,
     )
+    beasts.camera()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
@@ -302,6 +315,7 @@ function frame(ms: number) {
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
     paint(t, dt, day)
+    notices()
     requestAnimationFrame(frame)
 }
 
@@ -314,6 +328,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     }
     if (!depth && level > 0) {
         field.update(world, state)
+        beasts.contacts(field)
         gpu.occlusion(field)
     }
     if (!depth && level === 2) {
@@ -363,7 +378,9 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             (o.h / 5.2) * clamp(-remain / 3 + 0.02, 0.02, 1) + (remain > 0 ? 0.87 : 0),
             remain > 0
                 ? clamp((17 - remain) * 0.78) * 1.51
-                : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
+                : o === play.oak
+                  ? (play.actors[0]?.shake ?? 0) * 0.11
+                  : 0.043 * Math.sin((t - o.shake) * 36) * clamp(1 - (t - o.shake) * 3),
             0.84 + Math.abs(o.x % 7) * 0.046,
         )
     }
@@ -450,7 +467,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const tool = a.tool && posed ? a.tool : 0
         const load = posed ? a.load : 0
         if (tool) {
-            pose(hands, o.x, o.y, o.z, a.angle, 0, 0, 0, 0, row, a.left, a.right, a.hat + tool * 4, i + 1, 0, propFade)
+            const prop = beasts.props(i, hands)
+            pose(prop, o.x, o.y, o.z, a.angle, 0, 0, 0, 0, row, a.left, a.right, a.hat + tool * 4, i + 1, 0, propFade)
         }
         town.wear(
             a.style,
@@ -474,11 +492,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         )
     }
     town.draw()
-    if (state.tool) {
-        hands.data.set(people.data, hands.size++ * 12)
-    }
-    gpu.draw(people, 1)
-    gpu.draw(hands, 1)
+    beasts.draw(depth)
+    beasts.player(people, hands)
     if (!depth || level > 0) {
         ground()
     }

@@ -1,3 +1,4 @@
+import { bagSize } from './bag/carry.ts'
 import { beatSec } from './clock.ts'
 import { river } from './land.ts'
 import type { Game } from './life.ts'
@@ -44,14 +45,16 @@ export function music(state: State) {
             for (const n of state.bag) {
                 count += n
             }
-            out.send([note(step(surface(state), count >= 12), 'ground', 0, 0.82, state.lastStep % 2 ? 1 : 0.92)])
+            out.send([note(step(surface(state), count >= bagSize), 'ground', 0, 0.82, state.lastStep % 2 ? 1 : 0.92)])
+        } else if (name === 'rail' || name === 'split' || name === 'ring') {
+            out.send([note(name === 'ring' ? 'small' : name)])
         } else if (name === 'axe') {
             out.send([note(state.tool === 1 ? 'wood' : 'stone')])
         } else {
             out.send([note(name === 'horn' ? 'horn' : 'water')])
         }
     }
-    function update() {
+    function update(fighting = false) {
         const tick = Math.floor(state.time / beatSec)
         if (!out.awake || tick === last) {
             return
@@ -77,8 +80,8 @@ export function music(state: State) {
                 }
             }
         }
-        out.environment(place, state.time, false, hour, traffic)
-        if (tool && tick % 4 === 0) {
+        out.environment(place, state.time, fighting, hour, traffic)
+        if (!fighting && tool && tick % 4 === 0) {
             const id = tool === 1 ? 'wood' : tool === 3 ? 'water' : tool === 4 ? 'parry' : 'stone'
             out.send([note(id, 'crowd', 0, 1 / (1 + nearest * 0.2))])
         }
