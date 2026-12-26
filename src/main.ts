@@ -3,7 +3,6 @@ import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { roadside } from './beasts/field.ts'
 import { panel } from './beasts/panel.ts'
-import { gate as northGate } from './beasts/road.ts'
 import { models } from './beasts/render.ts'
 import { Contacts } from './contact.ts'
 import { hud } from './hud.ts'
@@ -364,8 +363,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.draw(rocks, 2)
     }
     scenery()
-    const gateView = play.focus?.site === northGate
-    if (depth || !gateView) {
+    if (depth || !play.audience) {
         if (gpu.visible(0, 4, -19, 10)) gpu.draw(watch)
         if (gpu.visible(0, 4, -19, 5.6) && (depth || state.flight || !view.obstructs(0, -19, 3.2, distance))) {
             gpu.draw(arch)
@@ -391,7 +389,11 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     for (const o of world.trees) {
         const near = level > 0 && (o.x - view.x) ** 2 + (o.z - view.z) ** 2 < (level === 2 ? 31 : 21) ** 2
         const b = near ? (canopies[o.kind] ?? trees[o.kind]) : trees[o.kind]
-        if (!b || !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) || (!depth && view.obstructs(o.x, o.z, 2.45, distance))) {
+        if (
+            !b ||
+            !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) ||
+            (!depth && view.obstructs(o.x, o.z, 2.45, play.audience ? 24 : distance))
+        ) {
             continue
         }
         const remain = o.until - t
@@ -454,6 +456,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     )
     const pixels = view.f * (level === 0 ? 1.54 : level === 1 ? 1.87 : 2.23)
     view.project(hero.x, hero.y + 1, hero.z)
+    const stage = play.audience
     const focusY = view.sy
     const focusDepth = view.depth
     for (let i = 0; i < state.count; i++) {
@@ -463,10 +466,16 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         }
         const o = a.target
         if (
-            (gateView && !depth && o.z > hero.z && (Math.abs(o.x) < 4 || i === 35)) ||
+            // Keep the camera side of the ring clear, including packs and polearms.
+            (!depth && stage && o.z > hero.z + 0.3) ||
             !gpu.visible(o.x, o.y + 0.9, o.z, 1.26) ||
             (!view.project(o.x, o.y + 0.9, o.z) && !depth) ||
             view.depth > 82 ||
+            (!depth &&
+                stage &&
+                (view.depth < focusDepth - 0.6 ||
+                    (view.depth < focusDepth + 10 &&
+                        Math.abs(view.sx - view.width / 2) * view.depth < (play.focus ? 3.75 : 4.2) * view.f))) ||
             (view.depth > 0 &&
                 view.depth < focusDepth &&
                 Math.abs(view.sx - view.width * 0.5) * view.depth < 0.52 * view.f &&

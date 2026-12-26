@@ -93,6 +93,14 @@
     background: #81401f;
     box-shadow: inset 0 0 0 2px #ffcd6b;
 }
+#road .cycle:first-child {
+    flex: 1.16;
+}
+#road .cycle::after {
+    content: '↻';
+    color: var(--thread);
+    font: 14px sans-serif;
+}
 #road .challenge {
     background: linear-gradient(#ba4826, #74241c);
     flex: 1.33;
@@ -207,6 +215,10 @@
     #road nav button {
         font-size: 14px;
     }
+    #road .cycle {
+        font-size: 15px;
+        gap: 2px;
+    }
     #road .scores b {
         font-size: 13px;
     }
@@ -219,6 +231,9 @@
 }
 @media (max-width: 360px) {
     #road button {
+        font-size: 12px;
+    }
+    #road aside {
         font-size: 12px;
     }
     #road .offer {
@@ -315,4 +330,28 @@
 #road .onward {
     flex: 1.65;
     color: var(--thread);
+}
+/* Keep replay away from the spot where a last order may still be landing. */
+#road .again {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 107%;
+    white-space: nowrap;
+}
+#road .range {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(100% + 9px);
+    padding: 4px 14px;
+    background: var(--deep);
+    color: #ffda88;
+    border: 1px solid #a88855;
+    border-radius: 6px;
+    white-space: nowrap;
+    font-size: 17px;
+}
+#road .range[hidden] {
+    display: none;
 }

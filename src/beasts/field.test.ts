@@ -6,7 +6,7 @@ import { game } from '../life.ts'
 import { Rig } from '../motion.ts'
 import { build } from '../world.ts'
 import { ape, cart, fisher, outline, toll } from './carving.ts'
-import { roadside } from './field.ts'
+import { roadside, spacing } from './field.ts'
 import { articulate } from './pose.ts'
 import { bird, contest, gate, kits, shrine } from './road.ts'
 
@@ -41,7 +41,7 @@ test('Walk from the market past all three sites and leave without spending anyth
         assert.equal(road.seen, undefined)
     }
     road.walk(0, 4)
-    advance(160)
+    advance(215)
     assert.equal(road.state.hero.z, 4)
     assert.deepEqual(road.state.bag, bag)
 })
@@ -232,9 +232,11 @@ test('A planted fist carries weight until its own arm lifts. All three gestures 
         assert.ok(r.data.subarray(0, 17 * 12).every((n) => Number.isFinite(n)))
         assert.ok(Math.min(a.wrists[1] ?? 1, a.wrists[4] ?? 1) < 0.5)
     }
-    const sizes = [ape(true), ape(false), outline(), fisher(), toll(), cart()].map((m) => m.indices.length / 3)
+    const sizes = [ape(true), ape(false), outline(), fisher(), toll(), cart(), fisher(true), toll(true)].map(
+        (m) => m.indices.length / 3,
+    )
     assert.ok(
-        sizes.every((n, i) => n > 0 && n <= ([1755, 290, 52, 500, 400, 300][i] ?? 0)),
+        sizes.every((n, i) => n > 0 && n <= ([1755, 290, 52, 500, 400, 300, 800, 960][i] ?? 0)),
         String(sizes),
     )
 })
@@ -274,13 +276,14 @@ test('A first visit on foot can pass every offer or take the loan and strike', (
     }
     road.walkOn()
     advance(90)
+    assert.match(road.state.line, /End of the north road/)
     assert.equal(road.seen?.site, undefined)
     assert.deepEqual(road.state.bag, bag)
 
     const first = road.actors[0]
     assert.ok(first)
     road.use(first.body)
-    advance(135)
+    advance(190)
     assert.equal(road.seen?.site, gate)
     road.challenge()
     advance(15)
@@ -304,4 +307,66 @@ test('the oak fades in place and reverses when the visitor leaves', () => {
     assert.ok(road.oakOpacity > 0 && road.oakOpacity < half)
     advance(4)
     assert.equal(road.oakOpacity, 1)
+})
+
+test('The wall lesson refers to room that had to be made earlier', () => {
+    const { road, advance } = session('boss=ape')
+    road.challenge()
+    advance(1)
+    const g = road.fight
+    assert.ok(g)
+    for (let i = 0; i < 3; i++) {
+        road.command('back')
+        advance(6)
+    }
+    advance(24)
+    assert.equal(g.left.tile, 0)
+    assert.equal(g.move, 'pound')
+    g.left.hp = 1
+    advance(6)
+    assert.match(road.result, /Two fists/)
+    assert.match(road.lesson, /wall.*Close earlier/)
+    advance(28)
+    assert.match(road.lesson, /wall/)
+})
+
+for (const site of [gate, bird, shrine]) {
+    test(site.name + ' holds a ring as the crowd watches, flinches and scatters', () => {
+        const { road, advance } = session('boss=' + site.id)
+        const locals = road.state.people.slice(36, 42)
+        assert.ok(locals.every((p) => p.activity === 'Watching ' + site.name))
+        road.challenge()
+        advance(1)
+        let flinch = false,
+            run = false
+        for (let i = 0; i < 40; i++) {
+            advance(1)
+            for (const p of locals) {
+                assert.ok(Math.abs(p.target.x - site.x) >= 4.25)
+                if (p.activity === 'Flinching' && p.left < -1) flinch = true
+                if (p.activity === 'Running for cover' && p.moving) run = true
+            }
+        }
+        assert.ok(flinch && run)
+        road.leaveFight()
+        advance(1)
+        assert.equal(road.seen, undefined)
+        road.walk(0, 4)
+        advance(220)
+        assert.equal(road.audience, undefined)
+    })
+}
+
+test('A late retreat cannot clear a point-blank bill. Waiting with Blade can lose a safe gap.', () => {
+    const g = contest(bird, kits[1], 'Blade', 51)
+    while (g.tick < 7) g.step('close')
+    assert.match(spacing(g), /Back now.*Back next/)
+    g.step('wait')
+    assert.equal(g.projectedGap('back'), 2)
+    assert.match(spacing(g), /Too late/)
+    g.left.tile = g.right.tile - 3
+    assert.equal(g.projectedGap('wait'), 2)
+    assert.match(spacing(g), /Blade steps in/)
+    g.left.weapon = 'Bow'
+    assert.match(spacing(g), /Clear/)
 })

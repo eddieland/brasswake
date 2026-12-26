@@ -1,5 +1,5 @@
 import { beatSec as tickSec } from '../clock.ts'
-import { readyRolls } from '../combat/bout.ts'
+import { distance, readyRolls } from '../combat/bout.ts'
 import type { Bout, Order, Style } from '../combat/bout.ts'
 import { itemNames } from '../life.ts'
 import type { Game } from '../life.ts'
@@ -8,7 +8,7 @@ import { impact } from '../motion.ts'
 import { thing } from '../world.ts'
 import type { Thing, World } from '../world.ts'
 import { Action } from './pose.ts'
-import { contest, encounters, gate, kits } from './road.ts'
+import { bird, contest, encounters, gate, kits, shrine } from './road.ts'
 import type { Contest, Kit, Move, Site } from './road.ts'
 
 const start = (s: Site) => s.z + (s === gate ? 5 : 4)
@@ -18,15 +18,43 @@ export const names: Record<Move, string> = {
     pound: 'Two fists',
     fan: 'Salt wind',
     bill: 'Needle bill',
+    hook: 'Hook step',
+    knell: 'Knell',
+    vow: 'Vow',
     toll: 'Bread toll',
 }
 export const advice: Record<Move, string> = {
     sweep: 'A bare arm hits hard. Eat in the gap.',
     scoop: 'A bare arm hits hard. Eat in the gap.',
     pound: 'Back on the last tick. Two fists hit close.',
-    fan: 'Close under the feathers.',
-    bill: 'Back out of reach or Answer.',
+    fan: 'Close early. Stay one apart through the hop.',
+    bill: 'Back twice. Keep three tiles clear.',
+    hook: 'Stand two apart, between claw and wing.',
+    knell: 'Answer risks a hit. Keep 12 health.',
+    vow: 'Close at two ticks. Leave the last free.',
     toll: 'Eat on the toll to pay it.',
+}
+
+// A Blade advances by itself. A hop and an order can also cancel each other.
+// Check the resolved gap before promising a visitor that a single step will work.
+export function spacing(g: Contest) {
+    const gap = distance(g.left, g.right)
+    const ticks = g.right.due - g.tick
+    if (g.move === 'fan') {
+        if (ticks === 1 && gap === 1) return 'Safe under the wings'
+        if (ticks === 1 && gap > 2) return 'Too far · Close earlier'
+        return ticks === 2 ? 'Close now · follow her hop' : 'Close · one step each tick'
+    }
+    if (g.move === 'bill') {
+        if (g.projectedGap('wait') >= 3) return 'Clear of the bill'
+        if (gap + g.left.tile < 3) return 'No room · too near the bill'
+        if (ticks === 1 && gap === 1) return 'Too late · Back on both ticks'
+        if (gap === 1) return 'Back now · Back next tick'
+        return gap === 3 ? 'Back · Blade steps in' : 'Back now · clear the bill'
+    }
+    if (gap === 2) return 'Hold at 2'
+    if (gap > 2) return 'Close to 2'
+    return g.left.tile ? 'Back to 2' : 'At the wall · no room to Back'
 }
 
 function company(world: World, play: Game, elapsed: number, aid: number) {
@@ -94,11 +122,22 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     world.objects.push(wagon)
     land.fence(wagon.x, wagon.z, 0.5, 0.5)
     land.fence(oak.x, oak.z, 0.5, 0.5)
+    for (const site of [bird, shrine]) {
+        for (const sign of [-1, 1]) {
+            land.fence(site.x + 3.5 * sign, site.z + 2, 0.65, 2)
+            world.lamps.push({
+                x: site.x + sign * (site === bird ? 3.22 : 3.84),
+                y: land.height(site.x, site.z) + 2.35,
+                z: site.z + (site === bird ? 4.99 : 1.31),
+            })
+        }
+    }
     const spawn = actors.find((a) => a.site.id === query.get('boss'))
     let focus: Action | undefined
     let camera: Pick<Game['state'], 'yaw' | 'pitch' | 'distance'> | undefined
     let approach: Action | undefined
     let dismissed: Action | undefined
+    let roadEnd = false
     let committed = false
     let fight: Contest | undefined
     let order: Order = 'wait'
@@ -120,28 +159,55 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     let backZ = 0,
         enemyZ = 0
     let seen: Action | undefined
+    // The town writes fresh waypoints every frame. Latch a spectator's place
+    // on arrival so the underlying route cannot carry them through a warning.
+    const side = new Float32Array(state.people.length)
+    const along = new Float32Array(state.people.length)
+    let audience: Action | undefined
+    let watching = ''
     function clearLane(a: Action) {
-        const lane = a.site
+        const { x, z } = a.site
+        if (audience !== a) {
+            audience = a
+            watching = 'Watching ' + a.site.name
+            side.fill(0)
+        }
+        const elapsed = fight ? (fight.tick + fraction) * tickSec : 0
+        const startled = fight ? clamp(1 - Math.abs(fight.right.due - fight.tick - fraction - 1.46) * 2.3) : 0
         for (let i = 36; i < state.count; i++) {
-            const p = state.people[i]?.target
-            if (!p) {
-                continue
+            const person = state.people[i]
+            if (!person) continue
+            const p = person.target
+            const dx = p.x - x,
+                dz = p.z - z
+            if (!side[i]) {
+                // A pair of porters and their companions also keep watch on quiet roads.
+                const local = i < 42
+                if (!local && (dz < -4 || dz > 9 || Math.abs(dx) > 7)) continue
+                const sign = (local ? i % 2 : dx > 0) ? 1 : -1
+                side[i] = sign * (local ? 4.28 + (i % 3) * 0.43 : Math.max(4.6 + (i % 5) * 0.44, Math.abs(dx)))
+                along[i] = local ? -3.4 + Math.floor((i - 36) / 2) * 2.1 : dz
             }
-            const dz = p.z - lane.z
-            if (dz < -2.6 || dz > 8) {
-                continue
-            }
-            const edge = dz < 3 ? 3.6 : 2.55
-            if (Math.abs(p.x) < edge) {
-                p.x += (p.x < 0 ? -1 : 1) * (edge - Math.abs(p.x)) * 0.84
-                p.y = land.height(p.x, p.z)
-            }
+            const offset = side[i] ?? 0
+            const sign = Math.sign(offset)
+            const retreat = i % 4 < 2 ? clamp((elapsed - 1.71 - (i % 3) * 0.11) / 1.75) : 0
+            const flinch = Math.max(startled, clamp(1 - (state.time - lastAt) * 3)) * (1 - retreat)
+            p.x = x + offset + sign * (retreat * 4 + flinch * 0.3)
+            p.z = z + (along[i] ?? 0) + retreat * 4.5
+            p.y = land.height(p.x, p.z)
+            person.moving = retreat > 0 && retreat < 1
+            person.angle = person.moving ? sign * 0.73 : Math.atan2(x - p.x, a.body.z - p.z)
+            person.step = person.moving ? 0.71 * Math.sin(13 * elapsed + i) : 0
+            person.left = -person.step - 1.83 * flinch
+            person.right = person.step - (person.moving ? 1.49 : 2.05 * flinch)
+            person.tool = 0
+            person.activity = person.moving ? 'Running for cover' : flinch ? 'Flinching' : watching
         }
     }
     function aim(a: Action) {
         camera ??= { yaw: state.yaw, pitch: state.pitch, distance: state.distance }
-        state.yaw = a.site === gate ? -0.1 : 0.77
-        state.pitch = a.site === gate ? 0.19 : 0.14
+        state.yaw = a.site === gate ? -0.1 : -0.21
+        state.pitch = a.site === gate ? 0.19 : 0.1
         state.distance = a.site === gate ? 7.1 : 7.5
         state.angle = Math.PI
         state.flight = false
@@ -164,7 +230,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return
         }
         approach = undefined
-        committed = false
+        roadEnd = committed = false
         releaseFocus()
         result = lesson = ''
         play.walk(x, z, target)
@@ -187,6 +253,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             releaseFocus()
             result = lesson = ''
             approach = undefined
+            roadEnd = false
             play.use(o)
         }
     }
@@ -212,12 +279,12 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         const { site, left, right } = g
         ended = state.time
         const { Blade, Bow, Spark } = left.used
-        spent = `Rolls ${readyRolls - left.food} · Shafts ${Bow} · Chips ${Spark} · Wear ${Blade + Bow + Spark}`
+        spent = `Bread ${readyRolls - left.food} · Shafts ${Bow} · Chips ${Spark} · Wear ${Blade + Bow + Spark}`
         if (left.hp && !right.hp) {
             const slot = itemNames.length + encounters.indexOf(site)
             state.bag[slot] = (state.bag[slot] ?? 0) + 1
             result = `Won · ${site.prize}`
-            lesson = 'In your satchel. Walk on or try again.'
+            lesson = 'The trophy is in your satchel.'
             state.sound('horn')
         } else {
             result = `${(right.hp ? 'Fell to ' : 'Both fell · ') + names[last]} · ${hit}`
@@ -228,7 +295,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (focus) {
             const a = focus
             a.active = false
-            a.transfer = 0
+            a.transfer = a.snag = 0
             a.hit = a.wind = a.recoil = a.switchHands = 0
             a.fellAt = undefined
             a.body.z = a.site.z
@@ -256,7 +323,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         const ate = g.left.food
         const r = g.step(order)
         order = 'wait'
-        if (r.b.contact) {
+        if (r.b.contact || r.payment || r.kept) {
             last = r.incoming
             lastAt = t
             if (r.b.damage) {
@@ -275,12 +342,16 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (r.b.contact === 'Short') {
             message = 'Clear!'
         }
+        if (r.kept) message = 'Vow kept'
         if (r.payment) {
             message = 'Toll paid'
         }
         if (r.aid) {
             state.hits.add(a.chest, r.aid, t)
-            if (r.burst) {
+            if (r.intervention) {
+                burstAt = t
+                message = r.incoming === 'bill' ? 'Snared in the rack! +3 ticks' : 'Beam down! +3 ticks'
+            } else if (r.burst) {
                 burstAt = t
                 message = 'Salt in his eyes! +3 ticks'
             } else {
@@ -292,9 +363,18 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             turnAt = t
         }
         sound?.(g.match, r, ate > g.left.food)
-        if (r.burst || r.turn || r.aid) state.sound(r.burst ? 'split' : r.turn ? 'ring' : 'rail')
+        if (r.burst || r.turn || r.aid) state.sound(r.burst || r.intervention ? 'split' : r.turn ? 'ring' : 'rail')
         if (!g.left.hp || !g.right.hp) {
-            finish(g, r.b.damage, r.bell ? 'Answer only if you can take the hit.' : advice[last])
+            const pinned = last === 'pound' && g.left.tile === 0
+            finish(
+                g,
+                r.b.damage,
+                pinned
+                    ? 'At the wall. Close earlier to make room.'
+                    : r.bell
+                      ? 'Answer only if you can take the hit.'
+                      : advice[last],
+            )
         }
     }
     function engage(g: Contest, a: Action, t: number, dt: number) {
@@ -333,9 +413,18 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         a.transfer = g.changed ? clamp((t - turnAt - 0.42) * 2.2) : 0
         a.fellAt = right.hp ? undefined : ended
         a.recoil = clamp(1 - (t - slashAt) * 4)
+        if (!g.intact) {
+            // The rack or beam lands just after the stroke that released it.
+            const age = t - burstAt
+            a.snag = clamp(age * 2.1) * clamp((1.62 - age) * 1.6)
+        }
     }
     function update(t: number, dt: number) {
         play.update(t, dt)
+        if (roadEnd && !state.walking) {
+            play.tell('End of the north road · Map for Bellwick')
+            roadEnd = false
+        }
         if (approach && !state.walking) {
             const a = approach
             approach = undefined
@@ -348,9 +437,6 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             engage(fight, focus, t, dt)
         }
         oakOpacity = clamp(oakOpacity + (fight?.site === gate ? -dt : dt) / 0.45)
-        if (focus) {
-            clearLane(focus)
-        }
         seen = focus
         let nearest = 7
         for (const a of actors) {
@@ -371,6 +457,14 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 company(world, play, a.active && fight ? (fight.tick + fraction) * tickSec : 0, t - aidAt)
             }
         }
+        const nearby =
+            dismissed && Math.hypot(hero.x - dismissed.body.x, hero.z - dismissed.body.z) < 7 ? dismissed : undefined
+        const stage =
+            seen ??
+            nearby ??
+            (approach && Math.hypot(hero.x - approach.body.x, hero.z - approach.body.z) < 18 ? approach : undefined)
+        if (stage) clearLane(stage)
+        else audience = undefined
     }
     function command(next: Order) {
         if (fight) {
@@ -405,6 +499,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             leave()
             dismiss()
         },
+        get audience() {
+            return audience
+        },
         get destination() {
             return approach?.site
         },
@@ -418,7 +515,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 inspect(next, false)
             } else {
                 dismissed = seen
-                walk(-6, -47)
+                walk(shrine.x - 5, shrine.z - 1)
+                roadEnd = true
             }
         },
         challenge() {

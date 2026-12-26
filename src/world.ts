@@ -1,4 +1,4 @@
-import { Land, east, index, places, region, river, south } from './land.ts'
+import { Land, east, index, landing, places, region, river, south } from './land.ts'
 import { gate, tower, wall } from './masonry.ts'
 import { fabric } from './materials.ts'
 import { Mesh, TAU, dice, iron, oak, timber } from './mesh.ts'
@@ -175,7 +175,8 @@ export function build() {
     for (let i = -60; i <= 60; i += 12) {
         const ridge = -64 + Math.floor(Math.sin(i * 2.7) * 4)
         const scale = 0.54 + roll() * 1.12
-        m.at(i, land.height(i, ridge) - 3, ridge, roll() * 4, scale)
+        const notch = i === -12 ? 0.13 : i === -24 || i === 0 ? scale * 0.52 : scale
+        m.at(i, land.height(i, ridge) - 3, ridge, roll() * 4, notch)
         peak(m, true)
         land.fence(i, ridge, 6, 6)
         add(i, ridge, 6, 16, 'Frost peak', 'Look at', 'Quite a long way down.')
@@ -268,6 +269,11 @@ export function build() {
         }
         const y = land.height(x, z)
         m.at(x, y, z, roll() * TAU)
+        if (landing(x, z)) {
+            // Consume the omitted fir's height so other regions keep the same planting.
+            if (i % 8 !== 0) roll()
+            continue
+        }
         if (i % 8 === 0 || v === 4) {
             m.tube([0, -0.26, 0], [0.26, 0.92, 0.12], 0.91, 0.54, iron, 5)
             m.tube([0.36, 0.26, 0.15], [0.42, 1.14, 0.22], 0.37, 0.183, v === 4 ? 0xc7511b : 0x88acb6, 4)
@@ -286,6 +292,7 @@ export function build() {
         if (land.blocked[index(x, z)] === 1) {
             continue
         }
+        if (landing(x, z)) continue
         m.at(x, land.height(x, z), z)
         kindling(m)
         fires.push(add(x, z, 0.63, 1.16, 'Kindling', 'Light', 'Someone sorted the sticks by length.'))
@@ -306,12 +313,12 @@ export function build() {
     sky.quad([-1, -1, 0], [1, -1, 0], [1, 0, 0], [-1, 0, 0], 0)
     sky.quad([-1, 0, 0], [1, 0, 0], [1, 1, 0], [-1, 1, 0], 0)
     m.part = 3
-    // Leave a slot just wide enough for the lens on its descent.
+    // Keep the market and the north gate visible between clouds on the descent.
     for (const [x, y, z, r] of [
-        [-27, 30, 34, 5.3],
-        [-8, 28, 36, 4.1],
-        [-21, 26, 32, 2.8],
-        [-11.8, 28.6, 38, 2.2],
+        [-32, 30, 34, 4.1],
+        [-3, 28, 36, 3.2],
+        [-26, 26, 32, 2.1],
+        [-6, 28.6, 38, 1.7],
     ] as const) {
         m.at(x, y, z)
         m.tube([0, 0, 0], [0, 0.91, 0], r, r * 0.63, 0xfaf7eb, 7)
