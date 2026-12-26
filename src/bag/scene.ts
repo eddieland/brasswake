@@ -1,4 +1,5 @@
 import { figure, pose, tools } from '../actors.ts'
+import { playerBody, visitorBody } from '../bodies.ts'
 import { maltRook, feathers } from '../combat/quarry.ts'
 import { Lights } from '../lights.ts'
 import { gate, tower } from '../masonry.ts'
@@ -231,6 +232,7 @@ export function scene(canvas: HTMLCanvasElement) {
         travel = 1
     let start = 0
     let row = 0
+    let escortRow = 0
     let hand = 0
     let turn = 0
     let tilt = 0
@@ -288,7 +290,7 @@ export function scene(canvas: HTMLCanvasElement) {
         }
         gpu.draw(scales, 2)
         if (run.hired && z < -31) {
-            pose(escort, 0.91, 0, -35, -0.86, 0xb23412, 0x393143, 0xcb8e64, 0x512c14, row, 0, 0, 3)
+            pose(escort, 0.91, 0, -35, -0.86, 0xb23412, 0x393143, 0xcb8e64, 0x512c14, escortRow, 0, 0, 3, 23)
             gpu.draw(escort, 1)
         }
         const braced = run.stage === 'fight' || (run.stage === 'clear' && run.game !== undefined)
@@ -362,7 +364,10 @@ export function scene(canvas: HTMLCanvasElement) {
         hand = run.hand === 'bow' ? 6 : run.hand === 'axe' ? 1 : 0
         const swing = fighting && run.game?.left.due === 1 + (run.game?.beat ?? 0) ? beat * 0.45 : 0
         rig.count = 0
-        row = rig.pose(gait, -gait, gait, hand === 6 && !drawBow ? 0 : hand, swing, time, 0, Math.abs(gait))
+        row = rig.pose(gait, -gait, gait, hand === 6 && !drawBow ? 0 : hand, swing, time, 0, Math.abs(gait), 0, playerBody)
+        if (run.hired && z < -31) {
+            escortRow = rig.pose(0, 0, 0, 0, 0, time, 0, 0, 0, visitorBody)
+        }
         gpu.uploadRig(rig)
         view.orbit(0, 1.34, z, 0, 0.135, 4.36)
         draw(run, true)

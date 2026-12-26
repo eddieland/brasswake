@@ -1,6 +1,7 @@
+import { bagSize, bundle, shotLimit } from './carry.ts'
 import { noise } from '../combat/noise.ts'
 import { workshop } from '../knock.ts'
-import { beatSec } from '../life.ts'
+import { beatSec } from '../clock.ts'
 import { gate } from '../menus/gate.ts'
 import { button, cues, dialog, icon as picture, list, slot } from '../menus/index.ts'
 import { identify, sizeKey, volume } from '../menus/roll.ts'
@@ -242,7 +243,7 @@ function wire(el: HTMLButtonElement, k: Item, from: From, index: number) {
 }
 function tile(parent: HTMLElement, k: Slot, from: From, index = 0, count = 1) {
     const amount =
-        k === 'coins' ? 40 : k === 'sap' ? 10 : k === 'shafts' ? (from === 'chest' ? count * 6 : run.shots) : count
+        k === 'coins' ? 40 : k === 'sap' ? 10 : k === 'shafts' ? (from === 'chest' ? count * bundle : run.shots) : count
     const el = slot(k ? name[k] : 'Empty place', k, amount > 1 ? amount : undefined)
     el.dataset['index'] = String(index)
     parent.append(el)
@@ -273,7 +274,7 @@ function showBag() {
     for (const [i, k] of run.bag.entries()) {
         tile(pack, k, 'bag', i)
     }
-    capacity.textContent = run.free ? `${12 - run.free} / 12` : 'Full · 12 / 12'
+    capacity.textContent = `${run.free ? '' : 'Full · '}${bagSize - run.free} / ${bagSize}`
     for (const where of ['hand', 'shoulder'] as const) {
         const k = run[where]
         const group = document.createElement('div')
@@ -345,7 +346,7 @@ function paint() {
     if (walking) {
         title.textContent = 'On the road'
         status(places[s], s === 'home' ? 'The gate is in sight.' : 'Follow the road through the trees.')
-        note.textContent = `Satchel · ${12 - run.free} of 12 places filled.`
+        note.textContent = `Satchel · ${bagSize - run.free} of ${bagSize} places filled.`
         action('Walking…', reset, false)
         return
     }
@@ -551,7 +552,7 @@ if (poseName === 'pack') {
     isolate(canvas)
     run.hand = 'axe'
     run.shoulder = 'ladder'
-    run.shots = 12
+    run.shots = shotLimit
     run.bag = ['sap', 'wedge', 'roll', 'roll', 'bow', 'shafts', 'coins', 'wood', 'wood', 'scale', undefined, undefined]
     run.travel('jig')
     draw(run, 1.3, 0)

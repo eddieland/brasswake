@@ -1,11 +1,11 @@
 import { workshop } from '../knock.ts'
-import { beatSec } from '../life.ts'
+import { beatSec } from '../clock.ts'
 import { gate } from '../menus/gate.ts'
 import { cues, icons } from '../menus/index.ts'
 import { picture, sizeKey, volume } from '../menus/roll.ts'
 import { Output } from '../sound/output.ts'
 import { isolate, poseName } from '../studies/scene.ts'
-import { bout, distance, edge, rivals, styles, timer } from './bout.ts'
+import { arms, bout, distance, edge, rivals, styles, timer } from './bout.ts'
 import type { Blow, Build, Fighter, Order, Rival, Style } from './bout.ts'
 import { forecast } from './forecast.ts'
 import { noise } from './noise.ts'
@@ -48,9 +48,9 @@ const profiles: Build[] = ['Pure', 'Half', 'Round']
 const choices: Order[] = [...styles, 'answer', 'eat', 'flare', 'back', 'close']
 const names: Record<Order, string> = {
     wait: 'Auto',
-    Blade: 'Reed knife',
-    Bow: 'Rook bow',
-    Spark: 'Kiln rod',
+    Blade: arms.Blade.name,
+    Bow: arms.Bow.name,
+    Spark: arms.Spark.name,
     answer: 'Answer',
     eat: 'Hearth roll',
     flare: 'Flare',

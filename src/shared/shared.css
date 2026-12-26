@@ -337,7 +337,7 @@ button.ram:disabled {
     background: var(--own);
     height: 100%;
     transform-origin: left;
-    animation: tick 0.6s infinite linear;
+    animation: tick var(--tick-time) infinite linear;
 }
 @keyframes tick {
     from {

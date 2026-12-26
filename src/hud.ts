@@ -1,3 +1,4 @@
+import { bagSize } from './bag/carry.ts'
 import { brass, dark, disk } from './art.ts'
 import type { Input } from './input.ts'
 import { workshop } from './knock.ts'
@@ -365,7 +366,7 @@ export function hud(
         if (open === 0 && cache !== state.bag.join(',')) {
             cache = state.bag.join(',')
             grid.replaceChildren()
-            for (let i = 0; i < 12; i++) {
+            for (let i = 0; i < bagSize; i++) {
                 const n = state.bag[i] ?? 0
                 const title = itemNames[i] ?? 'Empty place'
                 const key = slot(n ? title : 'Empty place', n ? items[i] : undefined, n > 1 ? n : undefined)

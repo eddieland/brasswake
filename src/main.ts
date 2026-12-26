@@ -1,7 +1,10 @@
+import { beatSec } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
+import { playerBody } from './bodies.ts'
 import { Contacts } from './contact.ts'
 import { hud } from './hud.ts'
 import { controls } from './input.ts'
+import { index } from './land.ts'
 import { game, limit } from './life.ts'
 import { Lights } from './lights.ts'
 import { clamp } from './mesh.ts'
@@ -130,7 +133,7 @@ const trails = new Float32Array(limit + 1)
 function garmentMotion(id: number, yaw: number, moving: boolean, dt: number) {
     const last = lastAngle[id] ?? yaw
     const delta = Number.isNaN(last) ? 0 : yaw - last
-    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const turn = Math.abs(delta) <= Math.PI ? delta : Math.atan2(Math.sin(delta), Math.cos(delta))
     inertia[id] = clamp((inertia[id] ?? 0) * Math.exp(-dt * 5) + turn, -1, 1)
     trails[id] = moving ? 1 : (trails[id] ?? 0) * Math.exp(-dt * 4.7)
     lastAngle[id] = yaw
@@ -141,8 +144,59 @@ function rigRadius(level: number) {
 function angleByte(angle: number) {
     return Math.round(((angle + 4) * 255) / 8)
 }
+// Reconsider attention five times a second. The coarse cells avoid comparing
+// every face against all the other people, and the neck eases between samples.
+const runners = new Int16Array(world.land.blocked.length)
+const cells = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => index(x, z) - index(0, 0)))
+const attention = new Float32Array(limit + 1)
+let nextLook = 0
+let playerLook = 0
+function passing(observer: Thing, yaw: number) {
+    let target = hero
+    let best = Math.min(16, (hero.x - observer.x) ** 2 + (hero.z - observer.z) ** 2)
+    if (observer === hero || best > 4) {
+        if (observer === hero) {
+            best = 16
+        }
+        const center = index(observer.x * 0.4, observer.z * 0.4)
+        for (const cell of cells) {
+            const id = runners[center + cell] ?? 0
+            if (!id) {
+                continue
+            }
+            const o = state.people[id - 1]?.target
+            if (!o || o === observer) {
+                continue
+            }
+            const d = (o.x - observer.x) ** 2 + (o.z - observer.z) ** 2
+            if (d < best) {
+                best = d
+                target = o
+            }
+        }
+    }
+    if (best >= 16 || best < 0.04) {
+        return 0
+    }
+    const angle = Math.atan2(target.x - observer.x, target.z - observer.z) - yaw
+    return Math.sin(angle) * clamp(0.64 + Math.cos(angle)) * clamp((16 - best) * 0.1)
+}
 function animate(t: number, swing: number, dt: number) {
     rig.count = 0
+    const scan = t >= nextLook
+    const tracking = 1 - Math.exp(-dt * 6)
+    if (scan) {
+        nextLook = t + 0.2
+        runners.fill(0)
+        for (let i = 0; i < state.count; i++) {
+            const p = state.people[i]
+            if (p?.moving) {
+                runners[index(p.target.x * 0.4, p.target.z * 0.4)] = i + 1
+            }
+        }
+        attention[0] = state.tool ? 0 : passing(hero, state.angle)
+    }
+    playerLook += ((attention[0] ?? 0) - playerLook) * tracking
     const dance = state.dance > t
     const phase = ((t - state.started) / period) % 1
     garmentMotion(0, state.angle, state.walking, dt)
@@ -155,6 +209,9 @@ function animate(t: number, swing: number, dt: number) {
         t,
         inertia[0],
         trails[0],
+        0,
+        playerBody,
+        playerLook,
     )
     strike(hero, state.target, state.angle, state.tool, phase, t)
     const radius = rigRadius(quality.level)
@@ -172,7 +229,26 @@ function animate(t: number, swing: number, dt: number) {
         const clock = swingTime(t, i) % 1
         const tool = a.tool === 4 && parries(t, i) ? 6 : a.tool
         garmentMotion(i + 1, a.angle, a.moving, dt)
-        rows[i] = rig.pose(a.step, a.left, a.right, tool, clock, t + i * 1.71, inertia[i + 1], trails[i + 1], a.load)
+        if (scan) {
+            attention[i + 1] = tool ? 0 : passing(o, a.angle)
+        }
+        a.look += ((attention[i + 1] ?? 0) - a.look) * tracking
+        const point = !a.moving && a.speech > t - 1.6 ? 1 : 0
+        rows[i] = rig.pose(
+            a.step,
+            a.left,
+            a.right,
+            tool,
+            clock,
+            t + i * 1.71,
+            inertia[i + 1],
+            trails[i + 1],
+            a.load,
+            a.body,
+            a.look,
+            point,
+            a.style === 4,
+        )
         const target = a.role < 0 ? a.job : (world.trees[(o.x > 0 ? 2 : 0) + (o.z < 0 ? 1 : 0)] ?? a.job)
         strike(o, target, a.angle, tool, clock, t)
     }
@@ -222,7 +298,7 @@ function frame(ms: number) {
     if (Math.floor((t + 52) / 74) !== Math.floor((t - dt + 52) / 74)) {
         state.weather = 0
     }
-    animate(t, Math.sin((t * Math.PI) / 0.6), dt)
+    animate(t, Math.sin((t * Math.PI) / beatSec), dt)
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
     paint(t, dt, day)
@@ -319,7 +395,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             }
         }
     }
-    const swing = Math.sin((t * Math.PI) / 0.6)
+    const swing = Math.sin((t * Math.PI) / beatSec)
     const dance = state.dance > t
     pose(
         people,
@@ -369,7 +445,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const detail = depth ? clamp((px - 125) / 18) : detailAt(px)
         const blend = posed ? clamp(1 - ((a.tool ? 18 : rigRadius(level)) - meters) * 0.5) : 0
         const propFade = Math.floor(blend * 7)
-        const angles = blend > 0 ? angleByte(a.step) * 65536 + angleByte(a.left) * 256 + angleByte(a.right) : a.right
+        const distant = !posed || blend > 0
+        const angles = distant ? angleByte(a.step) * 65536 + angleByte(a.left) * 256 + angleByte(a.right) : a.right
         const tool = a.tool && posed ? a.tool : 0
         const load = posed ? a.load : 0
         if (tool) {
@@ -387,11 +464,11 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             a.skin,
             a.hair,
             row,
-            blend > 0 ? 8 + blend : a.left,
+            distant ? 8 + 2 * a.body.distant + blend : a.left,
             angles,
             tool,
             i + 1,
-            tool ? 2 : i % 3,
+            tool ? 2 : a.mood,
             load,
             propFade,
         )

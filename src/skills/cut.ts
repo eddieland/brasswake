@@ -1,6 +1,7 @@
+import { beatSec } from '../clock.ts'
 // One flask seals one pole. The bench accepts the very same sap from either stem.
 export const capacity = 10
-export const beat = 0.6
+export { beatSec as beat }
 export const stemTime = 5.4
 const lengths = [6, 7, 5, 6, 5, 7]
 const grain = [true, false, true, true, false, false, true, false, false, true, true]
@@ -17,10 +18,10 @@ export class Flask {
         return grain[this.cuts % grain.length] ?? false
     }
     get end() {
-        return (lengths[this.cuts % lengths.length] ?? 6) * beat
+        return (lengths[this.cuts % lengths.length] ?? 6) * beatSec
     }
     get ripe() {
-        return this.end - (this.drawn >= 10 ? 3 : 2) * beat
+        return this.end - (this.drawn >= 10 ? 3 : 2) * beatSec
     }
     get full() {
         return this.sap === capacity

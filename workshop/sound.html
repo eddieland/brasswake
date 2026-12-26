@@ -34,7 +34,7 @@
                 <div id="intro">
                     <div class="kicker">The listening room</div>
                     <h1>Sound of <em>Brasswake</em></h1>
-                    <p>Follow the bells from the noon market to the last boat home. One tick every 600 milliseconds.</p>
+                    <p>Follow the bells from the noon market to the last boat home. One tick every <span id="tick-length"></span> milliseconds.</p>
                     <button class="gold" id="tour"><i></i><span>Play the walk</span><small>3:00</small></button>
                 </div>
             </div>
@@ -84,9 +84,7 @@
                     ></canvas>
                     <div id="needle" hidden></div>
                 </div>
-                <div class="ruler">
-                    <span>0.0</span><span>0.6</span><span>1.2</span><span>1.8</span><span>2.4</span><span>3.0 s</span>
-                </div>
+                <div class="ruler"></div>
                 <div class="row" id="proof">
                     <p>
                         On the same 256 hunts the sound bot won 221. A bow left to shoot on its own won 88. The bot

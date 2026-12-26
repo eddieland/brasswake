@@ -1,3 +1,4 @@
+import { bagSize, shotLimit } from '../bag/carry.ts'
 import { name, purpose } from '../bag/run.ts'
 import type { Item } from '../bag/run.ts'
 import {
@@ -47,12 +48,12 @@ const gallery = list(
 gallery.className += ' gallery'
 
 const contents: Item[] = ['sap', 'wedge', 'roll', 'roll', 'bow', 'shafts', 'coins', 'wood', 'wood', 'scale']
-const counts: Partial<Record<Item, number>> = { sap: 10, shafts: 12, coins: 40 }
+const counts: Partial<Record<Item, number>> = { sap: 10, shafts: shotLimit, coins: 40 }
 const load = document.createElement('div')
 load.className = 'load'
 const total = number(contents.length, 2)
 const count = document.createElement('div')
-count.append(total, ' / 12 places')
+count.append(total, ` / ${bagSize} places`)
 const grid = document.createElement('div')
 grid.className = 'grid'
 load.append(count, grid)
@@ -82,7 +83,7 @@ for (const item of contents) {
     })
     grid.append(key)
 }
-for (let i = contents.length; i < 12; i++) {
+for (let i = contents.length; i < bagSize; i++) {
     const free = slot('Free')
     free.disabled = true
     grid.append(free)

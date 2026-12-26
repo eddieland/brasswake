@@ -1,3 +1,5 @@
+import { beatSec } from './clock.ts'
+import { measure } from './bodies.ts'
 import { east, index, places, region, south } from './land.ts'
 import { clamp, dice, shade } from './mesh.ts'
 import { impact, parries, period as cycle, swingTime } from './motion.ts'
@@ -98,6 +100,9 @@ function resident(i: number, random: () => number, world: World) {
     return {
         target: alt,
         style,
+        body: measure(i + 1, style),
+        mood: style === 4 ? Math.floor(((i * 0.618034) % 1) * 3) : i % 3,
+        look: 0,
         load: 0,
         coat: style >= 4 ? shade(dye, 0.87 + 0.17 * Math.abs(Math.sin(i * 2.37))) : color,
         pants,
@@ -122,7 +127,7 @@ function resident(i: number, random: () => number, world: World) {
     }
 }
 export type Resident = ReturnType<typeof resident>
-export const beatSec = 0.6
+export { beatSec }
 export function crowd(world: World) {
     const random = dice(812)
     return Array.from({ length: limit }, (_, i) => resident(i, random, world))
@@ -130,7 +135,7 @@ export function crowd(world: World) {
 export function act(person: Resident, i: number, t: number, call: number, world: World) {
     const a = person.target
     const beat = t / beatSec
-    const s = Math.sin(beat * Math.PI + i * 2.4)
+    const s = Math.sin(beat * Math.PI * person.body.pace + i * 2.4)
     let walk = 0
     let tool = 0
     let dance = false

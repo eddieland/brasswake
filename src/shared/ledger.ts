@@ -1,3 +1,4 @@
+import { bagSize } from '../bag/carry.ts'
 import { DatabaseSync } from 'node:sqlite'
 
 // One yard, single items and one stack of coins. An offer stays in the seller's bag.
@@ -185,7 +186,7 @@ export class Ledger {
         fault?.('move')
         const full = db
             .prepare(`SELECT 1 FROM purse WHERE actor=? AND
-            (coins>0)+(SELECT count(*) FROM good WHERE owner=?)>12`)
+            (coins>0)+(SELECT count(*) FROM good WHERE owner=?)>${bagSize}`)
             .get(actor, actor)
         if (full) {
             // Undo just this exchange. Other claims in the same tick must still settle.

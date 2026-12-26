@@ -1,3 +1,4 @@
+import { shotLimit } from '../bag/carry.ts'
 import { styles } from '../combat/bout.ts'
 import type { Build } from '../combat/bout.ts'
 import { dice } from '../mesh.ts'
@@ -150,8 +151,8 @@ export function town(plan: Plan, seed = 17, willingness = 1) {
         // Hunt rows top out at 14 cuts or a single packet of ammunition.
         if (
             stock.roll < bread + 2 ||
-            stock.shaft < shafts + (style === 'Bow' ? 12 : 0) ||
-            stock.chip < chips + (style === 'Spark' ? 12 : 0) ||
+            stock.shaft < shafts + (style === 'Bow' ? shotLimit : 0) ||
+            stock.chip < chips + (style === 'Spark' ? shotLimit : 0) ||
             stock.mend < Number(owing >= 46)
         ) {
             if (who) {
@@ -406,7 +407,7 @@ export function town(plan: Plan, seed = 17, willingness = 1) {
             if (p.role === 'raider' && p.employed % 2 === 0) {
                 return
             }
-            while (stock[g] > shelf[g] / 2 && p.home[g] < (g === 'roll' ? 10 : 12)) {
+            while (stock[g] > shelf[g] / 2 && p.home[g] < (g === 'roll' ? 10 : shotLimit)) {
                 const cost = ask(g, stock[g])
                 if (cost > p.coins || (p.role === 'dealer' && cost > ask(g, shelf[g]))) {
                     break
@@ -453,7 +454,7 @@ export function town(plan: Plan, seed = 17, willingness = 1) {
 
     // A real counter quote, unit by unit. No removal and no quote for missing goods.
     function quoteKit() {
-        if (stock.roll < 2 || stock.chip < 12 || stock.mend < 1) {
+        if (stock.roll < 2 || stock.chip < shotLimit || stock.mend < 1) {
             return 0
         }
         let price = ask('roll', stock.roll) + ask('roll', stock.roll - 1) + ask('mend', stock.mend)

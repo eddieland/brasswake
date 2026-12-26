@@ -1,3 +1,4 @@
+import { beatSec, tickMs } from '../clock.ts'
 import { bout } from '../combat/bout.ts'
 import type { Order, Rival } from '../combat/bout.ts'
 import { fightBeat } from './bout.ts'
@@ -83,7 +84,7 @@ export function trial(root: HTMLElement, audio: Output, stop: () => void) {
             const events = describe(sounds)
             status.textContent = `Tick ${g.beat} · You ${a.hp} / ${rival} ${g.right.hp} · ${events || 'Rest'}`
             if (a.hp && g.right.hp) {
-                const next = audio.now ? 1000 * (origin + (g.beat + 1) * 0.6 - audio.now) : 600
+                const next = audio.now ? 1000 * (origin + (g.beat + 1) * beatSec - audio.now) : tickMs
                 timer = setTimeout(advance, Math.max(50, next))
             } else {
                 cancel()
@@ -91,7 +92,7 @@ export function trial(root: HTMLElement, audio: Output, stop: () => void) {
         }
         status.textContent = 'Bow Pure · Two bells and two rolls. Listen for the lift.'
         audio.send(fightBeat(g), 0, false)
-        timer = setTimeout(advance, 600)
+        timer = setTimeout(advance, tickMs)
     })
     return cancel
 }

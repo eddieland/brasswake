@@ -1,3 +1,4 @@
+import { bagSize, shotLimit } from '../bag/carry.ts'
 import { name } from '../bag/run.ts'
 import { arms, builds, styles } from '../combat/bout.ts'
 import type { Build, Order } from '../combat/bout.ts'
@@ -14,7 +15,7 @@ import { note as cue } from '../sound/mix.ts'
 import { Output } from '../sound/output.ts'
 import { step } from '../sound/voices.ts'
 import { canExplore } from './explore.ts'
-import { bids, goods, orders, Passage, seeds } from './passage.ts'
+import { bids, goods, lotLimit, orders, Passage, prices, seeds } from './passage.ts'
 import type { Good, Job } from './passage.ts'
 import { scene } from './scene.ts'
 import { keys, sites, Walker } from './shore.ts'
@@ -152,14 +153,14 @@ function aim() {
         return p.shared ? 'The miller is helping with the flagpole.' : 'Making the missing pole for the wheel.'
     }
     if (p.job === 'bind') {
-        return p.booked('shafts') ? 'Binding bow shots.' : 'Six shafts buy the ranger a seat at Nell’s.'
+        return p.booked('shafts') ? 'Binding bow shots.' : `${bids.shafts.units} shafts buy the ranger a seat at Nell’s.`
     }
     if (state.site === 'field' || state.site === 'oven') {
         return p.booked('roll')
             ? 'Miller booked · Bake bread for the road.'
-            : p.stock.roll >= 5
+            : p.stock.roll >= bids.roll.units
               ? 'Rolls ready · Book the miller at Nell’s.'
-              : `Miller’s fare · ${p.stock.sheaf} sheaves · ${p.stock.roll}/5 rolls`
+              : `Miller’s fare · ${p.stock.sheaf} sheaves · ${p.stock.roll}/${bids.roll.units} rolls`
     }
     if (p.stock.scale && !p.sold.scale) {
         return 'Scale won · Book the diver at Nell’s.'
@@ -265,18 +266,7 @@ function act(line: string) {
     note(line)
 }
 function job(parent: HTMLElement, key: Job, title: string, high = false) {
-    const end =
-        key === 'stem'
-            ? (10 - p.flask.sap) * 5.4
-            : key === 'cap'
-              ? p.flask.end
-              : key === 'wax'
-                ? 3.6
-                : key === 'cut' || key === 'reap'
-                  ? Math.min(5, p.free) * 12
-                  : key === 'bind'
-                    ? Math.min(2, p.stock.wood) * 30
-                    : 30
+    const end = p.lotCount(key) * p.lotTime(key)
     const caption = key === 'cap' || end === 0 ? title : `${title} · ${Number(end.toFixed(1))}s`
     const b = button(
         parent,
@@ -298,11 +288,11 @@ const purpose: Record<Good, string> = {
     axe: 'Draw sap at the stem.',
     flask: 'Ten drops to wax a pole.',
     coins: 'Buy supplies from Nell.',
-    roll: 'Eat to restore health, or sell five.',
-    wood: 'Keep one for the pole or sell four.',
-    shafts: 'Spend one per bow shot or sell six.',
+    roll: `Eat to restore health, or sell ${bids.roll.units}.`,
+    wood: `Keep one for the pole or sell ${bids.wood.units}.`,
+    shafts: `Spend one per bow shot or sell ${bids.shafts.units}.`,
     chips: 'Spend one per Spark shot.',
-    sheaf: 'Bake five rolls at the oven.',
+    sheaf: `Bake ${bids.roll.units} rolls at the oven.`,
     scale: 'Sell to Nell for passage.',
 }
 function drawing(k: Good): Icon {
@@ -314,14 +304,14 @@ function selectGood(good: Good, index: number) {
 }
 function satchel() {
     heading(
-        `Satchel · ${12 - p.free} / 12`,
+        `Satchel · ${bagSize - p.free} / ${bagSize}`,
         `Bread ${p.stock.roll} · ${quantity(p.stock.coins, 'coin')} · ${p.health} health`,
     )
     const slots = add('div', '', 'slots grid')
     let places = 0
     for (const k of goods) {
         const first = places
-        const limit = k === 'coins' ? Infinity : k === 'shafts' || k === 'chips' ? 12 : 1
+        const limit = k === 'coins' ? Infinity : k === 'shafts' || k === 'chips' ? shotLimit : 1
         for (let n = p.stock[k]; n > 0; n -= limit) {
             const count = k === 'flask' ? p.flask.sap : Math.min(n, limit)
             const title = drawing(k) === 'sap' ? 'Sap flask' : kind[k]
@@ -339,7 +329,7 @@ function satchel() {
             places++
         }
     }
-    for (let n = places; n < 12; n++) {
+    for (let n = places; n < bagSize; n++) {
         const empty = slot('Empty place')
         empty.disabled = true
         slots.append(empty)
@@ -391,8 +381,8 @@ function satchel() {
     } else {
         add('p', `Cutting ${p.marks.Cutting} · Baking ${p.marks.Baking} · Binding ${p.marks.Binding} · Wear ${p.wear}`)
     }
-    if (!p.free && p.stock.wood >= 4 && !p.sold.wood && !k) {
-        link(row(), 'nell', 'Earn 8 · Sell Nell four lengths')
+    if (!p.free && p.stock.wood >= bids.wood.units && !p.sold.wood && !k) {
+        link(row(), 'nell', `Earn ${bids.wood.pay} · Sell Nell ${bids.wood.units} lengths`)
     } else if (!k && !grounded && !p.job && !p.installed) {
         if (p.pole || p.brass) {
             link(row(), 'wheel', 'Call ferry · Fix wheel')
@@ -711,7 +701,7 @@ function trade() {
             () => act(p.buy(k)),
             `buy-${k}`,
         )
-        price(item, k === 'roll' ? 7 : 3)
+        price(item, prices[k])
         identify(item, kind[k], purpose[k], true)
     }
 }
@@ -830,8 +820,8 @@ function station(site: Site) {
             add('p', 'Bag full. Drop something or sell to Nell.')
         }
         if (p.stock.wood) {
-            if (!p.sold.wood && p.stock.wood >= 4) {
-                link(actions, 'nell', 'Earn 8 · Sell four')
+            if (!p.sold.wood && p.stock.wood >= bids.wood.units) {
+                link(actions, 'nell', `Earn ${bids.wood.pay} · Sell ${bids.wood.units}`)
             }
             link(actions, 'bench', 'Craft flagpole')
         }
@@ -882,7 +872,7 @@ function station(site: Site) {
                     add('p', '“Share a roll and take me too?”')
                     button(
                         row(),
-                        'Pole + miller · 1 roll · 1.8s',
+                        `Pole + miller · 1 roll · ${p.lotTime('wax', true)}s`,
                         () => {
                             struck = -1
                             act(p.start('wax', false, true))
@@ -896,18 +886,17 @@ function station(site: Site) {
             }
         }
     } else if (site === 'field') {
-        heading('Low field', 'Feed the miller. One sheaf bakes five rolls.')
+        heading('Low field', `Feed the miller. One sheaf bakes ${bids.roll.units} rolls.`)
         const actions = row()
         if (p.free) {
             job(actions, 'reap', 'Cut sheaves')
-            if (p.free >= 5) {
+            if (p.lotCount('reap') === lotLimit.reap) {
                 button(
                     actions,
-                    'One · 12s',
+                    `One · ${p.lotTime('reap')}s`,
                     () => {
                         struck = -1
-                        act(p.start('reap'))
-                        p.lots = 1
+                        act(p.start('reap', false, false, true))
                     },
                     'one',
                 )
@@ -920,12 +909,12 @@ function station(site: Site) {
         heading('Common oven', `Peel ready · ${p.stock.sheaf} sheaves · ${p.stock.roll} rolls`)
         const actions = row()
         if (p.stock.sheaf) {
-            job(actions, 'bake', 'Bake five')
+            job(actions, 'bake', `Bake ${bids.roll.units}`)
         } else {
             link(actions, 'field')
         }
         if (!p.booked('roll')) {
-            link(actions, 'nell', 'Book miller · Sell five')
+            link(actions, 'nell', `Book miller · Sell ${bids.roll.units}`)
         }
     }
 }
@@ -946,7 +935,7 @@ function paint() {
     wheel.classList.toggle('bw-primary', !p.installed && !state.overview)
     find('#pin-rook').textContent = state.overview ? sites.rook.title : 'Spar rook'
     find('#map span').textContent = state.overview ? 'Return' : 'Map'
-    find('#bag span').textContent = `Bag ${12 - p.free}/12`
+    find('#bag span').textContent = `Bag ${bagSize - p.free}/${bagSize}`
     kit.innerHTML = `${picture('bell')}Sleeves`
     kit.setAttribute('aria-expanded', String(hud === 'kit'))
     bag.setAttribute('aria-expanded', String(hud === 'bag'))

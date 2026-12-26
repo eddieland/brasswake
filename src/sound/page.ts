@@ -1,3 +1,4 @@
+import { beatSec, tickMs } from '../clock.ts'
 import { stress } from './cost.ts'
 import { rate } from './forge.ts'
 import { note } from './mix.ts'
@@ -64,6 +65,12 @@ const needle = el('#needle')
 const tabBar = el('#tabs')
 const bank = el('#sounds')
 const strip = threeSeconds()
+el('#tick-length').textContent = String(tickMs)
+for (let i = 0; i <= strip.length; i++) {
+    const label = document.createElement('span')
+    label.textContent = (i * beatSec).toFixed(1) + (i === strip.length ? ' s' : '')
+    el('.ruler').append(label)
+}
 el('#frames').innerHTML = pictures()
 wave(ink('#fight'), render(strip), '#ebb95e', 1.65)
 let timer: ReturnType<typeof setInterval> | undefined
@@ -108,16 +115,16 @@ function play(title: string, next: () => Note[], length: number, mode: 'walk' | 
             stop()
             return
         }
-        const beat = Math.floor(elapsed / 0.6)
-        if (sent < beat || (sent === beat && elapsed + 0.115 >= (beat + 1) * 0.6)) {
-            const at = Math.floor((elapsed + 0.115) / 0.6)
-            if (at * 0.6 < length) {
+        const beat = Math.floor(elapsed / beatSec)
+        if (sent < beat || (sent === beat && elapsed + 0.115 >= (beat + 1) * beatSec)) {
+            const at = Math.floor((elapsed + 0.115) / beatSec)
+            if (at * beatSec < length) {
                 let events: Note[] = []
                 while (sent < at) {
                     events = next()
                     sent++
                 }
-                audio.send(events, Math.max(0, sent * 0.6 - elapsed), false)
+                audio.send(events, Math.max(0, sent * beatSec - elapsed), false)
                 line = describe(events)
             }
         }
@@ -137,7 +144,7 @@ function play(title: string, next: () => Note[], length: number, mode: 'walk' | 
         if (!audio.levels.effects && !audio.levels.music) {
             caption.textContent = `Silent · ${line || 'Rest'}`
         }
-        progress.value = Number.isFinite(length) ? elapsed / length : (elapsed % 0.6) / 0.6
+        progress.value = Number.isFinite(length) ? elapsed / length : (elapsed % beatSec) / beatSec
         counter.textContent = clock(elapsed) + (Number.isFinite(length) ? ` / ${clock(length)}` : '')
         if (mode === 'strip') {
             needle.style.left = `${(elapsed / length) * 100}%`
@@ -146,7 +153,7 @@ function play(title: string, next: () => Note[], length: number, mode: 'walk' | 
     update()
     timer = setInterval(update, 25)
 }
-function sequence(label: string, rows: Note[][], mode: 'strip' | 'walk' | 'cue', duration = rows.length * 0.6) {
+function sequence(label: string, rows: Note[][], mode: 'strip' | 'walk' | 'cue', duration = rows.length * beatSec) {
     let at = 0
     play(label, () => rows[at++] ?? [], duration, mode)
 }
