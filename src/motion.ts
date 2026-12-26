@@ -1,3 +1,4 @@
+import { beatSec } from './clock.ts'
 import { standard } from './bodies.ts'
 import { clamp } from './mesh.ts'
 
@@ -6,7 +7,7 @@ import { clamp } from './mesh.ts'
 type Key = [number, number, number, number, number, number]
 const times = [0, 0.21, 0.32, 0.46, 0.53, 0.64, 0.8, 1]
 export const impact = 0.46
-export const period = 0.9
+export const period = beatSec * 1.5
 const ready: Key = [1.09, 0.43, 0.64, 0, 0, 0.03]
 const chop: Key = [1.05, 0.45, 1.87, 0.096, -0.28, 0.21]
 const mine: Key = [0.94, 0.45, 2.09, 0.12, -0.07, 0.28]

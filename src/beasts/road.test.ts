@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import type { Order, Style } from '../combat/bout.ts'
-import { styles } from '../combat/bout.ts'
+import { flareCharge, rollHealth, styles } from '../combat/bout.ts'
 import { dice } from '../mesh.ts'
 import { contest, gate, kits } from './road.ts'
 import type { Contest, Kit } from './road.ts'
@@ -20,10 +20,10 @@ function choose(g: Contest, policy: number): Order {
     if (a.bells && !a.muted && (policy === 1 ? fixed : policy >= 2 && due && g.bell && !g.caught)) {
         return 'answer'
     }
-    if (policy > 0 && a.charge === 3 && !a.armed) {
+    if (policy > 0 && a.charge === flareCharge && !a.armed) {
         return 'flare'
     }
-    if (a.food && a.hp <= a.max - 8) {
+    if (a.food && a.hp <= a.max - rollHealth) {
         return 'eat'
     }
     return 'wait'
@@ -42,7 +42,7 @@ test('North gate, paired dice across policies and gear', () => {
             const random = dice(631)
             let n = 0
             for (let i = 0; i < 6000; i++) {
-                n += duel(kit, styles[i % 3] ?? 'Blade', policy, Math.floor(random() * 2 ** 32))
+                n += duel(kit, styles[i % styles.length] ?? 'Blade', policy, Math.floor(random() * 2 ** 32))
             }
             win.push(n)
         }

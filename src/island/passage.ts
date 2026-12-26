@@ -1,5 +1,5 @@
 import { bagSize, bundle, shotLimit } from '../bag/carry.ts'
-import { arms, bout, builds } from '../combat/bout.ts'
+import { arms, bout, health, readyRolls, rollHealth } from '../combat/bout.ts'
 import type { Bout, Build, Style, Order } from '../combat/bout.ts'
 import { capacity, Flask, stemTime } from '../skills/cut.ts'
 import type { Beast } from './shore.ts'
@@ -61,7 +61,7 @@ export class Passage {
     poles = 0
     visits = 0
     get max() {
-        return 30 + builds[this.build].defense / 2
+        return health(this.build)
     }
     get health() {
         return Math.max(1, this.max - this.hurt)
@@ -148,7 +148,7 @@ export class Passage {
             return 'Save the roll.'
         }
         this.spend('roll', 1)
-        this.hurt = Math.max(0, this.hurt - 8)
+        this.hurt = Math.max(0, this.hurt - rollHealth)
         return 'Warm inside.'
     }
     spend(k: 'roll' | 'shafts', count: number) {
@@ -297,7 +297,7 @@ export class Passage {
         this.wager = foe === 'Prize bout' && wager && !this.booked('shafts') && !this.installed && !this.brass
         const g = bout(this.style, this.build, foe, seed)
         g.left.hp = this.health
-        g.left.food = Math.min(this.stock.roll, 2)
+        g.left.food = Math.min(this.stock.roll, readyRolls)
         this.foe = foe
         this.game = g
         this.last = undefined

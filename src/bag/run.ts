@@ -1,5 +1,5 @@
 import { bagSize, bundle, shotLimit } from './carry.ts'
-import { arms, bout } from '../combat/bout.ts'
+import { arms, bout, readyRolls, rollHealth } from '../combat/bout.ts'
 import type { Bout, Order } from '../combat/bout.ts'
 
 export const stock = { axe: 1, flask: 3, wedge: 1, roll: 8, bow: 1, shafts: shotLimit / bundle, coins: 1, pole: 1 }
@@ -26,7 +26,7 @@ export const purpose: Record<Item, string> = {
     axe: 'Cut a tap with an empty flask.',
     flask: 'Holds ten drops. Bring an axe.',
     wedge: 'Pry a second scale loose.',
-    roll: 'Heal 8. Two ready per bout.',
+    roll: `Heal ${rollHealth}. ${readyRolls} ready per bout.`,
     bow: 'Your home weapon. Needs shafts.',
     shafts: `${bundle} per bundle. ${shotLimit} fit together.`,
     coins: 'Pay 40 for a Round escort.',
@@ -206,7 +206,7 @@ export class Run {
         }
         this.equip(this.bag.indexOf('bow'))
         this.game = bout('Bow', 'Pure', 'Malt rook', 298)
-        this.game.left.food = Math.min(2, this.count('roll'))
+        this.game.left.food = Math.min(readyRolls, this.count('roll'))
         this.travel('fight')
     }
     beat() {

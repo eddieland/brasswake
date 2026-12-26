@@ -5,7 +5,7 @@ import { cues, icons } from '../menus/index.ts'
 import { picture, sizeKey, volume } from '../menus/roll.ts'
 import { Output } from '../sound/output.ts'
 import { isolate, poseName } from '../studies/scene.ts'
-import { arms, bout, distance, edge, rivals, styles, timer } from './bout.ts'
+import { arms, bout, distance, edge, flareCharge, rivals, styles, timer } from './bout.ts'
 import type { Blow, Build, Fighter, Order, Rival, Style } from './bout.ts'
 import { forecast } from './forecast.ts'
 import { noise } from './noise.ts'
@@ -176,7 +176,7 @@ function show() {
                 : id === 'eat'
                   ? !a.food || a.hp === a.max
                   : id === 'flare'
-                    ? a.charge < 3 || a.armed
+                    ? a.charge < flareCharge || a.armed
                     : id === 'back'
                       ? !a.tile
                       : false
@@ -198,7 +198,7 @@ function show() {
     node('#answer b', HTMLElement).textContent = String(a.bells)
     node('#back b', HTMLElement).textContent = String(a.tile)
     node('#eat b', HTMLElement).textContent = String(a.food)
-    node('#flare b', HTMLElement).textContent = a.armed ? 'On' : `${a.charge}/3`
+    node('#flare b', HTMLElement).textContent = a.armed ? 'On' : `${a.charge}/${flareCharge}`
     const trained = a.stance === 'Guard' ? 'Defense' : a.weapon === 'Bow' || a.weapon === 'Spark' ? a.weapon : 'Blade'
     const locked = build !== 'Round' && a.home !== a.weapon
     stance.disabled = build !== 'Round' || phase === 'ended'

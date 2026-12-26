@@ -44,13 +44,21 @@ export interface Stroke {
     minimum?: number
 }
 export const readyRolls = 2
+export const rollHealth = 8
+export const flareCharge = 3
+const flareBonus = 5
+export const health = (build: Build) => 30 + builds[build].defense / 2
+
+export function maxDamage(a: Fighter) {
+    return baseDamage(a) + stroke(a).spread - 1 + (a.armed ? flareBonus : 0)
+}
 export function baseDamage(a: Fighter) {
     return stroke(a).low + Math.floor(skill(a) / 10)
 }
 export function fighter(home: keyof typeof arms, build: Build, tile: number) {
     const beast = arms[home].beats === ''
     const stats = builds[build]
-    const max = home === 'Peck' ? 23 : home === 'Claw' ? 44 : beast ? 55 : 30 + stats.defense / 2
+    const max = home === 'Peck' ? 23 : home === 'Claw' ? 44 : beast ? 55 : health(build)
     return {
         home,
         beast,
@@ -107,7 +115,7 @@ export function counter(weapon: keyof typeof arms): Style {
 export function timer(a: Fighter, b: Fighter, beat: number): Order {
     const incoming = until(b, a, beat) === 1
     const ready = until(a, b, beat) === 1
-    if (a.food && a.hp <= a.max - 8 && (a.hp <= 13 || (!ready && !incoming))) {
+    if (a.food && a.hp <= a.max - rollHealth && (a.hp <= 13 || (!ready && !incoming))) {
         return 'eat'
     }
     if (ready && a.chase && a.weapon === 'Blade') {
@@ -116,7 +124,7 @@ export function timer(a: Fighter, b: Fighter, beat: number): Order {
     if (incoming && !a.muted && a.bells && a.weapon === a.home && distance(a, b) <= stroke(a).reach + 1) {
         return 'answer'
     }
-    if (!a.armed && a.charge === 3) {
+    if (!a.armed && a.charge === flareCharge) {
         return 'flare'
     }
     if (a.build === 'Round' && !b.beast && edge(a.weapon, b.weapon) !== 1 && (ready || incoming)) {
@@ -131,9 +139,9 @@ export function timer(a: Fighter, b: Fighter, beat: number): Order {
 function prepare(a: Fighter, order: Order, beat: number) {
     if (order === 'eat' && a.food && a.hp < a.max) {
         a.food--
-        a.hp = Math.min(a.max, a.hp + 8)
+        a.hp = Math.min(a.max, a.hp + rollHealth)
         a.due = Math.max(beat, a.due) + 1
-    } else if (order === 'flare' && a.charge === 3) {
+    } else if (order === 'flare' && a.charge === flareCharge) {
         a.armed = true
     } else if (order === 'Blade' || order === 'Spark' || order === 'Bow') {
         a.weapon = order
@@ -157,7 +165,7 @@ function swing(a: Fighter, b: Fighter, beat: number, order: Order, gap: number) 
         a.bells--
         a.muted = true
     }
-    const inside = distance(a, b) <= reach && distance(a, b) >= (a.stroke?.minimum ?? 1)
+    const inside = distance(a, b) <= reach && distance(a, b) >= (a.stroke?.minimum ?? 0)
     const attempt = ready && (gap <= reach || inside || Boolean(a.stroke))
     return { attempt, ringing, inside, first: false, flare: false, damage: 0, contact: '' as Contact }
 }
@@ -177,6 +185,8 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
     }
     a.used[a.weapon]++
     own.flare = a.armed
+    // Resolve the current stroke before the latch changes from Claw to Crush or back.
+    const low = baseDamage(a)
     const chance = accuracy(a, b)
     if (a.weapon === 'Peck') {
         a.due = beat + (a.second ? 4 : 1)
@@ -190,7 +200,7 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
         a.weapon = 'Claw'
         a.due = beat + 4
     } else if (!a.beast) {
-        a.charge = a.armed ? 0 : Math.min(3, a.charge + 1)
+        a.charge = a.armed ? 0 : Math.min(flareCharge, a.charge + 1)
         a.armed = false
     }
     if (!own.inside) {
@@ -201,7 +211,7 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
         own.contact = b.weapon === 'Blade' ? 'Parry' : b.defense > 0 ? 'Clang' : 'Dodge'
     } else {
         own.contact = 'Hit'
-        own.damage = baseDamage(a) + Math.floor(weight * spec.spread) + (own.flare ? 5 : 0)
+        own.damage = low + Math.floor(weight * spec.spread) + (own.flare ? flareBonus : 0)
         a.hits++
         if (a.stance === 'Guard' && a.build === 'Round') {
             a.practice.Defense++
