@@ -16,6 +16,9 @@
   scratch storage in hot loops. Keep the mixer within twelve voices. Keep documented images under 1 MB each.
 - Run `npm run dev` or `npm run preview`. Look at 1440 × 900 and 390 × 844, inspect the console and try touch. Software
   rendering checks pictures. Measure speed and audio latency on a device.
+- The host builds a preview only on request: put the label `preview` on the pull request
+  (`gh api repos/eddieland/brasswake/issues/<number>/labels -f 'labels[]=preview'`). The address is on it about a minute
+  later. Put the label on again for the newest commit.
 
 ## Incoming patches
 
