@@ -1,0 +1,16 @@
+[
+    ["visit", {"flight":true}], ["step", 13], ["shot", "01-flight.png", 1440, 900],
+    ["visit", {}], ["walk", "Nell"], ["until", "arrive", 10], ["step", 3], ["shot", "02-nell.png", 390, 844],
+    ["visit", {"hour":17, "done":["met"], "bag":{"Log":2,"Bark fibre":1,"Coins":14}}],
+    ["press", "Bag"], ["step", 1], ["shot", "03-bag.png", 390, 844],
+    ["visit", {"place":"fork", "shoulder":true, "hour":16}], ["step", 1], ["shot", "04-latch.png", 1440, 900],
+    ["visit", {"place":"roof", "hour":20, "done":["lamp","nell"]}], ["shot", "05-roof.png", 390, 844],
+    ["visit", {"place":"lodge", "hour":19, "done":["lodge"], "weather":"rain"}],
+    ["step", 7], ["shot", "06-supper.png", 1440, 900],
+    ["visit", {"creature":"Brinehand", "weather":"snow"}], ["press", "Fight"], ["step", 3],
+    ["step", {"ms":320}], ["shot", "07-snow.png", 1440, 900],
+    ["visit", {"creature":"Sievewing"}], ["step", 5], ["shot", "08-wing.png", 390, 844],
+    ["visit", {"creature":"Rutsow"}], ["press", "Drive off"], ["step", 3], ["press", "Back"], ["step", 4],
+    ["shot", "09-charge.png", 1440, 900],
+    ["visit", {"creature":"well", "stage":3, "seed":19}], ["step", 2], ["shot", "10-well.png", 390, 844]
+]

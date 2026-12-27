@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "desk": "node desk/cli.mjs",
+    "check:desk": "npm run build && node --test desk/check.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"src/**/*.test.ts\"",

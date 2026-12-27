@@ -20,6 +20,10 @@
   (`gh api repos/eddieland/brasswake/issues/<number>/labels -f 'labels[]=preview'`). The address is on it about a minute
   later. Put the label on again for the newest commit.
 
+Use [the desk](docs/DESK.md) for every Bellwick playthrough, setup and picture. Use `npm run desk` from the
+shell or `window.brasswake` at `/?desk`. Keep blind play to `look()` and the ordinary controls. Extend the desk
+when something is missing. Don’t write a separate clock, scrape the page, forge a browser save or sleep for a frame.
+
 ## Incoming patches
 
 Keep the subtree below `src/` in order for the bodies and beasts work. For a Git diff limited to

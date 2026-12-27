@@ -15,6 +15,9 @@
         <canvas id="land" aria-label="Brasswake"></canvas>
         <canvas id="ink"></canvas>
         <input id="population" aria-label="Residents" type="range" min="1" max="5000" hidden />
-        <script type="module" src="/src/main.ts"></script>
+        <script type="module">
+            if (new URLSearchParams(location.search).has('desk')) await import('./src/desk/index.ts')
+            else await import('./src/main.ts')
+        </script>
     </body>
 </html>

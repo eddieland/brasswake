@@ -73,11 +73,12 @@ const quality = new Quality()
 quality.select(levels.findIndex((name) => name.toLowerCase() === query.get('quality')))
 const townGame = game(world, query)
 const { state } = townGame
-const song = music(state)
-const save = remember(townGame, query)
+const desk = query.has('desk') ? await import('./desk/visit.ts') : undefined
+const song = music(state, desk?.track)
+const save = desk ? undefined : remember(townGame, query)
 const play = roadside(world, townGame, query, (contest, result, ate) => {
     song.out.battle(roadNotes(contest, result, ate))
-})
+}, desk?.prepare(townGame, query, world))
 const west = westView(gpu, view, world, play)
 const beasts = models(gpu, view, world, play)
 play.west.setAudio((notes) => song.out.battle(notes))
@@ -89,7 +90,7 @@ const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
 const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
 const westMenu = westPanel(play, input.ui, song.unlock)
 const clock = new FrameClock()
-document.addEventListener('visibilitychange', () => {
+if (!desk) document.addEventListener('visibilitychange', () => {
     clock.pause()
     if (document.hidden && (play.fight || play.west.fight)) song.out.silence()
 })
@@ -98,7 +99,7 @@ function resize() {
     canvas.height = ink.height = view.height = innerHeight
 }
 resize()
-globalThis.addEventListener('resize', resize)
+if (!desk) globalThis.addEventListener('resize', resize)
 function instance(b: Batch, x: number, y: number, z: number, a: number, scale: number, fall: number, value: number) {
     const i = b.size++ * 12
     const d = b.data
@@ -160,6 +161,7 @@ const lastAngle = new Float32Array(limit + 1).fill(Number.NaN)
 const inertia = new Float32Array(limit + 1)
 const trails = new Float32Array(limit + 1)
 function garmentMotion(id: number, yaw: number, moving: boolean, dt: number) {
+    if (desk && !dt) return
     const last = lastAngle[id] ?? yaw
     const delta = Number.isNaN(last) ? 0 : yaw - last
     const turn = Math.abs(delta) <= Math.PI ? delta : Math.atan2(Math.sin(delta), Math.cos(delta))
@@ -302,8 +304,8 @@ function animate(t: number, swing: number, dt: number) {
         const target = a.role < 0 ? a.job : (world.trees[(o.x > 0 ? 2 : 0) + (o.z < 0 ? 1 : 0)] ?? a.job)
         strike(o, target, a.angle, tool, clock, t)
     }
-    gpu.uploadRig(rig)
 }
+const descent = 9000
 let flightMs = 0
 function frame(ms: number) {
     if (document.hidden) {
@@ -311,8 +313,13 @@ function frame(ms: number) {
         return
     }
     const dt = clock.advance(ms)
-    const t = clock.time
     quality.sample(Math.min(500, clock.elapsedMs))
+    update(clock.time, dt)
+    present(clock.time, dt, true, clock.elapsedMs)
+    save?.()
+    requestAnimationFrame(frame)
+}
+function update(t: number, dt: number) {
     song.out.updateCaptions(t)
     for (const a of play.actors) a.still = still.matches
     play.update(t, dt)
@@ -320,11 +327,19 @@ function frame(ms: number) {
     song.update(Boolean(play.fight || play.west.fight))
     // The descent is a camera move. A slow display needn't spend a minute
     // getting to the market. Keep the simulation on its own capped clock.
-    if (state.flight) flightMs += clock.elapsedMs
-    const arrival = state.flight && !still.matches ? clamp(flightMs / 9000) : 1
-    if (arrival >= 1) {
-        state.flight = false
+    if (state.flight) {
+        flightMs = desk ? t * 1000 : flightMs + clock.elapsedMs
+        if (still.matches || flightMs >= descent) state.flight = false
     }
+    if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
+        state.weather = 1
+    }
+    if (Math.floor((t + 52) / 74) !== Math.floor((t - dt + 52) / 74)) {
+        state.weather = 0
+    }
+}
+function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: string[]) {
+    const arrival = state.flight ? clamp(flightMs / descent) : 1
     const fly = (1 - arrival) ** 2 * (1 + arrival)
     let indoors = false
     for (const h of houses) {
@@ -349,20 +364,16 @@ function frame(ms: number) {
     west.camera()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
-    if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
-        state.weather = 1
-    }
-    if (Math.floor((t + 52) / 74) !== Math.floor((t - dt + 52) / 74)) {
-        state.weather = 0
-    }
+    if (desk) chips.size = dust.size = sparks.size = 0
     animate(t, Math.sin((t * Math.PI) / beatSec), dt)
-    scene(t, day, phase, distance, true)
-    scene(t, day, phase, distance, false)
-    paint(t, clock.elapsedMs, day, arrival)
-    notices()
+    if (draw) {
+        gpu.uploadRig(rig)
+        scene(t, day, phase, distance, true)
+        scene(t, day, phase, distance, false)
+    }
+    paint(t, elapsedMs, day, arrival, words)
+    notices(draw)
     westMenu(Boolean(play.fight || play.seen || play.destination))
-    save()
-    requestAnimationFrame(frame)
 }
 
 function placeTree(b: Batch, o: Thing, t: number) {
@@ -592,4 +603,6 @@ if (poseName === 'quiet') {
     state.flight = false
 }
 
-requestAnimationFrame(frame)
+if (!desk) requestAnimationFrame(frame)
+
+export { canvas, ink, input, play, present, quality, resize, song, update, view, world }

@@ -310,7 +310,7 @@ export function panel(
     }
     const tap = ui.tap
     ui.tap = (x, y, held) => Boolean(road.fight) || tap(x, y, held)
-    return () => {
+    return (draw = true) => {
         const { seen, fight, state } = road
         if (!fight) {
             low.face.hidden = true
@@ -332,6 +332,7 @@ export function panel(
         const { site } = seen
         if (fight) {
             fightPanel(fight)
+            if (!draw) return
             effects(c, view, road, fight)
             state.hits.draw(c, view, state.time, state.hero)
         } else {
