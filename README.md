@@ -21,6 +21,7 @@ gesture enables sound. Localhost or HTTPS lets the browser run the audio worklet
 | Path        | What to try                                                                              |
 | ----------- | ---------------------------------------------------------------------------------------- |
 | `/`         | Fly into Bellwick. Tap to land early or start in the square with `/?skip`.               |
+| `/?lodge`   | Meet [Mira by the lit lamp](docs/LODGE.md) at dusk. This visit has a separate local save. |
 | `/island`   | Choose **Fix wheel**. Try a trade, fight for a seat or bring the boat back on your own.  |
 | `/workshop` | Open the yard, skills, bag, menu studies and parts, figures, sound or shared-play trial. |
 

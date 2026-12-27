@@ -17,6 +17,8 @@
   are open for good.
 - The new watch needs fuel and the night carts need light. Pell pays six for two local logs. Nell pays nine for
   a roof wick or her whole fourteen for one twisted on the double ring. Each household takes one delivery.
+- After the lamp, [Mira can open the west lodge](LODGE.md). The stove, supper window and door stay. The chest
+  holds goods here, the bed sets the next starting place and a hot roll quickens sixty unloaded steps.
 - Take the north gate to meet Brinehand, Sievewing and Ninth Toll. Each offers a loaned kit and a trophy. The road
   stays open if you walk on.
 - Use the dyer’s roll, the price on Sell and the forecast after the queued move. Keep the cut-cloth figures. Sound
