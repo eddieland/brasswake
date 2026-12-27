@@ -31,11 +31,10 @@ body {
     top: max(12px, env(safe-area-inset-top));
     left: max(12px, env(safe-area-inset-left));
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto 1fr auto;
     gap: 2px 9px;
     align-items: center;
     padding: 10px 14px;
-    pointer-events: none;
 }
 #town header div {
     font:
@@ -45,10 +44,19 @@ body {
 #town header small {
     color: var(--muted);
 }
-#town header svg {
+#town header > svg {
     width: 36px;
     grid-row: 1/3;
 }
+#tool-4 {
+    grid-area: 1/3/3/4;
+    padding: 5px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+#tool-4 svg { width: 26px; }
+#tool-4:hover { background: #385777; }
 #town nav,
 #town .bw-panel,
 #town .bw-toast,
@@ -63,13 +71,19 @@ body {
     display: flex;
     gap: 6px;
     padding: 10px;
-    width: min(640px, 98vw);
+    width: min(480px, 98vw);
 }
 #town nav button {
     flex: 1;
     flex-direction: column;
     gap: 4px;
     padding: 6px 2px;
+}
+#town nav #tool-3[aria-pressed='true'] {
+    background: #284263;
+    color: var(--milk);
+    box-shadow: 0 3px #0a162a;
+    border-color: #7891aa;
 }
 #town .bw-panel {
     bottom: calc(118px + env(safe-area-inset-bottom));
@@ -104,6 +118,14 @@ body {
 #town .bw-toast:empty {
     display: none;
 }
+@media (max-width: 999px) {
+    body:has(#town .bw-panel:not([hidden]) #atlas) {
+        --caption-top: 84px;
+    }
+    body.bw-large:has(#town .bw-panel:not([hidden]) #atlas) {
+        --caption-top: 102px;
+    }
+}
 #town .bw-panel:has(#atlas) > .bw-button:not(.exit) {
     margin: 0 auto 8px;
 }
@@ -128,6 +150,22 @@ body {
     border-radius: 50%;
     pointer-events: none;
 }
+#atlas .goal {
+    background: #ea3923;
+    border-color: #fff1bd;
+    box-shadow: 0 0 0 2px var(--deep);
+}
+#town .bw-panel > a {
+    display: block;
+    color: var(--muted);
+    text-align: center;
+    padding: 10px;
+}
+#town .bw-panel:has(.goal:not([hidden])) > p::before {
+    content: '● ';
+    color: #ff6448;
+}
+#town .bw-panel > p:empty { display: none; }
 #population {
     accent-color: #ffd283;
     width: 100%;
@@ -135,7 +173,9 @@ body {
     margin: 3px auto;
     touch-action: none;
 }
-#town .bw-panel:has(input) > div:first-of-type {
+#town .bw-panel:has(input) > div:last-of-type {
+    color: var(--muted);
+    margin-top: 14px;
     white-space: pre-line;
 }
 #intro {
@@ -149,9 +189,13 @@ body {
         normal clamp(36px, 6vw, 82px) 'Bellwick Cut',
         serif;
     color: var(--thread);
-    pointer-events: none;
 }
 #skip {
+    /* The place sign takes this spot when the flight ends. */
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    bottom: auto;
+    translate: none;
     padding: 8px 20px;
 }
 @media (min-width: 1000px) {
@@ -160,12 +204,6 @@ body {
         translate: none;
         bottom: 28px;
         max-height: calc(100dvh - 160px);
-    }
-    #town:has(.bw-panel:not([hidden])) nav {
-        left: auto;
-        right: 22px;
-        translate: none;
-        width: min(47vw, 620px);
     }
     #town:has(.bw-panel:not([hidden])) .bw-toast {
         right: 20px;
@@ -176,16 +214,41 @@ body {
         bottom: 128px;
     }
 }
-@media (max-width: 600px) {
-    #atlas {
-        width: min(225px, 100%, 27dvh);
+@media (min-width: 1000px) and (max-width: 1439px) {
+    #town:has(.bw-panel:not([hidden])) nav {
+        left: auto;
+        right: 22px;
+        translate: none;
+        width: min(47vw, 480px);
     }
-    #town .road-stops {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
+}
+@media (max-width: 600px) {
+    .roll #town header { padding: 8px; gap: 0 6px; }
+    #town header > svg { width: 29px; }
+    #atlas {
+        width: min(180px, 100%, 21dvh);
         margin-bottom: 6px;
     }
-    #town .road-stops button {
+    #town .bw-panel:has(#atlas) {
+        bottom: calc(104px + env(safe-area-inset-bottom));
+        max-height: calc(100dvh - 220px - env(safe-area-inset-bottom));
+        padding: 10px 12px;
+    }
+    #town .bw-panel:has(#atlas) h2 { margin-bottom: 5px; }
+    #town .bw-panel > a { padding: 6px; }
+    #town .bw-panel:has(#atlas) > p {
+        margin: 3px auto 7px;
+        font-size: 19px;
+    }
+    #town .bw-panel:has(#atlas) > .road-stops,
+    #town .regions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-bottom: 5px;
+        gap: 5px;
+    }
+    #town .road-stops button,
+    #town .regions button {
         font-size: 0.84em;
         padding-inline: 4px;
     }
@@ -210,10 +273,19 @@ body {
     .bw-large #town nav button svg {
         display: none;
     }
-    .bw-large #town .bw-panel {
+    .bw-large #town .bw-panel,
+    .bw-large #town .bw-panel:has(#atlas) {
         bottom: 145px;
         max-height: calc(100dvh - 285px);
     }
+    .bw-large #town header > svg { display: none; }
+    .roll.bw-large #town header { grid-template-columns: 1fr auto; }
+    .bw-large #tool-4 { grid-column: 2; }
+}
+@media (max-width: 370px) {
+    #town header > svg { display: none; }
+    .roll #town header { grid-template-columns: 1fr auto; font-size: 18px; }
+    #tool-4 { grid-column: 2; }
 }
 @media (max-height: 540px) {
     #town .bw-panel {
@@ -226,6 +298,10 @@ body {
     width: 30px;
     height: 30px;
 }
+#satchel .grid {
+    grid-auto-rows: clamp(54px, 18vw, 74px);
+}
+#satchel .bw-slot > svg { max-height: 100%; }
 
 #north-gate {
     position: absolute;
@@ -285,6 +361,16 @@ body {
     gap: 7px;
 }
 #west:has(strong:not(:empty)) div { margin-top: 7px; }
+/* A late press where Twist was lands on its result, never on an exit. */
+#west.roof {
+    display: flex;
+    flex-direction: column-reverse;
+}
+#west.roof header {
+    min-height: 54px;
+    margin-top: 10px;
+}
+#west.roof div { margin-top: 0; }
 #west button { flex: auto; }
 #west p { max-width: 92vw; }
 #west progress {

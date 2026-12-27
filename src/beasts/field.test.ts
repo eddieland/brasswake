@@ -5,10 +5,12 @@ import type { Order } from '../combat/bout.ts'
 import { game } from '../life.ts'
 import { index } from '../land.ts'
 import { bagSize } from '../bag/carry.ts'
-import { logs, roll, truffle } from '../west/cargo.ts'
+import { logs, roll, trophyStart, truffle } from '../west/cargo.ts'
 import { carter, hollow } from './east.ts'
 import { Rig } from '../motion.ts'
 import { build } from '../world.ts'
+import { View } from '../renderer.ts'
+import { roadCamera } from './camera.ts'
 import { ape, cart, fisher, outline, toll } from './carving.ts'
 import { roadNotes, roadside } from './field.ts'
 import { fallLesson, guidance, orderAvailable } from './guidance.ts'
@@ -49,6 +51,83 @@ test('Walk from the market past all five sites and leave without spending anythi
     advance(215)
     assert.equal(road.state.hero.z, 4)
     assert.deepEqual(road.state.bag, bag)
+})
+
+test('Walking home past Brinehand keeps the road clear of passing offers', () => {
+    const { road, advance } = session('skip')
+    road.walk(bird.x, bird.z + 4)
+    advance(200)
+    assert.equal(road.seen?.site, bird)
+    road.walk(0, 4)
+    let passed = false
+    for (let i = 0; i < 240 && road.state.walking; i++) {
+        advance(1)
+        if (Math.hypot(road.state.hero.x - gate.x, road.state.hero.z - gate.z) < 7) passed = true
+        assert.equal(road.seen, undefined)
+    }
+    assert.ok(passed)
+    assert.equal(road.state.hero.z, 4)
+})
+
+test('The ridge stays below the sightline when approaching the Well from the north', () => {
+    const { world, road, advance } = session('skip')
+    const view = new View()
+    view.width = 390
+    view.height = 844
+    road.walk(43, -18)
+    advance(300)
+    road.use(road.mill.actor.body)
+    const { hero } = road.state
+    let frames = 0
+    for (let i = 0; i < 200 && road.state.walking; i++) {
+        advance(1)
+        if (!road.audience || !road.state.walking) continue
+        roadCamera(view, road)
+        frames++
+        for (let j = 0; j < 20; j++) {
+            const u = j / 20
+            const x = view.x + (hero.x - view.x) * u
+            const y = view.y + (hero.y + 1 - view.y) * u
+            const z = view.z + (hero.z - view.z) * u
+            assert.ok(y > world.land.height(x, z))
+        }
+    }
+    assert.ok(frames > 0)
+    assert.equal(road.seen, road.mill.actor)
+})
+
+test('Changing course from the north road to the lodge leaves the north road behind', () => {
+    const { road, advance } = session('skip')
+    const { west } = road
+    const ape = road.actors[0]!
+    road.use(ape.body)
+    advance(20)
+    assert.equal(road.destination, ape.site)
+    road.use(west.lodge)
+    assert.equal(road.destination, undefined)
+    advance(240)
+    assert.ok(west.atFork())
+    assert.equal(road.seen, undefined)
+    west.act('long')
+    advance(8)
+    road.use(west.lodge)
+    assert.equal(west.way, 'trail')
+    advance(300)
+    assert.equal(road.seen, undefined)
+    assert.equal(road.fight, undefined)
+})
+
+test('A fall names the lost plume and leaves the traveller’s secured one alone', () => {
+    const { road, advance } = session('boss=ape')
+    const { pack } = road.state
+    const plume = trophyStart + 1
+    pack.add(plume, 1, true)
+    pack.add(plume)
+    road.challenge()
+    advance(360)
+    assert.match(road.lesson, /Lost · Sieve plume/)
+    assert.equal(pack.bag[plume], 1)
+    assert.equal(pack.loose[plume], 0)
 })
 
 test('A fall explains the blow, repeats dice on request and returns the satchel intact', () => {

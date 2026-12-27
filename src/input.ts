@@ -33,7 +33,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
     const { land } = w
     let nearest = Infinity
     function consider(o: Thing, x: number, y: number) {
-        if (o.until > state.time && o.verb === 'Chop') {
+        if (o.verb === 'Chop' && (o.until > state.time || v.hidesTree(o.x, o.z))) {
             return
         }
         v.project(o.x, o.y + o.h * 0.48, o.z)
@@ -107,7 +107,9 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         ui.cx = x
         ui.cy = y
         ui.cross = state.time
-        if (ui.hover && ui.hover.verb !== 'Look at') {
+        // “Look at” has its own reply. The ground ray may end on the
+        // other side of the valley when it passes over a wall or a well.
+        if (ui.hover) {
             play.use(ui.hover)
         } else {
             play.walk(ui.gx, ui.gz)
@@ -147,7 +149,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             held = true
         } else if (!drag && e.pointerType !== 'mouse') {
             timer = globalThis.setTimeout(() => {
-                tap(originX, originY, true)
+                if (document.elementFromPoint(originX, originY) === canvas) tap(originX, originY, true)
                 held = true
             }, 480)
         }
@@ -192,7 +194,8 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         clearTimeout(timer)
         // A button that closes its panel on press leaves the release to the ground.
         if (!fingers.delete(e.pointerId)) return
-        if (!held && !drag) {
+        // Pointer capture may have carried us onto a newly opened panel.
+        if (!held && !drag && document.elementFromPoint(e.clientX, e.clientY) === canvas) {
             tap(e.clientX, e.clientY, false)
         }
         if (e.pointerType !== 'mouse' && !ui.menu) {
@@ -201,10 +204,11 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             ui.hover = undefined
         }
     })
-    canvas.addEventListener('pointercancel', (e) => {
-        clearTimeout(timer)
-        fingers.delete(e.pointerId)
-    })
+    function cancel(e: PointerEvent) {
+        if (fingers.delete(e.pointerId)) clearTimeout(timer)
+    }
+    canvas.addEventListener('pointercancel', cancel)
+    canvas.addEventListener('lostpointercapture', cancel)
     canvas.addEventListener('pointerleave', () => {
         ui.mx = -1
         ui.hot = ''
@@ -235,6 +239,11 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             1.38,
         )
     }
-    return { ui, update, pick }
+    // A stationary mouse can cross the whole town as the camera turns.
+    // A held menu, on the other hand, belongs to the original press.
+    function hover() {
+        if (ui.mx >= 0 && !fingers.size && !ui.menu && ui.open < 0 && !state.flight) pick(ui.mx, ui.my)
+    }
+    return { ui, update, pick, hover }
 }
 export type Input = ReturnType<typeof controls>['ui']

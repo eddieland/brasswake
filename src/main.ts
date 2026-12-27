@@ -86,9 +86,13 @@ const town = wardrobe(gpu, state.people)
 const { hero } = state
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
-const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
+const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality, drawActions)
 const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
 const westMenu = westPanel(play, input.ui, song.unlock)
+function drawActions(draw = false) {
+    notices(draw)
+    westMenu(Boolean(play.fight || play.seen || play.destination))
+}
 const clock = new FrameClock()
 if (!desk) document.addEventListener('visibilitychange', () => {
     clock.pause()
@@ -305,6 +309,8 @@ function animate(t: number, swing: number, dt: number) {
         strike(o, target, a.angle, tool, clock, t)
     }
 }
+const descent = 9000
+let flightMs = 0
 function frame(ms: number) {
     if (document.hidden) {
         requestAnimationFrame(frame)
@@ -323,7 +329,12 @@ function update(t: number, dt: number) {
     play.update(t, dt)
     input.update(dt)
     song.update(Boolean(play.fight || play.west.fight))
-    if (t >= 20) state.flight = false
+    // The descent is a camera move. A slow display needn't spend a minute
+    // getting to the market. Keep the simulation on its own capped clock.
+    if (state.flight) {
+        flightMs = desk ? t * 1000 : flightMs + clock.elapsedMs
+        if (still.matches || flightMs >= descent) state.flight = false
+    }
     if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
         state.weather = 1
     }
@@ -332,7 +343,7 @@ function update(t: number, dt: number) {
     }
 }
 function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: string[]) {
-    const arrival = state.flight ? clamp(t / 20) : 1
+    const arrival = state.flight ? clamp(flightMs / descent) : 1
     const fly = (1 - arrival) ** 2 * (1 + arrival)
     let indoors = false
     for (const h of houses) {
@@ -355,6 +366,11 @@ function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: st
     view.f = Math.min(view.width * 1.52, view.height * 0.89)
     beasts.camera()
     west.camera()
+    // On the steep return from the shrine, near boughs reach past the
+    // trunk. The picker and the renderer must hide the same trees.
+    const branches = play.west.toLodge() && hero.z < -5 ? 2.1 / view.cp : 0
+    view.treeDepth = play.audience ? 24 : distance + branches
+    if (draw && !play.seen && !play.destination) input.hover()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (desk) chips.size = dust.size = sparks.size = 0
@@ -364,9 +380,8 @@ function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: st
         scene(t, day, phase, distance, true)
         scene(t, day, phase, distance, false)
     }
-    paint(t, elapsedMs, day, words)
-    notices(draw)
-    westMenu(Boolean(play.fight || play.seen || play.destination))
+    paint(t, elapsedMs, day, arrival, words)
+    drawActions(draw)
 }
 
 function placeTree(b: Batch, o: Thing, t: number) {
@@ -434,7 +449,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (
             !b ||
             !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) ||
-            (!depth && view.obstructs(o.x, o.z, 2.45, play.audience ? 24 : distance))
+            (!depth && view.hidesTree(o.x, o.z))
         ) {
             continue
         }

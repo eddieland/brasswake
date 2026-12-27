@@ -173,6 +173,7 @@ body.roll {
 .roll .bw-tip {
     text-align: left;
     padding: 10px 14px;
+    pointer-events: auto;
 }
 .roll .grid {
     display: grid;

@@ -159,8 +159,8 @@ export class Output {
             caption.setAttribute('role', 'status')
             caption.id = 'brass-caption'
             caption.style.cssText =
-                'position:fixed;z-index:100;top:30%;left:50%;transform:translateX(-50%);' +
-                'pointer-events:none;padding:5px 10px;background:#101d24eb;color:#fff5d6;width:max-content;' +
+                'position:fixed;z-index:100;top:var(--caption-top,30%);left:50%;transform:translateX(-50%);' +
+                'padding:5px 10px;background:#101d24eb;color:#fff5d6;width:max-content;' +
                 'max-width:85vw;font:600 14px/1.4 system-ui;text-align:center;border-radius:4px'
             this.caption = caption
             document.body.append(caption)
@@ -224,7 +224,8 @@ export class Output {
         const events = this.score.beat(place, false, hour, traffic)
         this.send(events, 0, this.previous === place)
         if (this.previous !== place && this.captioned()) {
-            this.show(places[place], 2)
+            // The daytime score also plays just after sunrise.
+            this.show(place === 'noon' ? 'Bellwick · day' : places[place], 2)
         }
         this.previous = place
     }

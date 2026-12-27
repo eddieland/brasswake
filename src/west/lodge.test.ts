@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { roadside } from '../beasts/field.ts'
+import { beatSec } from '../clock.ts'
 import type { Order } from '../combat/bout.ts'
 import { game } from '../life.ts'
 import { build } from '../world.ts'
-import { braid, cargo, coins, fibre, fish, logs, roll } from './cargo.ts'
+import { braid, cargo, coins, fibre, fish, logs, roll, wick } from './cargo.ts'
+import { keeperTalk } from './keeper.ts'
 import { basket, evening, keeper, saltBell, supper } from './lodge.ts'
 import { foot } from './places.ts'
 
@@ -36,6 +38,42 @@ function visit(save?: string) {
     advance()
     return { road, state, west, pack, bag, inn, hero, advance, choose, settle }
 }
+
+test('A missed twist pays for supper and the lit house survives an hour and a new visit', () => {
+    const a = visit()
+    const choices: string[] = []
+    const mira = keeperTalk(a.road, (id) => choices.push(id))
+    a.choose('talk', 'tree', 'jig', 'lodge', 'long', 'raise', 'climb', 'gather')
+    assert.equal(a.bag[wick], 1)
+    a.west.act('gather')
+    a.advance(21)
+    a.choose('twist', 'down', 'peat')
+    mira.welcome()
+    assert.equal(choices[0], 'talk')
+    a.choose('talk', 'sell')
+    assert.equal(a.bag[coins], basket)
+    choices.length = 0
+    mira.road()
+    assert.equal(choices[0], 'baker')
+    assert.ok(!choices.includes('talk'))
+    a.choose('baker', 'order', 'lodge', 'bread')
+    assert.equal(a.inn.stage, 2)
+    // Leave the door unfinished. Neither nightfall nor reloading supplies it.
+    let current = a
+    for (let halfHour = 0; halfHour < 2; halfHour++) {
+        current.advance(3000 * beatSec * 10)
+        current = visit(current.west.save())
+        assert.ok(current.west.outside())
+        assert.ok(current.west.data.open && current.west.data.filled[0])
+        assert.equal(current.inn.stage, 2)
+        assert.equal(current.bag[roll], 0)
+        assert.equal(current.bag[wick], 0)
+        assert.equal(current.bag[coins], 0)
+        choices.length = 0
+        keeperTalk(current.road, (id) => choices.push(id)).welcome()
+        assert.ok(choices.includes('boards') && choices.includes('hunt'))
+    }
+})
 
 test('From the lamp through three quiet deliveries, including the bar set down halfway home', () => {
     const a = visit()
