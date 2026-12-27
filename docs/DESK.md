@@ -3,6 +3,8 @@
 Open `/?desk` for the flight or `/?desk&skip` for the square. Wait for `window.brasswake`. Visits start paused
 in a fresh frame and leave the player’s storage alone. Use `look()` for blind play. Only `inspect()` and
 `save()` expose private state. See `brasswake.inspect().schema.visit` for names, items and milestones.
+While paused, `visit`, `load`, `press`, `walk`, `step` and `until` each draw one final frame for browser screenshots.
+Use `/?desk&defer` for batches that only draw on `shot()`. The shell already does this.
 
 ### Five examples
 
