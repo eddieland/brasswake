@@ -190,7 +190,8 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
     })
     canvas.addEventListener('pointerup', (e) => {
         clearTimeout(timer)
-        fingers.delete(e.pointerId)
+        // A button that closes its panel on press leaves the release to the ground.
+        if (!fingers.delete(e.pointerId)) return
         if (!held && !drag) {
             tap(e.clientX, e.clientY, false)
         }
