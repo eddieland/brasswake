@@ -123,24 +123,30 @@ test('Bellwick desk in Chromium', { timeout: 180000 }, async t => {
             await assert.rejects(call('visit', { stage: 4 }), /Invalid visit/)
             assert.match(await screen(), /Fell|slipped/)
         })
+        // Install before the next visit so we also count its very first frame.
+        await cdp('Page.enable')
+        const counter = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{
+            const gl = WebGL2RenderingContext.prototype
+            const clear = gl.clear
+            window.paints = 0
+            gl.clear = function(bits) {
+                if (bits & this.COLOR_BUFFER_BIT) window.paints++
+                clear.call(this, bits)
+            }
+        }` })
+        const paints = () => evaluate('frames[0].paints')
         await t.test('10,000 ticks twice, identical state and PNG, one WebGL frame per shot', async () => {
             async function run() {
                 await call('visit', { people: 52, seed: 73, hour: 9, weather: 'rain', bag: { Log: 2 } })
-                await evaluate(`{
-                    const w = frames[0], gl = w.document.querySelector('#land').getContext('webgl2')
-                    const clear = gl.clear.bind(gl)
-                    w.paints = 0
-                    gl.clear = bits => { if (bits & gl.COLOR_BUFFER_BIT) w.paints++; clear(bits) }
-                }`)
                 await call('walk', 'The Uphill Well')
                 await call('step', 32)
                 await call('press', 'Fight')
                 await call('press', 'Back')
                 await call('step', 9968)
-                assert.equal(await evaluate('frames[0].paints'), 0)
+                assert.equal(await paints(), 0)
                 assert.equal((await state()).time, 6000)
                 const picture = await shot()
-                assert.equal(await evaluate('frames[0].paints'), 1)
+                assert.equal(await paints(), 1)
                 return { snapshot: await call('inspect'), picture }
             }
             const first = await run()
@@ -148,6 +154,51 @@ test('Bellwick desk in Chromium', { timeout: 180000 }, async t => {
             assert.deepEqual(first.snapshot, second.snapshot)
             assert.ok(first.picture === second.picture, '10,000-tick PNGs differ')
         })
+        await t.test('Bad names leave a road offer intact. Real stops use World map even in a batch', async () => {
+            await call('visit', { creature: 'rutsow', people: 52 })
+            const offer = await screen()
+            assert.match(offer, /World map/)
+            await assert.rejects(call('walk', 'Moon Cheese'), /No visible destination or map stop named “Moon Cheese”/)
+            assert.equal(await screen(), offer)
+            await call('walk', 'Crownfrost')
+            assert.ok((await call('until', 'arrive', 100)).met)
+            assert.match(await screen(), /Crownfrost/)
+            assert.equal(await paints(), 0)
+            await call('load', await call('save'))
+            assert.equal(await paints(), 0)
+        })
+        await t.test('A paused page shows exactly the final frame of each command', async () => {
+            await viewport(390, 844)
+            await navigate('/?desk&skip&people=52')
+            assert.equal(await paints(), 1)
+            await call('walk', 'Nell')
+            assert.equal(await paints(), 2)
+            await call('visit', { creature: 'well', stage: 3, people: 52 })
+            assert.equal(await paints(), 1)
+            // A normal browser screenshot between the health bars and gauge.
+            const clip = { x: 55, y: 130, width: 280, height: 150, scale: 1 }
+            const scene = async () => (await cdp('Page.captureScreenshot', { clip })).data
+            const first = await scene()
+            await call('press', 'Back')
+            assert.equal(await paints(), 2)
+            await call('step', 4)
+            const saved = await call('save')
+            const moved = await scene()
+            assert.ok(first !== moved, 'The world stayed blank or frozen behind the panels')
+            assert.equal(await paints(), 3)
+            assert.ok((await call('until', 'end', 180)).met)
+            assert.equal(await paints(), 4)
+            await call('load', saved)
+            assert.equal(await paints(), 1)
+            assert.ok(await scene() === moved, 'Restored scene differs from the paused frame')
+            const result = await evaluate(`brasswake.until(() => {
+                if (brasswake.inspect().time === 2400) brasswake.press('Back')
+                return false
+            }, 2)`)
+            assert.deepEqual(result, { met: false, ms: 1200 })
+            assert.equal(await paints(), 2)
+        })
+        await cdp('Page.removeScriptToEvaluateOnNewDocument', counter)
         await t.test('A player never loads desk code and the desk never claims browser storage', async () => {
             assert.equal(await evaluate('Object.keys(localStorage).filter(k => k.startsWith("brasswake.")).length'), 0)
             await navigate('/?skip')
