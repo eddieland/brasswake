@@ -594,7 +594,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             return
         }
         if (!play.audience && hero.x > -17 && !play.west.work) speech(t)
-        else if (play.west.fight) state.hits.draw(c, v, t, hero)
+        else if (play.west.fight) state.hits.draw(c, v, t)
         drawer(t, day)
         mapView()
         const elapsed = t - ui.cross

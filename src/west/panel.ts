@@ -1,4 +1,4 @@
-import type { Order } from '../combat/bout.ts'
+import type { Bout, Order } from '../combat/bout.ts'
 import { forecast } from '../combat/forecast.ts'
 import type { Input } from '../input.ts'
 import type { Game } from '../life.ts'
@@ -37,6 +37,10 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
     let used = 0
     let hidden = false
     let first = !data.met && state.hero.x === 0
+    let lastFight: Bout | undefined
+    let lastTick = -1
+    let lastOrder: Order = 'wait'
+    let warning = ''
     function option(action: string, label: string, icon?: Icon) {
         let key = buttons[used]
         if (!key) {
@@ -44,10 +48,23 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             buttons.push(key)
             keys.append(key)
             const target = key
-            key.onclick = () => {
-                unlock()
+            let pressedOrder = false
+            key.onpointerdown = (event) => {
+                const move = orders.find((o) => o === target.value)
+                pressedOrder = Boolean(move && event.isPrimary && event.button === 0 && !target.disabled && !document.hidden)
+                if (move && pressedOrder) {
+                    unlock()
+                    west.turn(move)
+                }
+            }
+            key.onkeydown = (event) => {
+                if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+            }
+            key.onclick = (event) => {
                 const id = target.value
                 const move = orders.find((o) => o === id)
+                if (document.hidden || (event.detail > 0 && (pressedOrder || move))) return
+                unlock()
                 if (move) west.turn(move)
                 else if (id === 'resume') hidden = false
                 else {
@@ -101,14 +118,19 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             const { left, right, tick } = fight
             if (!left.hp) return ['You fell · Bellwick', data.ground ? 'The ladder is still by the road.' : 'Loose finds and shoulder freight lost.']
             if (!right.hp) return ['The shell gives way', 'The road is clear.']
-            const cue = forecast(fight.preview(west.order, 'wait'), tick)
+            if (fight !== lastFight || tick !== lastTick || west.order !== lastOrder) {
+                lastFight = fight
+                lastTick = tick
+                lastOrder = west.order
+                warning = forecast(fight.preview(lastOrder, 'wait'), tick).warning
+            }
             option('answer', 'Answer ' + left.bells)
             option('back', 'Back')
             option('eat', 'Eat ' + left.food)
             option('flare', 'Flare ' + left.charge)
             option('close', 'Close')
             option('leave', 'Leave')
-            return ['You ' + left.hp + '  ·  Fen latch ' + right.hp, cue.warning + '  ·  ' +
+            return ['You ' + left.hp + '  ·  Fen latch ' + right.hp, warning + '  ·  ' +
                 (west.order === 'wait' ? right.weapon === 'Crush' ? 'Back on the blow' : 'Answer the small claw' : west.order + ' queued')]
         }
         if (way) {
@@ -162,13 +184,15 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             return ['West lodge', 'The worn sockets fit the feet.']
         }
         if (west.atFork()) {
-            option('long', 'Long way round', 'map')
-            if (west.bells === 2) option('listen', 'Follow echoes · Short cut', 'echo')
+            option('long', 'Go around', 'map')
+            if (west.bells === 2) option('listen', 'Follow echoes', 'echo')
             option('fight', 'Fight · ' + data.style)
+            const pastLatch = west.loadBeyondLatch()
             if (shoulder) load()
-            else if (data.ground) option('load', 'Pick up')
+            else if (data.ground && !pastLatch) option('load', 'Pick up')
             option('style', 'Change weapon')
             option('build', data.build + ' · ' + west.bells + ' bells')
+            if (pastLatch) return ['Fen latch', 'Your ladder is beyond the latch. Choose a way around.']
             const bells = west.bells === 2 ? 'Two bells lead you under the caps. ' : ''
             return ['Fen latch', shoulder ? bells + 'Fall and lose the ladder.' : 'The shell opens on a small claw. Back away from the big one.']
         }
@@ -239,5 +263,6 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
         bar.hidden = !west.work
         if (west.work) bar.value = west.progress
         card.classList.toggle('compact', !heading || !!west.way)
+        card.classList.toggle('fighting', Boolean(west.fight))
     }
 }

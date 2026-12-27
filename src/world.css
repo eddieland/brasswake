@@ -255,6 +255,9 @@ body {
     max-width: 96vw;
     padding: 6px 7px 9px;
 }
+#west.fighting {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+}
 #west strong {
     color: var(--thread);
     font: normal 1.1em 'Bellwick Cut', serif;
@@ -290,7 +293,8 @@ body:has(#west:not([hidden])) #town .bw-toast {
     }
 }
 @media (max-width: 600px) {
-    #west { bottom: calc(98px + env(safe-area-inset-bottom)); font-size: 20px; padding: 9px 10px 12px; }
+    #west { bottom: calc(var(--west-dock, 98px) + env(safe-area-inset-bottom)); font-size: 20px; padding: 9px 10px 12px; }
+    .bw-large #west { --west-dock: 124px; }
     #west button { padding: 5px 7px; min-height: 46px; }
     #west button svg { width: 23px; }
 }

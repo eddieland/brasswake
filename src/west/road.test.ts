@@ -255,6 +255,21 @@ test('Nell and the lantern both bring the walker to the same conversation', () =
     }
 })
 
+test('A dropped ladder beyond the latch is reachable after choosing a route', () => {
+    const first = visit()
+    first.choose('talk', 'tree', 'jig', 'lodge', 'long', 'drop', 'home')
+    const second = visit(first.west.save())
+    second.choose('load')
+    assert.ok(second.west.atFork())
+    assert.ok(second.west.loadBeyondLatch())
+    second.choose('load')
+    assert.equal(second.hero.x, fork)
+    assert.match(second.state.line, /beyond the latch/)
+    second.choose('long', 'load')
+    assert.ok(second.pack.shoulder)
+    assert.equal(second.west.data.ground, null)
+})
+
 test('The first loaded steps sound on the slower beat as soon as the carrier leaves the jig', () => {
     const { state, choose, west, frames } = visit()
     choose('talk', 'tree', 'jig')

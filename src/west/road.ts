@@ -135,6 +135,7 @@ export function westRoad(world: World, town: Town) {
         return !data.open && !data.cleared && hero.x > shell && x <= shell &&
             Math.abs(z) <= 3 && (hero.x > fork || Math.abs(hero.z) <= 3)
     }
+    const loadBeyondLatch = () => Boolean(data.ground && guarded(...data.ground))
     function go(to: Way) {
         if (fight || work || data.roof) return
         const point = to === 'load' ? data.ground : destinations[to]
@@ -146,7 +147,8 @@ export function westRoad(world: World, town: Town) {
             via.push([fork, z], [shell - 7, z], [shell - 7, 0])
         }
         if ((to === 'lodge' || to === 'load') && guarded(...point)) {
-            go('fork')
+            if (to === 'load' && atFork()) tell('Your ladder is beyond the latch. Choose a way around.')
+            else go('fork')
             return
         }
         if ((to === 'fork' || to === 'lodge') && hero.x > -15) via.push([-15, 0])
@@ -481,21 +483,22 @@ export function westRoad(world: World, town: Town) {
                 break
         }
     }
-    function snapshot() {
+    function snapshot(clock = true) {
         // Replay the orders against the same dice. A resolved fall is already final.
         const fallen = fight && !fight.left.hp
         const x = fallen ? 0 : fight ? fork : work === 'ride' ? foot - 3 : hero.x
         const z = fallen ? 4 : fight ? 0 : hero.z
         return { data, x, z, bag, loose: pack.loose, shoulder: pack.shoulder, way, work, step, twisted,
             duel: fight && ended < 0 ? { turns, order } : undefined,
-            buyer, yaw: state.yaw, pitch: state.pitch, distance: state.distance, time: (state.time + state.shift) % 180 }
+            buyer, yaw: state.yaw, pitch: state.pitch, distance: state.distance,
+            time: clock ? (state.time + state.shift) % 180 : undefined }
     }
     function restore(json: string) {
         const s = JSON.parse(json) as ReturnType<typeof snapshot>
         if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
             s.bag?.length !== bag.length || s.loose?.length !== bag.length ||
             !Array.isArray(s.data.purses) || !Array.isArray(s.data.filled) ||
-            ![s.time, s.yaw, s.pitch, s.distance].every(Number.isFinite) ||
+            typeof s.time !== 'number' || ![s.time, s.yaw, s.pitch, s.distance].every(Number.isFinite) ||
             !s.loose.every((n) => Number.isSafeInteger(n) && n >= 0) ||
             !s.bag.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n >= (s.loose[i] ?? 0))) return
         Object.assign(data, s.data)
@@ -535,7 +538,8 @@ export function westRoad(world: World, town: Town) {
         }
     }
     return {
-        act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, save: () => JSON.stringify(snapshot()), restore, turn,
+        act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch,
+        save: (clock = true) => JSON.stringify(snapshot(clock)), restore, turn,
         setAudio(fn: typeof battle) { battle = fn },
         get buyer() { return buyer },
         get way() { return way },

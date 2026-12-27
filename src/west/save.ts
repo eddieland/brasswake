@@ -9,31 +9,41 @@ export function remember(game: Game, query: URLSearchParams) {
     const { west, state } = game
     let last: string | null = null
     let tick = -1
-    let failed = false
+    let stale = false
+    let unavailable = false
     try {
         last = localStorage.getItem(key)
         if (last) west.restore(last)
     } catch {
         game.tell('Could not read the last visit.')
     }
+    // The sky advances even when nobody is playing. It does not claim the save.
+    let saved = west.save(false)
     function write(force = false) {
         const now = Math.floor(state.time / beatSec)
-        if (failed || state.flight || (!force && tick === now)) return
+        if (stale || state.flight || (!force && tick === now)) return
         tick = now
-        const text = west.save()
-        if (text === last) return
+        const progress = west.save(false)
+        if (progress === saved) return
         try {
             // An older tab must never put an installed ladder back on a shoulder.
             if (localStorage.getItem(key) !== last) {
-                failed = true
+                stale = true
                 game.tell('Another tab saved a newer visit. Reload this one to continue.')
                 return
             }
+            const text = west.save()
             localStorage.setItem(key, text)
             last = text
-        } catch {
-            failed = true
-            game.tell('No room to save this visit in your browser.')
+            saved = progress
+            if (unavailable) game.tell('Visit saved.')
+            unavailable = false
+        } catch (error) {
+            if (!unavailable) {
+                const full = error instanceof DOMException && error.name === 'QuotaExceededError'
+                game.tell(full ? 'No room to save this visit in your browser.' : 'Browser storage is unavailable.')
+                unavailable = true
+            }
         }
     }
     window.addEventListener('pagehide', () => write(true))
