@@ -122,8 +122,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             base.data[2] = site.z
             base.data[4] = base.data[6] = 1
             gpu.draw(base, 2)
-            const falling = road.fight?.site === site && !road.fight.intact
-            const u = falling ? clamp(road.burst * 1.76) : 0
+            const u = road.propFall(site)
             hinge.size = 1
             hinge.data[0] = site.x + x
             hinge.data[1] = y + 0.28
@@ -135,7 +134,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         }
         const w = road.wagon
         if (gpu.visible(w.x, w.y, w.z, 2) && Math.abs(hero.z - w.z) < 17) {
-            const u = road.fight?.cart === false ? clamp(road.burst * 2) : 0
+            const u = road.propFall(gate)
             wagon.size = 1
             wagon.data[0] = w.x - 0.87 * u
             wagon.data[1] = w.y + Math.sin(Math.PI * u) * 0.63 + 0.57 * u

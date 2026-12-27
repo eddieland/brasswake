@@ -506,12 +506,12 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         return false
     }
-    function draw(t: number, dt: number, day: number) {
+    function draw(t: number, elapsedMs: number, day: number) {
         if (w !== v.width || h !== v.height) {
             size()
         }
         c.clearRect(0, 0, w, h)
-        avg += (dt * 1000 - avg) * 0.06
+        if (elapsedMs > 0) avg += (elapsedMs - avg) * 0.06
         root.hidden = Boolean(play.fight)
         if (play.fight) return
         if (state.weather) {

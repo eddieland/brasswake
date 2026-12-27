@@ -44,6 +44,8 @@ export class Output {
     private score = new PlaceScore()
     private caption: HTMLElement | undefined
     private timer: ReturnType<typeof setTimeout> | undefined
+    private captionTime: number | undefined
+    private captionUntil = Infinity
     private previous: Place | undefined
     private priority = 0
     private last = -1
@@ -108,11 +110,24 @@ export class Output {
         }
         this.post({ levels: this.levels })
     }
-    clear() {
+    silence() {
         this.post('clear')
+    }
+    clear() {
+        this.silence()
+        this.hideCaption()
+    }
+    private hideCaption() {
         clearTimeout(this.timer)
+        this.captionUntil = Infinity
         this.priority = 0
         if (this.caption) this.caption.hidden = true
+    }
+    // Bellwick advances captions before issuing this frame's cues. Standalone
+    // sound and combat pages still use a timer when they have no frame clock.
+    updateCaptions(t: number) {
+        this.captionTime = t
+        if (t >= this.captionUntil) this.hideCaption()
     }
     toggle = () => {
         this.muted = !this.muted
@@ -139,15 +154,12 @@ export class Output {
         this.caption.hidden = false
         this.caption.textContent = line
         clearTimeout(this.timer)
-        this.timer = setTimeout(
-            () => {
-                if (this.caption) {
-                    this.caption.hidden = true
-                }
-                this.priority = 0
-            },
-            priority >= 3 ? 610 : 1350,
-        )
+        const duration = priority >= 3 ? 610 : 1350
+        if (this.captionTime === undefined) {
+            this.timer = setTimeout(() => this.hideCaption(), duration)
+        } else {
+            this.captionUntil = this.captionTime + duration / 1000
+        }
     }
     send(events: Note[], lead = 0, caption = true) {
         if (!this.awake || events.length === 0) {

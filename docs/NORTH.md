@@ -201,7 +201,16 @@ The town still updates every resident before the combat staging code overwrites 
 and poses. The shadow and color passes still walk the crowd separately. A sustained rendering test on
 physical devices is needed to see how much of the frame budget those passes leave.
 
-A long visible frame advances the time used by the falling rack, beam and results tray by the full delay.
-The combat clock advances by at most 250 ms in that frame. Under a stall, the display can skip the prop's
-motion or much of the result. Keeping the presentation on the fight clock needs a change across camera,
-effects and audio timing.
+## Slow frames and hidden tabs
+
+Bellwick advances by at most 250 ms per visible frame and discards the excess. The walk already limited
+distance per frame, but footfalls and resident routes used the full delay. The camera followed the fall,
+which could finish in one frame. Movement, poses, props, hit marks, captions and the results tray now
+use the same elapsed game time as the fight. The meter and quality sampling still see the browser interval.
+Hiding the tab silences the fight. The first frame back advances nothing and keeps the queued order.
+
+Run `node --test src/beasts/timing.test.ts`. Each fight uses the same orders at 16 ms, 250 ms, 5 s and
+a mix of all three. The test checks the crowd reaction, an intermediate tilt and landing for each prop,
+the fall and the return to the offer. The 2.5 seconds start on the first frame showing the result.
+In Chromium at 1440 × 900 and 390 × 844 with touch, simulated stalls and visibility changes left Retry
+available at 2,499 ms and the offer back at 2,501 ms at all three sites.

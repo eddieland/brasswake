@@ -1,4 +1,4 @@
-import { beatSec } from './clock.ts'
+import { beatSec, FrameClock } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { roadNotes, roadside } from './beasts/field.ts'
@@ -77,11 +77,10 @@ state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
 const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
 const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
-let time = 0
-let previousFrame: number | undefined
+const clock = new FrameClock()
 document.addEventListener('visibilitychange', () => {
-    previousFrame = undefined
-    if (document.hidden && play.fight) song.out.clear()
+    clock.pause()
+    if (document.hidden && play.fight) song.out.silence()
 })
 function resize() {
     canvas.width = ink.width = view.width = innerWidth
@@ -278,12 +277,10 @@ function frame(ms: number) {
         requestAnimationFrame(frame)
         return
     }
-    const elapsed = ms - (previousFrame ?? ms)
-    previousFrame = ms
-    time += elapsed * 0.001
-    const t = time
-    const dt = Math.min(0.25, elapsed * 0.001)
-    quality.sample(Math.min(500, elapsed))
+    const dt = clock.advance(ms)
+    const t = clock.time
+    quality.sample(Math.min(500, clock.elapsedMs))
+    song.out.updateCaptions(t)
     play.update(t, dt)
     input.update(dt)
     song.update(Boolean(play.fight))
@@ -322,7 +319,7 @@ function frame(ms: number) {
     animate(t, Math.sin((t * Math.PI) / beatSec), dt)
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
-    paint(t, dt, day)
+    paint(t, clock.elapsedMs, day)
     notices()
     requestAnimationFrame(frame)
 }

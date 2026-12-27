@@ -84,7 +84,7 @@ three extra ticks and loses 12 health. Save both rolls for the first two tolls. 
 ## After the fight
 
 The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. **Retry · same dice** immediately
-replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. **Leave fight** or Escape
+replays the same dice. Otherwise the player gets up after [2.5 seconds of visible game time](NORTH.md#slow-frames-and-hidden-tabs). **Leave fight** or Escape
 puts the loaned gear down and returns control during a bout. Press an order again to clear it. The fight clock pauses while the tab is hidden and keeps the order already queued.
 A fresh fight refills the loaned kit.
 Nobody takes items out of the town satchel. Trophies stack there for this page session. A double fall pays nothing.
@@ -142,11 +142,11 @@ or the wrist exchange.
 
 Run `node --test src/beasts/camera.test.ts`. The test advances the road at 60 Hz. The first fight tips the cart, changes
 wrists and ends in a win. The second queues Back repeatedly, hits the wall and ends in defeat. Both run through the
-fall and result display. Each size covers 1,266 winning frames and 617 losing frames, including 546 against the wall.
+fall and result display. Each size covers 1,265 winning frames and 617 losing frames, including 546 against the wall.
 
 The test projects the rigged player coat, both upper arms including the shoulders, and both fists. It checks every
 vertex against the sides of the viewport and reserves 124 px above and 155 px below for the interface. No part left
-this region in any of the 3,766 views. Minimum spare margin was 16.7 px at 1440 × 900 and 39.8 px at 390 × 844.
+this region in any of the 3,764 views. Minimum spare margin was 16.7 px at 1440 × 900 and 39.8 px at 390 × 844.
 
 A second test within the sweep rasterizes both figures on a four-pixel grid. Each percentage is the smallest fraction
 of that part's projected silhouette still visible after depth testing against both figures. The two shoulders are

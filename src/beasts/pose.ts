@@ -46,6 +46,9 @@ export class Action {
         this.body = target
         this.chest = { ...target }
     }
+    fallProgress(t: number) {
+        return this.fellAt === undefined ? 0 : clamp((t - this.fellAt) * 1.18)
+    }
     site: Site
     body: Thing
     chest: Thing
@@ -328,7 +331,7 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
         collect(r, a, t)
     }
     if (a.fellAt !== undefined) {
-        skins[a.site.id].fall(r, clamp((time - a.fellAt) * 1.18), undefined, land, a.body)
+        skins[a.site.id].fall(r, a.fallProgress(time), undefined, land, a.body)
     }
 }
 

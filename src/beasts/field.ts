@@ -385,7 +385,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 resolve(g, a, t)
             }
         } else {
-            if (t - ended > 2.5) {
+            if (t - ended >= 2.5) {
                 leave()
                 return
             }
@@ -552,6 +552,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         },
         get burst() {
             return state.time - burstAt
+        },
+        propFall(site: Site) {
+            if (fight?.site !== site || (site === gate ? fight.cart : fight.intact)) return 0
+            return clamp((state.time - burstAt) * (site === gate ? 2 : 1.76))
         },
         ground(z: number) {
             return land.height(hero.x, z)
