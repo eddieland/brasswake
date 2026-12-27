@@ -1,5 +1,5 @@
 import { fenLatch, pincer } from '../combat/quarry.ts'
-import type { Game } from '../life.ts'
+import type { Road } from '../beasts/field.ts'
 import type { Lights } from '../lights.ts'
 import { still } from '../menus/roll.ts'
 import { clamp, Mesh } from '../mesh.ts'
@@ -23,7 +23,7 @@ function put(b: Batch, x: number, y: number, z: number, tilt: number, size = 1, 
     d[i + 5] = tilt
     d[i + 6] = 1
 }
-export function westView(gpu: ReturnType<typeof renderer>, view: View, world: World, game: Game) {
+export function westView(gpu: ReturnType<typeof renderer>, view: View, world: World, game: Road) {
     const { west, state } = game
     const { data, latch } = west
     const base = world.land.height(foot, 0)
@@ -123,7 +123,7 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
         } else if (west.fitting) {
             const settle = clamp((west.progress - 0.16) * 4)
             put(bar, foot - 1.37 - settle * 0.2, base + 1.22 + 0.31 * settle, -1.94, 0, 0.71)
-        } else if (state.pack.shoulder && west.work !== 'raise') {
+        } else if (!game.fight?.wheel && state.pack.shoulder && west.work !== 'raise') {
             const freight = data.open ? beam : load
             freight.data.set(player.data)
             freight.size = 1
@@ -155,7 +155,10 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     function camera() {
         const { hero } = state
         const portrait = view.width < 600
-        if ((west.way === 'fork' || west.way === 'lodge') && hero.x > -24) {
+        if (west.atPulley) {
+            view.orbit(4.54, 1.62, -3, -0.86, 0.14, 2.63)
+            view.f = Math.min(view.width * 0.91, view.height * 0.86)
+        } else if ((west.way === 'fork' || west.way === 'lodge') && hero.x > -24) {
             const through = clamp((-hero.x - 10) / 5)
             view.orbit(hero.x, hero.y + 1.12, hero.z, -1.94 + through * 0.34, 0.5 - through * 0.27, 6.3 + through * 1.6)
         } else if (west.way === 'fork' && !portrait) {

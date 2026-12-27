@@ -1,3 +1,5 @@
+import { well } from './well.ts'
+import { trough } from './trough.ts'
 import { pose } from '../actors.ts'
 import { bowGrip, rodGrip } from '../combat/grip.ts'
 import type { Contacts } from '../contact.ts'
@@ -14,6 +16,8 @@ import { wheelRoad } from './ruts.ts'
 import { bird, gate, shrine, sow } from './road.ts'
 
 export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, road: Road) {
+    const wheel = gpu.upload(skins.well.mesh, 1)
+    const channel = trough(gpu, road)
     const pig = gpu.upload(skins.rutsow.mesh, 1)
     const east = wheelRoad(gpu, road)
     const close = gpu.upload(skins.ape.mesh, 1)
@@ -85,14 +89,16 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         }
     }
     function draw(depth: boolean) {
-        if (Math.abs(hero.x - sow.x) < 32 && gpu.visible(sow.x, 2, sow.z, 13)) east()
+        channel.town()
+        if ((!road.audience || road.audience.site === well) && gpu.visible(well.x, 3, well.z + 5, 12)) channel.draw(depth)
+        if (road.audience?.site !== well && Math.abs(hero.x - sow.x) < 32 && gpu.visible(sow.x, 2, sow.z, 13)) east()
         for (const a of road.actors) {
             const { body: o, site } = a
             // From further up the lane an earlier opponent can stand between the
             // visitor and the lens. Leave the actor in the shadow pass.
             if (!depth && road.audience && a !== road.audience && (road.audience.site !== gate || site !== bird))
                 continue
-            if (!a.row || !gpu.visible(o.x, o.y + 2.8, o.z, 5.6)) {
+            if (!a.row || !gpu.visible(o.x, o.y + site.height / 2, o.z, site === well ? 12 : 5.6)) {
                 continue
             }
             const d = Math.hypot(o.x - v.x, o.z - v.z)
@@ -101,7 +107,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             }
             const px = (o.h * v.f) / d
             const mesh =
-                site === sow
+                site === well ? wheel : site === sow
                     ? pig
                     : site === bird
                       ? depth || px < 156

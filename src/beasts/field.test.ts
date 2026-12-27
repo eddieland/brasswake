@@ -30,7 +30,7 @@ function session(query: string) {
     return { world, road, advance }
 }
 
-test('Walk from the market past all four sites and leave without spending anything', () => {
+test('Walk from the market past all five sites and leave without spending anything', () => {
     const { road, advance } = session('skip')
     const bag = [...road.state.bag]
     assert.equal(road.kit, kits[0])

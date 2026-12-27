@@ -11,7 +11,10 @@ import type { Road } from './field.ts'
 import { trophy } from './prizes.ts'
 import type { Contest } from './road.ts'
 import { bird, driveGoal, gate, shelteredSalt, shrine, sites, sow } from './road.ts'
-import { truffle } from '../west/cargo.ts'
+import { gauge } from './gauge.ts'
+import { reading, stages, well } from './well.ts'
+import { dial } from './wheel.ts'
+import { bush, truffle } from '../west/cargo.ts'
 import { habits } from './rutsow.ts'
 import { effects } from './spray.ts'
 
@@ -113,6 +116,12 @@ export function panel(
         ui.open = 1
     })
     label(map, 'World map')
+    const trough = add('footer', card, 'east-choice')
+    const take = button(trough, () => road.mill.take())
+    label(take, 'Take the axle bush')
+    const rigger = button(trough, () => road.returnToRigger())
+    label(rigger, 'Walk to the rigger')
+    const low = gauge(root)
     const scores = add('section', root, 'scores')
     function score() {
         const side = add('div', scores, 'health')
@@ -130,7 +139,11 @@ export function panel(
         road.leaveFight()
         requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#tool-1')?.focus())
     }
-    const leave = button(scores, leaveFight, 'leave-fight')
+    const leave = button(scores, () => {
+        if (!road.fight?.wheel) return leaveFight()
+        clearSound()
+        road.walkOn()
+    }, 'leave-fight')
     label(leave, 'Leave fight')
     globalThis.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && road.fight && !document.hidden) {
@@ -154,6 +167,8 @@ export function panel(
         return { order, b, count }
     })
     const again = button(deck, () => road.retry(), 'again')
+    const home = button(deck, () => road.returnToRigger(), 'again')
+    label(home, 'Walk to the rigger')
     const range = add('div', deck, 'range')
     let last: Contest | undefined
     let lastTick = -1
@@ -163,6 +178,13 @@ export function panel(
         const { left: a, right: b, site, move, tick } = g
         label(miss, road.strike)
         const shifting = road.turn < 1.55
+        low.face.hidden = !g.wheel || !!road.result
+        if (!low.face.hidden) {
+            view.project(well.x, road.mill.actor.body.y + dial.y, well.z + dial.z)
+            low.face.style.left = Math.round(view.sx) + 'px'
+            low.face.style.top = Math.round(view.sy) + 'px'
+        }
+        home.hidden = !g.wheel || !!g.right.hp || !road.state.bag[bush] || road.mill.age < 2
         clock.style.transform = `scaleX(${road.fraction})`
         if (g === last && lastTick === tick && road.order === lastOrder && lastTurn === shifting) {
             return
@@ -172,11 +194,14 @@ export function panel(
         lastOrder = road.order
         lastTurn = shifting
         mine('You', a.hp, a.max)
-        theirs(g.drive ? 'Nerve' : site.name, b.hp, b.max)
+        const w = g.wheel
+        label(leave, w ? 'Walk on' : 'Leave fight')
+        if (w) theirs(stages[w.stage], w.seated, 8)
+        else theirs(g.drive ? 'Nerve' : site.name, b.hp, b.max)
         const done = Boolean(road.result)
-        label(again, site === sow ? 'Retry · fresh loan · same dice' : 'Retry · same dice')
+        label(again, w ? 'Retry · ' + stages[w.stage] : site === sow ? 'Retry · fresh loan · same dice' : 'Retry · same dice')
         range.classList.toggle('east', site === sow)
-        again.hidden = !done || (site === sow && road.west.data.east !== 'ruts')
+        again.hidden = !done || (w && !b.hp) || (site === sow && road.west.data.east !== 'ruts')
         range.hidden = done || site !== bird
         if (!range.hidden) {
             const now = distance(a, b)
@@ -194,7 +219,7 @@ export function panel(
         clock.hidden = done
         ledger.hidden = !done
         if (done) {
-            label(ledger, site === sow ? 'Loan returned · Satchel kept' : `Spent · ${road.spent}`)
+            label(ledger, w || site === sow ? 'Loan returned · Satchel kept' : `Spent · ${road.spent}`)
             label(warning, road.result)
             label(prompt, road.lesson)
             return
@@ -240,7 +265,14 @@ export function panel(
         const timing = pursuing
             ? `She closes · ${names[move]} in ${n}`
             : `${next}  ·  Your swing in ${due}  ·  Theirs in ${n}`
-        if (site === gate) {
+        if (w) {
+            low.show(reading(w, g.match, road.order))
+            const gap = distance(a, b)
+            const step = g.projectedGap(road.order)
+            label(warning, `Gap ${gap}${step !== gap ? ' → ' + step : ''}   ·   ${a.weapon}   ·   Swing in ${due}`)
+            const progress = `Stage ${w.stage + 1}/3   ·   Bucket ${w.seated + 1}/8   ·   Slips ${w.slips}/9`
+            label(prompt, road.order === 'wait' ? progress : `${next} only · Tap again to clear`)
+        } else if (site === gate) {
             label(prompt, n <= 2 ? hint : timing)
         } else {
             const cue = guidance(g)
@@ -255,8 +287,10 @@ export function panel(
         }
         for (const { order, b: btn, count } of buttons) {
             const num = order === 'answer' ? a.bells : order === 'eat' ? a.food : order === 'flare' ? a.charge : -1
-            label(count, num < 0 ? '' : String(num))
-            btn.disabled = !orderAvailable(g, order) || (order === 'Bow' && road.state.pack.shoulder)
+            btn.hidden = !!w && order === 'answer'
+            const slack = w && order === 'flare' && move !== 'recoil'
+            label(count, num < 0 || slack ? '' : String(num))
+            btn.disabled = !orderAvailable(g, order) || (!w && order === 'Bow' && road.state.pack.shoulder)
             btn.setAttribute('aria-pressed', String(order === a.weapon || (site === sow && order === road.order)))
             btn.dataset['queued'] = String(order === road.order)
         }
@@ -278,7 +312,10 @@ export function panel(
     ui.tap = (x, y, held) => Boolean(road.fight) || tap(x, y, held)
     return () => {
         const { seen, fight, state } = road
-        if (!fight) last = undefined
+        if (!fight) {
+            low.face.hidden = true
+            last = undefined
+        }
         const busy = ui.open !== -1 || ui.menu || state.flight
         if (root.hidden !== (!seen || busy)) {
             root.hidden = !seen || busy
@@ -303,7 +340,9 @@ export function panel(
             const resolved = here && east !== 'ruts'
             const carried = !!state.bag[truffle]
             const habit = habits(state.time)
-            const key = here
+            const { well: flow, wellStage } = road.west.data
+            const water = site === well && flow !== 'dry'
+            const key = site === well ? [flow, wellStage, state.pack.full(), state.bag[bush]].join() : here
                 ? [east, dug, baked, habit, carried, road.caps, state.walking, state.pack.full()].join()
                 : ''
             if (
@@ -355,7 +394,28 @@ export function panel(
             drive.hidden = caps.hidden = !here || resolved
             find.hidden = !resolved || dug
             pell.hidden = !resolved || !carried
-            footer.hidden = aside.hidden = resolved
+            footer.hidden = aside.hidden = resolved || water
+            weapon.hidden = site === well
+            trough.hidden = !water || (flow !== 'water' && !state.bag[bush])
+            if (site === well) {
+                label(onward, 'Walk on · Sun needles →')
+                label(risk, `Loan · ${loan.hp} HP · 3 tools · 2 rolls`)
+                label(gear, build === 'Half' ? 'Kit · Mail' : 'Kit · Light')
+                label(start, wellStage ? 'Resume · ' + stages[wellStage] : 'Fight · Bow')
+                label(title, water ? 'The wheel turns back' : well.name)
+                offerTip.hidden = false
+                take.hidden = flow !== 'water'
+                rigger.hidden = !state.bag[bush]
+                if (water) {
+                    label(line, 'Clear water runs down to the east road.')
+                    label(offerTip, flow === 'fitted' ? 'The axle bush turns in the Bellwick pulley.' :
+                        flow === 'water' ? state.pack.full() ? 'Free one place. The axle bush can wait.' : 'A brass ring in the trough.' :
+                        state.bag[bush] ? 'The rigger in Bellwick needs your axle bush.' : 'The axle bush is in the lodge chest.')
+                } else {
+                    label(offerTip, wellStage === 0 ? 'Match the pointer’s gap. Back widens it. Close narrows it. One order per tick.' :
+                        wellStage === 1 ? 'Hold the stamped tool when the palms meet. One order per tick.' : 'Match gap and tool, one order per tick. Flare only on a split slot.')
+                }
+            }
             if (here) {
                 label(onward, 'Walk on · Ochre Reach →')
                 label(kind, resolved ? 'East road' : 'East road · ' + habit)

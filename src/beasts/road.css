@@ -107,6 +107,8 @@
     font-size: 17px;
 }
 #road .offer {
+    /* A press beside a button stays on the panel. */
+    pointer-events: auto;
     padding: 11px 14px;
 }
 #road .offer .road-tip:not([hidden]) {

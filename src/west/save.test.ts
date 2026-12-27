@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { beatSec } from '../clock.ts'
 import { game } from '../life.ts'
 import { build } from '../world.ts'
-import { logs, roll, truffle } from './cargo.ts'
+import { bush, logs, roll, truffle } from './cargo.ts'
 import { remember } from './save.ts'
 
 const key = 'brasswake.bellwick.1'
@@ -122,12 +122,12 @@ test('The dusk start has its own continuing visit, separate from Nell in Bellwic
     assert.equal(bellwick.state.bag[logs], 1)
 })
 
-test('Each east road ending, unsearched holes and the one delivery survive reload in a separate visit', (t) => {
-    const { values } = browser(t)
-    const east = new URLSearchParams('boss=rutsow')
-    const bellwick = visit().west.save()
-    values.set(key, bellwick)
-    for (const outcome of ['mended', 'driven', 'led'] as const) {
+for (const outcome of ['mended', 'driven', 'led'] as const) {
+    test(`The ${outcome} east road, holes and one delivery survive reload in a separate visit`, (t) => {
+        const { values } = browser(t)
+        const east = new URLSearchParams('boss=rutsow')
+        const bellwick = visit().west.save()
+        values.set(key, bellwick)
         const first = visit()
         const write = remember(first, east)
         Object.assign(first.west.data, { east: outcome, dug: false, baked: false })
@@ -151,16 +151,15 @@ test('Each east road ending, unsearched holes and the one delivery survive reloa
         assert.equal(last.state.bag[truffle], 0)
         assert.equal(last.state.bag[roll], 1)
         assert.equal(values.get(key), bellwick)
-        values.delete('brasswake.rutsow.1')
-    }
-})
+    })
+}
 
 test('An older lodge and satchel keep their positions and contents on the new road', () => {
     const old = visit()
     old.state.pack.add(roll)
     old.west.data.inn.chest[logs] = 3
     const snapshot = JSON.parse(old.west.save())
-    for (const a of [snapshot.bag, snapshot.loose, snapshot.data.inn.chest]) a.pop()
+    for (const a of [snapshot.bag, snapshot.loose, snapshot.data.inn.chest]) a.length = truffle
     delete snapshot.data.east
     delete snapshot.data.dug
     delete snapshot.data.baked
@@ -170,4 +169,61 @@ test('An older lodge and satchel keep their positions and contents on the new ro
     assert.deepEqual(next.state.bag, old.state.bag)
     assert.deepEqual(next.state.pack.loose, old.state.pack.loose)
     assert.equal(next.west.data.east, 'ruts')
+})
+
+test('Visits before the roll, truffle or bush still open and keep their saved freight', () => {
+    for (const length of [roll, truffle, bush]) {
+        const old = visit()
+        old.state.pack.add(logs, 2)
+        old.west.data.inn.chest[logs] = 4
+        if (length > truffle) {
+            old.state.pack.add(truffle, 1, true)
+            old.west.data.east = 'led'
+            old.west.data.dug = true
+        }
+        const snapshot = JSON.parse(old.west.save())
+        for (const a of [snapshot.bag, snapshot.loose, snapshot.data.inn.chest]) a.length = length
+        delete snapshot.data.well
+        delete snapshot.data.wellStage
+        const next = visit()
+        next.west.restore(JSON.stringify(snapshot))
+        assert.deepEqual(next.west.data, old.west.data)
+        assert.deepEqual(next.state.bag, old.state.bag)
+        assert.deepEqual(next.state.pack.loose, old.state.pack.loose)
+        assert.equal(next.state.bag[bush], 0)
+    }
+})
+
+test('The Well keeps its checkpoint, water, axle bush and repair in a visit of its own', (t) => {
+    const { values } = browser(t)
+    const separate = new URLSearchParams('boss=well')
+    const ordinary = visit().west.save()
+    for (const name of [key, 'brasswake.rutsow.1', 'brasswake.lodge.1']) values.set(name, ordinary)
+    const start = visit()
+    const save = remember(start, separate)
+    start.west.data.wellStage = 2
+    save(true)
+    const dry = visit()
+    const win = remember(dry, separate)
+    assert.equal(dry.west.data.wellStage, 2)
+    assert.equal(dry.west.data.well, 'dry')
+    dry.west.data.well = 'water'
+    win(true)
+    const wet = visit()
+    const take = remember(wet, separate)
+    assert.equal(wet.west.data.well, 'water')
+    wet.west.data.well = 'carried'
+    wet.state.pack.add(bush, 1, true)
+    take(true)
+    const town = visit()
+    const fit = remember(town, separate)
+    town.state.pack.fall()
+    assert.equal(town.state.bag[bush], 1)
+    town.west.act('pulley')
+    fit(true)
+    const restored = visit()
+    remember(restored, separate)
+    assert.equal(restored.west.data.well, 'fitted')
+    assert.equal(restored.state.bag[bush], 0)
+    for (const name of [key, 'brasswake.rutsow.1', 'brasswake.lodge.1']) assert.equal(values.get(name), ordinary)
 })

@@ -117,9 +117,10 @@ test('shortest and tallest residents fall in robe and mail on the yard, north sl
     results.check()
 })
 
-test('each road foe clears the paving from the killing blow through rest, including across the crest', () => {
+test('each falling road foe clears the paving from the killing blow through rest, including across the crest', () => {
     const results = sweep()
     for (const site of sites) {
+        if (site.id === 'well') continue // The planted wheel reverses in its bearings.
         for (const z of site.id === 'ape' ? [site.z, -28, -26] : [site.z]) {
             const x = site.x
             const actor = new Action(site, thing(x, land.height(x, z), z, 0, 0, '', '', ''))

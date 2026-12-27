@@ -127,6 +127,12 @@ function clearance(yaw: number, pitch: number, distance: number, dt: number) {
         } else if ((Math.abs(a - 19) < 0.75 && b > 4.65 && b < 19) || (Math.abs(b - 19) < 0.75 && a > 4.65 && a < 19)) {
             y = 4.9
         }
+        // Returning from Ochre Reach, the blue awning can fill the
+        // entire lens. Clear both rows as we pass through the market.
+        if ((Math.abs(a - 7) < 1.9 && Math.abs(z - 1) < 1.56) ||
+            (Math.abs(a - 8) < 1.9 && Math.abs(z + 5) < 1.56)) {
+            y = Math.max(y, 2.85)
+        }
         if (Math.abs(x - world.giant.x) < 4.6 && z > -57 && z < -43) {
             y = 15
         }
@@ -229,7 +235,7 @@ function animate(t: number, swing: number, dt: number) {
     const load = play.west.data.resting ? 4 : work === 'raise' ? 7 : work === 'climb' || work === 'down' ? 8 :
         play.west.tending ? play.west.atStove < 0.55 ? 8 : 10 :
         work === 'ride' ? 9 : work === 'gather' || play.west.fitting || work === 'balance' ||
-        work === 'bread' || work === 'peat' ? 10 : state.pack.shoulder ? shoulderLadder : 0
+        work === 'bread' || work === 'peat' ? 10 : state.pack.shoulder && !play.fight?.wheel ? shoulderLadder : 0
     const phase = play.fight ? play.phase : play.west.fight ? Math.min(1, play.west.hit * 2.4) :
         work === 'raise' ? play.west.progress : ((t - state.started) / period) % 1
     // A loaded turn takes a little of the tick. Keep movement and combat on the clock.
@@ -485,6 +491,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     const pixels = view.f * (level === 0 ? 1.54 : level === 1 ? 1.87 : 2.23)
     view.project(hero.x, hero.y + 1, hero.z)
     const stage = play.audience
+    const repair = play.west.atPulley
+    const wellView = stage?.site.id === 'well'
     const eastView = stage?.site === sow && (play.focus || (play.seen && !state.walking))
     const focusY = view.sy
     const focusDepth = view.depth
@@ -497,6 +505,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (
             // Keep the camera side of the ring clear, including packs and polearms.
             // Only the carter and occasional distant walkers cross the charge silhouette.
+            (repair && Math.abs(o.x - 5) < 3 && Math.abs(o.z + 3) < 3) ||
+            (wellView && (i % 53 || Math.abs(o.z + 13) < 10)) ||
             (eastView && i !== carter && (i % 29 || Math.abs(o.z) < 12)) ||
             (!depth && stage && o.z > hero.z + 0.3) ||
             !gpu.visible(o.x, o.y + 0.9, o.z, 1.26) ||

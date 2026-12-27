@@ -7,11 +7,11 @@ export function orderAvailable(g: Contest, order: Order) {
     const a = g.left
     switch (order) {
         case 'answer':
-            return a.bells > 0 && !a.muted && a.weapon === a.home
+            return !g.wheel && a.bells > 0 && !a.muted && a.weapon === a.home
         case 'eat':
             return a.food > 0 && (a.hp < a.max || (g.move === 'toll' && g.right.due - g.tick === 1))
         case 'flare':
-            return a.charge === flareCharge && !a.armed
+            return (!g.wheel || g.move === 'recoil') && a.charge === flareCharge && !a.armed
         case 'back':
             return a.tile > 0
         default:

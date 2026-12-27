@@ -3,11 +3,12 @@ import type { Game } from '../life.ts'
 
 // The visit is local to this browser. Keep inspection spawns separate from a player's road.
 export function remember(game: Game, query: URLSearchParams) {
-    const east = query.get('boss') === 'rutsow'
+    const boss = query.get('boss')
+    const east = boss === 'rutsow' || boss === 'well'
     if ((query.has('boss') && !east) || query.has('region') || query.has('pose')) return () => {}
     // Try the newly lit road without touching the player's Bellwick visit.
     const trial = !east && query.has('lodge')
-    const key = east ? 'brasswake.rutsow.1' : trial ? 'brasswake.lodge.1' : 'brasswake.bellwick.1'
+    const key = east ? `brasswake.${boss}.1` : trial ? 'brasswake.lodge.1' : 'brasswake.bellwick.1'
     const { west, state } = game
     let last: string | null = null
     let tick = -1

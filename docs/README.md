@@ -23,6 +23,8 @@
   stays open if you walk on.
 - On the [east road](RUTSOW.md), put Rutsow’s bank between her and your boots. You can also lead her clear
   with red caps. Pell will trade a roll for what she dug up.
+- North of the sun needles in Ochre Reach, read the low gauge to turn [The Uphill Well](UPHILL-WELL.md) backwards.
+  Bring the axle bush to Bellwick for the town well.
 - Use the dyer’s roll, the price on Sell and the forecast after the queued move. Keep the cut-cloth figures. Sound
   follows the resolver. A silent player still gets visual tells.
 
