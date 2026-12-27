@@ -514,7 +514,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
     const xs = new Float32Array(7),
         ys = new Float32Array(7)
     const said = Array.from({ length: 7 }, () => '')
-    function speech(t: number) {
+    function speech(t: number, words?: string[]) {
         let n = 0
         const max = w < 600 ? 2 : 3
         const greeting = play.west.greeting()
@@ -558,9 +558,11 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 said[n] = p.line
                 xs[n] = x
                 ys[n++] = y
-                label(c, p.line, x, y, undefined, greeting)
+                if (words) words.push(p.line)
+                else label(c, p.line, x, y, undefined, greeting)
             }
         }
+        if (words) return
         state.hits.draw(c, v, t)
         if (t - state.rise < 1.7 && v.project(hero.x, hero.y + 2, hero.z)) {
             label(c, state.pop, v.sx + 15, v.sy - (still.matches ? 0 : 31 * (t - state.rise)), '#9dffcb')
@@ -581,15 +583,15 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         return false
     }
-    function draw(t: number, elapsedMs: number, day: number) {
+    function draw(t: number, elapsedMs: number, day: number, words?: string[]) {
         if (w !== v.width || h !== v.height) {
             size()
         }
-        c.clearRect(0, 0, w, h)
+        if (!words) c.clearRect(0, 0, w, h)
         if (elapsedMs > 0) avg += (elapsedMs - avg) * 0.06
         root.hidden = Boolean(play.fight)
         if (play.fight) return
-        if (state.weather && !play.west.data.roof) {
+        if (!words && state.weather && !play.west.data.roof) {
             c.fillStyle = '#c8edff75'
             for (let i = 0; i < w * 0.35; i++) {
                 const y = (t * (state.area === 1 ? 59 : 540) + i * 317) % h
@@ -617,9 +619,10 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         if (state.flight) {
             return
         }
-        if (!play.audience && hero.x > -17 && !play.west.work) speech(t)
-        else if (play.west.fight) state.hits.draw(c, v, t)
+        if (!play.audience && hero.x > -17 && !play.west.work) speech(t, words)
+        else if (!words && play.west.fight) state.hits.draw(c, v, t)
         drawer(t, day)
+        if (words) return
         mapView()
         const elapsed = t - ui.cross
         if (elapsed < 0.7) {

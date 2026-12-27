@@ -3,7 +3,7 @@ import { beatSec } from './clock.ts'
 import { river } from './land.ts'
 import type { Game } from './life.ts'
 import { note } from './sound/mix.ts'
-import { Output } from './sound/output.ts'
+import { Output, type Track } from './sound/output.ts'
 import type { Place } from './sound/place.ts'
 import type { Ground } from './sound/steps.ts'
 import { step } from './sound/voices.ts'
@@ -36,8 +36,8 @@ function location(state: State, hour: number): Place {
     }
     return hour >= 17 && hour < 20 ? 'dusk' : hour >= 20 || hour < 6 ? 'night' : 'noon'
 }
-export function music(state: State) {
-    const out = new Output()
+export function music(state: State, track?: Track) {
+    const out = new Output(track)
     let last = -1
     function sound(name: string) {
         if (name === 'step') {

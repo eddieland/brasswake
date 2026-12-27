@@ -100,7 +100,7 @@ export function roadNotes(g: Contest, result?: ReturnType<Contest['step']>, ate?
         })
 }
 
-export function roadside(world: World, play: Game, query: URLSearchParams, sound?: Sound) {
+export function roadside(world: World, play: Game, query: URLSearchParams, sound?: Sound, seed = 1539) {
     const { state } = play
     const { hero } = state
     const { land } = world
@@ -184,7 +184,6 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     let order: Order = 'wait'
     let style: Style = 'Blade'
     let kit: Kit = spawn ? kits[1] : kits[0]
-    let seed = 1539
     let fraction = 0
     let aidAt = -100,
         burstAt = -100,
