@@ -97,12 +97,22 @@ export function walk(page: Page, name: string, tap: (name: string) => void) {
     if (!name?.trim()) throw new Error('Give a destination name')
     const target = nearby(page, name)[0]
     if (target) return touch(target.x, target.y, page.canvas)
-    // Far stops have real buttons in the atlas. Use the same two presses.
-    if (page.input.ui.open !== 1) tap('Map')
+    // Check the atlas before leaving the current panel. Its opener is
+    // labelled "Map" in town and "World map" at a roadside offer.
     const site = page.play.actors.find(a => same(a.site.name, name))?.site
-    const stop = buttons().find(b => b.button.closest('.bw-panel') &&
-        (same(b.name, name) || (site && (same(b.name, site.kind) || b.name.endsWith(site.name)))))
-    if (!stop) throw new Error('Cannot reach “' + name + '” from this view or map')
+    const atlas = document.querySelector('#atlas')?.closest('.bw-panel')
+    const destination = Array.from(atlas?.querySelectorAll('button:not(#atlas, .exit)') ?? []).find(b => {
+        const label = tidy(b.textContent)
+        return same(label, name) || (site && (same(label, site.kind) || label.endsWith(site.name)))
+    })
+    if (!destination) throw new Error('No visible destination or map stop named “' + name + '”')
+    if (page.input.ui.open !== 1) {
+        const opener = buttons().find(b => same(b.name, 'Map') || same(b.name, 'World map'))
+        if (!opener) throw new Error('Cannot walk to “' + name + '” from this view')
+        tap(opener.name)
+    }
+    const stop = buttons().find(b => b.button === destination)
+    if (!stop) throw new Error('Map stop “' + name + '” is unavailable')
     tap(stop.name)
 }
 

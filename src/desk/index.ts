@@ -14,6 +14,8 @@ interface Frame extends HTMLIFrameElement {
 }
 
 async function open() {
+    const query = new URLSearchParams(location.search)
+    const deferred = query.has('defer')
     let game: Session
     let frame: Frame | undefined
     let animation = 0
@@ -30,6 +32,23 @@ async function open() {
             animation = requestAnimationFrame(run)
         }
         animation = requestAnimationFrame(run)
+    }
+    // Present only at the outer command boundary. A predicate can itself
+    // issue orders, and the session replays a save without showing its tape.
+    let depth = 0
+    function show() {
+        if (!deferred && !animation && !depth) game.frame(0)
+    }
+    function command<T>(run: () => T) {
+        let result: T
+        depth++
+        try {
+            result = run()
+        } finally {
+            depth--
+        }
+        show()
+        return result
     }
     document.addEventListener('visibilitychange', () => { previous = 0 })
     async function start(snapshot: Replay, saved?: Snapshot) {
@@ -68,6 +87,7 @@ async function open() {
         }
         frame?.remove()
         frame = next
+        show()
     }
     async function load(snapshot: Snapshot) {
         if (snapshot?.version !== 1 || !Array.isArray(snapshot.tape)) throw new Error('Unknown desk save')
@@ -80,10 +100,10 @@ async function open() {
     }
     const desk = {
         pause, resume, visit, load,
-        step(...args: Parameters<Session['step']>) { pause(); game.step(...args) },
-        until(...args: Parameters<Session['until']>) { pause(); return game.until(...args) },
-        press(name: string) { game.press(name) },
-        walk(name: string) { game.walk(name) },
+        step(...args: Parameters<Session['step']>) { pause(); command(() => game.step(...args)) },
+        until(...args: Parameters<Session['until']>) { pause(); return command(() => game.until(...args)) },
+        press(name: string) { command(() => game.press(name)) },
+        walk(name: string) { command(() => game.walk(name)) },
         save() { return game.save() },
         inspect() { return { ...game.inspect(), paused: !animation, schema: structuredClone(schema) } },
         look() { return game.look() },
@@ -93,7 +113,6 @@ async function open() {
         },
     }
     document.body.replaceChildren()
-    const query = new URLSearchParams(location.search)
     await visit({
         flight: !query.has('skip') && !query.has('boss') && !query.has('region'),
         ...(query.has('boss') && { creature: query.get('boss')! }),
@@ -101,7 +120,6 @@ async function open() {
         ...(query.has('people') && { people: Number(query.get('people')) }),
         ...(query.has('night') && { hour: 0 }),
     })
-    if (!query.has('defer')) game!.frame(0)
     Object.assign(window, { brasswake: desk })
 }
 
