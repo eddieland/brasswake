@@ -195,20 +195,21 @@ export function build() {
         land.fence(x, z, 8, 9)
         add(x, z, 6, 17, 'Cinder vent', 'Look at', 'Excellent for toast.')
     }
-    const moved: [number, number, number][] = []
+    const moved: [number, number, number, number][] = []
     for (let j = 0; j < 14; j++) {
-        const x = 36 + Math.round(roll() * 28)
-        // Keep the hollow and the view across the east road clear of the sun needles.
+        const column = 36 + Math.round(roll() * 28)
+        // Clear the hollow, the left arm and the approach to the Well.
         const raw = Math.round(roll() * 40) - 19
-        const z = x < 41 && Math.abs(raw) < 10 ? raw * 2 : raw
+        const x = column === 46 && raw === -5 ? 51 : column
+        const z = x === 38 && raw === -6 ? -17 : x < 41 && Math.abs(raw) < 10 ? raw * 2 : raw
         if (Math.abs(raw) < 4) {
             continue
         }
         m.at(x, land.height(x, z), z, roll(), 0.71 + roll() * 0.72)
         obelisk(m)
         // Plant against the old footprint so this change doesn't redraw the rest of the island.
-        land.fence(x, raw, 1, 1)
-        if (z !== raw) moved.push([x, raw, z])
+        land.fence(column, raw, 1, 1)
+        if (z !== raw || column !== x) moved.push([column, raw, x, z])
         add(x, z, 1.46, 8, 'Sun needle', 'Look at', 'A sundial with very ambitious plans.')
     }
     m.at(60, land.height(60, 0) - 0.46, 0, -Math.PI * 0.5)
@@ -310,8 +311,8 @@ export function build() {
         kindling(m)
         fires.push(add(x, z, 0.63, 1.16, 'Kindling', 'Light', 'Someone sorted the sticks by length.'))
     }
-    for (const [x, old, z] of moved) {
-        for (let i = x - 1; i <= x + 1; i++) {
+    for (const [column, old, x, z] of moved) {
+        for (let i = column - 1; i <= column + 1; i++) {
             for (let j = old - 1; j <= old + 1; j++) land.blocked[index(i, j)] = 0
         }
         land.fence(x, z, 1, 1)

@@ -90,6 +90,14 @@ export class Land {
                 const level = 5.8 + 2.1 * clamp((-z - 44) / 3)
                 this.floor[i] = (this.floor[i] ?? 0) * (1 - bed) + level * bed
             }
+            // A windward bank behind the Well. Keep the ridge in Ochre
+            // Reach, leaving the paving, the hollow and the road level.
+            if (x > 27 && x < 62 && z < -15 && z > -32 && v === 2) {
+                const crest = 23 + 1.8 * Math.sin(x * 0.33)
+                const rise = clamp(1 - Math.abs(z + crest) / 7)
+                const taper = clamp((x - 27) / 8) * clamp((62 - x) / 9) * clamp((x * 0.78 + z) / 5)
+                this.floor[i] = (this.floor[i] ?? 0) + (6.2 + 1.1 * Math.sin(x * 0.45)) * rise * taper
+            }
             const eastRoad = clamp((x - 22) / 5) * clamp((47 - x) / 6) * clamp((10 - Math.abs(z)) / 3)
             if (eastRoad) this.floor[i] = (this.floor[i] ?? 0) * (1 - eastRoad) + 1.72 * eastRoad
             if (westBed(x, z)) {

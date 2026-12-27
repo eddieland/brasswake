@@ -45,6 +45,8 @@ export interface Stroke {
     blindSpot?: number
     planted?: boolean
     sure?: boolean
+    // A bucket wheel settles its own contacts after both orders and swings.
+    ratchet?: boolean
     // A running blow crosses the lane until it meets a bank or a boot.
     bank?: number
 }
@@ -220,6 +222,8 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
     const exposed = b.home === 'Hoof' && beat <= b.openUntil
     if (!own.inside) {
         own.contact = 'Short'
+    } else if (a.stroke?.ratchet || b.stroke?.ratchet) {
+        own.contact = 'Clang'
     } else if (b.home === 'Claw' && beat > b.openUntil && !other.attempt && !own.flare) {
         own.contact = 'Clang'
     } else if (!spec.sure && !exposed && !other.first && hit >= chance) {

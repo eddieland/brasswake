@@ -1,3 +1,4 @@
+import { well } from './well.ts'
 import { sow } from './road.ts'
 import { clamp } from '../mesh.ts'
 import type { View } from '../renderer.ts'
@@ -45,6 +46,18 @@ export function roadCamera(v: View, road: Road) {
     if (!a) return
     const o = a.body
     const { hero, pitch, yaw, distance } = road.state
+    if (a.site === well && (road.focus || (road.seen && !road.state.walking))) {
+        // Frame the low axle and the paving. Even the highest phone crop
+        // loses the rim. A blow can move the ground a few pixels at most.
+        const shock = a.still ? 0 : a.shake
+        // The marks only ask for gaps 1–3. Keep the boots above the
+        // orders even if a traveller backs all the way to the last stone.
+        const extra = Math.max(0, hero.z - o.z - 5)
+        const h = road.fight ? 2.46 - extra * 0.43 - road.down * 0.55 : 1.78
+        v.orbit(o.x + 0.023 * shock, o.y + h + 0.045 * shock, o.z + 2.4, -0.14, 0.156, 15)
+        v.f = Math.min(v.width * 1.88, v.height * 1.06)
+        return
+    }
     if (a.site === sow && (road.focus || (road.seen && !road.state.walking))) {
         const fight = !!road.fight
         const angle = road.focus ? clamp(yaw, 0.31, 0.59) : 0.52

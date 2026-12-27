@@ -1,3 +1,5 @@
+import { mechanism, well } from './well.ts'
+import type { Job, Stage } from './well.ts'
 import { distance, exchange, fighter, spendRoll } from '../combat/bout.ts'
 import type { Order, Style, Stroke } from '../combat/bout.ts'
 
@@ -55,7 +57,7 @@ export const sow = {
     note: 'That detour costs me a wheel a week.',
     prize: 'Cap truffle',
 } as const
-export const sites = [...encounters, sow] as const
+export const sites = [...encounters, sow, well] as const
 export type Site = (typeof sites)[number]
 export const [gate, bird, shrine] = encounters
 
@@ -81,12 +83,13 @@ export const moves = {
     vow: { reach: 7, low: 17, spread: 5, speed: 5 },
     toll: { reach: 7, low: 17, spread: 5, speed: 5 },
 } satisfies Record<string, Stroke>
-export type Move = keyof typeof moves
+export type Move = keyof typeof moves | Job
 export const shelteredSalt = 9
 const light = { ...moves.sweep, low: 1, spread: 4 }
-const sequence: Move[] = ['sweep', 'pound', 'scoop', 'pound']
+type Attack = keyof typeof moves
+const sequence: Attack[] = ['sweep', 'pound', 'scoop', 'pound']
 
-export function contest(site: Site, kit: Kit, style: Style, seed: number, driveOff = false) {
+export function contest(site: Site, kit: Kit, style: Style, seed: number, driveOff = false, checkpoint: Stage = 0) {
     const drive = site === sow && driveOff
     const left = fighter(style, kit.build, 2)
     left.level = kit.level
@@ -94,9 +97,10 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     right.max = right.hp = site.hp
     right.due = 4
     const match = exchange(left, right, seed)
+    const wheel = site === well ? mechanism(match, seed, checkpoint) : undefined
     // Pick a shoulder without advancing the four combat draws. Same rolls keeps the opening.
     let count = seed & 0x20000000 ? 2 : 0
-    let move: Move = site === sow ? 'dig' : site === bird ? 'fan' : site === shrine ? 'toll' : count ? 'scoop' : 'sweep'
+    let move: Attack = site === sow ? 'dig' : site === bird ? 'fan' : site === shrine ? 'toll' : count ? 'scoop' : 'sweep'
     let changed = false
     let caught = false
     let cart = true
@@ -107,6 +111,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     let pushes = 0
     let pressed = false
     function setStroke() {
+        if (wheel) return
         if (move === 'charge' && bank !== undefined) {
             if (right.stroke?.bank !== bank) right.stroke = { ...moves.charge, bank }
             return
@@ -115,6 +120,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     }
     setStroke()
     function pursuit(): Order {
+        if (wheel) return 'wait'
         if (site === sow) {
             // Three ticks nose down, then pull out and make another run.
             if (match.tick < right.openUntil) return 'wait'
@@ -148,7 +154,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     }
     function step(order: Order) {
         queued = undefined
-        const incoming = move
+        const incoming = wheel?.stroke.job ?? move
         const bell = right.stroke === light
         const beats = right.due - match.tick
         const payment = left.food > 0 && order === 'eat' && move === 'toll' && beats === 1
@@ -179,9 +185,11 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
         let burst = false
         let turn = false
         let intervention = false
-        if (b.attempt || payment || kept) {
+        if (wheel) {
+            wheel.resolve(result)
+        } else if (b.attempt || payment || kept) {
             if (payment || kept) {
-                right.due = tick + moves[incoming].speed
+                right.due = tick + moves[move].speed
             }
             if (right.hp > 0 && left.hp > 0) {
                 if (bell && a.first && !caught) {
@@ -243,6 +251,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     }
     return {
         site,
+        wheel,
         kit,
         match,
         left,
@@ -288,7 +297,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
             return match.tick
         },
         get move() {
-            return move
+            return wheel?.stroke.job ?? move
         },
         get changed() {
             return changed

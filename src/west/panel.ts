@@ -6,7 +6,7 @@ import { keeperTalk } from './keeper.ts'
 import { isRun, orderFor } from './lodge.ts'
 import { button } from '../menus/index.ts'
 import type { Icon } from '../menus/index.ts'
-import { braid, fibre, logs, truffle, wick } from './cargo.ts'
+import { braid, bush, fibre, logs, truffle, wick } from './cargo.ts'
 import { foot } from './places.ts'
 import { needs, offer } from './residents.ts'
 
@@ -185,6 +185,9 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 option('stop', 'Stop')
             }
             return []
+        }
+        if (west.market() && bag[bush] && data.well === 'carried') {
+            option('pulley', 'Give the rigger the axle bush', 'echo')
         }
         if (west.market() && bag[truffle] && !data.baked) {
             option('truffle', 'Give Pell the cap truffle · Get a roll', 'roll')

@@ -5,8 +5,9 @@ import { workshop } from './knock.ts'
 import { east, places, south } from './land.ts'
 import type { Road } from './beasts/field.ts'
 import { trophy } from './beasts/prizes.ts'
+import { well } from './beasts/well.ts'
 import { encounters, sites, sow } from './beasts/road.ts'
-import { braid, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
+import { braid, bush, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
 import { gate } from './menus/gate.ts'
 import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
@@ -84,6 +85,7 @@ descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder
 descriptions[fibre] = 'For binding rungs at the jig.'
 descriptions[wick] = 'Cut on the lodge roof for the night carts.'
 descriptions[braid] = 'A longer burn. Nell pays extra.'
+descriptions[bush] = 'The rigger in Bellwick needs this for the town well.'
 descriptions[truffle] = 'Pell wants one for the oven in Bellwick.'
 descriptions[coins] = 'Earned in Bellwick.'
 
@@ -286,9 +288,9 @@ export function hud(
         legend.append(destination)
     }
     const trail = document.createElement('div')
-    trail.className = 'bw-row'
+    trail.className = 'bw-row road-stops'
     for (const a of play.actors) {
-        const stop = button(a.site === sow ? 'East road · Rutsow' : a.site.kind)
+        const stop = button(a.site === well ? well.name : a.site === sow ? 'East road · Rutsow' : a.site.kind)
         stop.addEventListener('click', () => {
             play.use(a.body)
             close()
@@ -296,7 +298,7 @@ export function hud(
         trail.append(stop)
     }
     const route = document.createElement('p')
-    const directions = 'Salt road north. Rutsow east. Bellwick for the market.'
+    const directions = 'Salt road north. Rutsow east, then north to the Well.'
     const west = button('West lodge', 'ladder')
     west.onclick = () => {
         play.dismiss()
@@ -304,7 +306,12 @@ export function hud(
         close()
     }
     trail.prepend(west)
-    const atlasPanel = panel('World map', sheet, route, trail, legend)
+    const rigger = button('Bellwick · Walk to the rigger')
+    rigger.onclick = () => {
+        play.returnToRigger()
+        close()
+    }
+    const atlasPanel = panel('World map', rigger, sheet, route, trail, legend)
     const gateSign = button('North road · Giant ape', 'bell')
     gateSign.id = 'north-gate'
     gateSign.addEventListener('click', () => {
@@ -374,6 +381,8 @@ export function hud(
         }
         open = current
         if (open === 1) {
+            rigger.hidden = westData.roof || !!play.west.work || !state.bag[bush]
+            atlasPanel.scrollTop = 0
             route.textContent = westData.roof ? 'Slide home or climb down to walk on the map.' :
                 play.west.work ? 'Finish work before setting off.' : directions
         }
@@ -454,7 +463,7 @@ export function hud(
             for (let j = 0; j < bagSize; j++) {
                 const i = places[j] ?? -1
                 const n = i === coins ? (state.bag[i] ?? 0) : Number(i >= 0)
-                const prize = i === truffle ? sow : encounters[i - trophyStart]
+                const prize = i === bush ? well : i === truffle ? sow : encounters[i - trophyStart]
                 const title = itemNames[i] ?? prize?.prize ?? 'Empty place'
                 const key = slot(n ? title : 'Empty place', n ? items[i] : undefined, n > 1 ? n : undefined)
                 key.disabled = !n
@@ -473,7 +482,7 @@ export function hud(
                         if (song.enabled()) {
                             sounds.brass()
                         }
-                        discard.hidden = i < 4 || i === coins || i === truffle || !!play.west.work
+                        discard.hidden = i < 4 || i === coins || i === truffle || i === bush || !!play.west.work
                         discard.textContent = 'Discard one · ' + title
                         discard.onclick = () => { state.pack.take(i); discard.hidden = true }
                         play.tell(`${title} · ${note}`)

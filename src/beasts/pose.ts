@@ -1,3 +1,4 @@
+import { bucketWheel, turn } from './wheel.ts'
 import { sleeve } from '../actors.ts'
 import { held } from '../combat/grip.ts'
 import { Landing } from '../fall.ts'
@@ -17,6 +18,7 @@ export const skins = {
     2: new Landing(fisher(true)),
     3: new Landing(toll(true)),
     rutsow: new Landing(rutsow()),
+    well: { mesh: bucketWheel() },
 }
 export const coats = { Pure: new Landing(sleeve(2)), Half: new Landing(sleeve(1)) }
 
@@ -49,6 +51,8 @@ export class Action {
     glance = 0
     turn = 0
     shake = 0
+    rotation = 0
+    flow = 0
     recoil = 0
     row = 0
     constructor(site: Site, target: Thing) {
@@ -333,6 +337,7 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
     r.offset = row * bones * 12
     a.row = -row - 2
     if (a.fellAt !== undefined) t = Math.min(t, a.fellAt + 0.6)
+    if (a.site.id === 'well') return turn(r, a, t)
     if (a.site === sow) {
         root(r, a, t)
     } else if (a.site === gate) {

@@ -80,6 +80,23 @@ const designs = [
         '....k.kkk.k....',
         '......k........',
     ],
+    [
+        '......kkk......',
+        '..kkk.ktk.kkk..',
+        '..ktkghhhgktk..',
+        '..kghgggggggk..',
+        '...hggbbbggg...',
+        '.kghgbkkkbgggk.',
+        'ktghbk...kbggtk',
+        'ktghbk...kbggtk',
+        'kaggbk...kbggak',
+        '.kbggbkkkbggbk.',
+        '...bggbbbggb...',
+        '..kbgggggggbk..',
+        '..ktkbbbbbkak..',
+        '..kkk.kak.kkk..',
+        '......kkk......',
+    ],
 ]
 export function trophy(c: CanvasRenderingContext2D, index: number, x: number, y: number, size = 2) {
     const rows = designs[index]

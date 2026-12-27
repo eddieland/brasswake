@@ -1,3 +1,4 @@
+import type { Stage } from '../beasts/well.ts'
 import { finishes } from '../beasts/road.ts'
 import type { Finish } from '../beasts/road.ts'
 import { beatSec } from '../clock.ts'
@@ -9,7 +10,7 @@ import { fightBeat } from '../sound/bout.ts'
 import type { Note } from '../sound/mix.ts'
 import { thing } from '../world.ts'
 import type { Thing, World } from '../world.ts'
-import { braid, coins, fibre, fish, logs, roll, truffle, wick } from './cargo.ts'
+import { braid, bush, coins, fibre, fish, logs, roll, truffle, wick } from './cargo.ts'
 import {
     basket, dawn, deliver, deliveries, evening, isDelivery, isRun, keeper, lodgings, nextCut, orderFor, runs, supplied,
     supper, transfer,
@@ -50,6 +51,7 @@ export function westRoad(world: World, town: Town) {
     const inn = lodgings()
     const data = {
         inn,
+        wellStage: 0 as Stage, well: 'dry' as 'dry' | 'water' | 'carried' | 'fitted',
         east: 'ruts' as Finish, dug: false, baked: false,
         met: false, open: false, roof: false, resting: false, cleared: false, fell: false,
         build: 'Pure' as Build, style: 'Blade' as Style, ground: null as Spot | null,
@@ -60,6 +62,7 @@ export function westRoad(world: World, town: Town) {
     let drawer: 'put' | 'take' | undefined
     let way: Way | undefined
     let work: Work | undefined
+    let pulleyAt = -100
     let start = 0
     let step = 0
     let twisted = false
@@ -622,6 +625,13 @@ export function westRoad(world: World, town: Town) {
                     (action === 'cast' ? inn.stage === 1 || inn.stage === 3 : action === 'boards' ? inn.stage === 2 : inn.stage === 0)) go(action)
                 break
             case 'hew': if (canHew()) go('hew'); break
+            case 'pulley':
+                if (!market() || state.walking || data.well !== 'carried' || !pack.take(bush)) break
+                data.well = 'fitted'
+                pulleyAt = state.time
+                state.sound('pulley')
+                tell('Rigger · A perfect fit. Listen to the town well now.')
+                break
             case 'truffle':
                 if (!market() || state.walking || !data.dug || data.baked || !pack.take(truffle)) break
                 pack.add(roll, 1, true)
@@ -714,14 +724,16 @@ export function westRoad(world: World, town: Town) {
         const s = JSON.parse(json) as ReturnType<typeof snapshot>
         if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
             !Array.isArray(s.bag) || !Array.isArray(s.loose) || s.loose.length !== s.bag.length ||
-            (s.bag.length !== bag.length && s.bag.length !== truffle && s.bag.length !== roll) ||
+            (s.bag.length !== bag.length && s.bag.length !== bush && s.bag.length !== truffle && s.bag.length !== roll) ||
+            (s.data.wellStage !== undefined && ![0, 1, 2].includes(s.data.wellStage)) ||
+            (s.data.well !== undefined && !['dry', 'water', 'carried', 'fitted'].includes(s.data.well)) ||
             (s.data.east !== undefined && !finishes.includes(s.data.east)) ||
             !Array.isArray(s.data.purses) || !Array.isArray(s.data.filled) ||
             typeof s.time !== 'number' || ![s.time, s.yaw, s.pitch, s.distance].every(Number.isFinite) ||
             !s.loose.every((n) => Number.isSafeInteger(n) && n >= 0) ||
             !s.bag.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n >= (s.loose[i] ?? 0))) return
         if (s.stride !== undefined && (!Number.isInteger(s.stride) || s.stride < 0 || s.stride > 60)) return
-        // Older visits predate the roll, then the truffle. Never renumber the cargo.
+        // Older visits predate the roll, truffle or axle bush. Never renumber the cargo.
         const oldLength = s.bag.length
         while (s.bag.length < bag.length) {
             s.bag.push(0)
@@ -788,6 +800,9 @@ export function westRoad(world: World, town: Town) {
     return {
         act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch, outside, canHew, wake, taut,
         get drawer() { return drawer },
+        get atPulley() {
+            return !state.walking && !state.flight && state.time - pulleyAt < 3.4
+        },
         get atStove() {
             if (!work || !tending()) return 0
             const elapsed = (state.time - start) / beatSec
