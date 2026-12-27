@@ -1,0 +1,558 @@
+import { beatSec } from '../clock.ts'
+import { bout, builds } from '../combat/bout.ts'
+import type { Bout, Build, Order, Style } from '../combat/bout.ts'
+import type { Town } from '../life.ts'
+import { clamp } from '../mesh.ts'
+import { fightBeat } from '../sound/bout.ts'
+import type { Note } from '../sound/mix.ts'
+import { thing } from '../world.ts'
+import type { Thing, World } from '../world.ts'
+import { braid, coins, fibre, logs, wick } from './cargo.ts'
+import { needs, neighbors, offer } from './residents.ts'
+import { floor, foot, fork, liftAngle, ropeHeight, shell } from './places.ts'
+
+const ticks = { cut: 9, bind: 8, raise: 6, climb: 6, down: 6, gather: 6, ride: 10, listen: 3 }
+type Work = keyof typeof ticks
+type Spot = [number, number]
+type Way = 'tree' | 'jig' | 'fork' | 'lodge' | 'trail' | 'echo' | 'home' | 'load' | 'market'
+const destinations: Record<Exclude<Way, 'load'>, Spot> = {
+    tree: [-5, 5], jig: [-9, 0], fork: [fork, 0], lodge: [foot, 0], trail: [foot, 0], echo: [foot, 0],
+    market: [0, 3], home: [-1, 2],
+}
+export function westRoad(world: World, town: Town) {
+    const { state, tell } = town
+    const { hero, pack, bag } = state
+    const { land } = world
+    const height = land.height(foot, 0)
+    const deck = height + floor
+    const oak = world.trees[0]
+    const jig = thing(-9, 0, -1, 1.46, 1.4, 'Binding jig', 'Bind at', 'Two logs. One strip of bark for the knots.')
+    const lodge = thing(foot - 1.3, height, 0, 2.9, 5.6, 'West lodge', 'Visit', 'The landing is a storey up.')
+    const latch = thing(shell, land.height(shell, 0), 0, 1.1, 2.45, 'Fen latch', 'Watch', 'It hears every loose rung.')
+    const load = thing(0, 0, 0, 1.9, 0.64, 'Ladder', 'Shoulder', 'Bound with a double turn.')
+    world.objects.push(jig, lodge, latch)
+    const residents = neighbors(state, land)
+    const data = {
+        met: false, open: false, roof: false, resting: false, cleared: false, fell: false,
+        build: 'Pure' as Build, style: 'Blade' as Style, ground: null as Spot | null,
+        purses: needs.map((n): number => n.budget), filled: [false, false],
+    }
+    let buyer = -1
+    let way: Way | undefined
+    let work: Work | undefined
+    let start = 0
+    let step = 0
+    let twisted = false
+    let lit = -100
+    let fight: Bout | undefined
+    let order: Order = 'wait'
+    const turns: Order[] = []
+    let ended = -100
+    let lastHit = -100
+    let enemyHit = -100
+    let battle = (_notes: Note[]) => {}
+    const near = (x: number, z: number, r = 1.1) => Math.hypot(hero.x - x, hero.z - z) <= r
+    const greeting = () => !data.met && near(0, 4, 1.5) && state.count > 1
+    const market = () => Math.hypot(hero.x + 1, hero.z - 2) <= 8
+    const atFork = () => !data.cleared && !data.open && near(fork, 0, 1.5)
+    const ready = () => (bag[logs] ?? 0) >= 2 && Boolean(bag[fibre])
+    function camera(yaw: number, pitch: number, distance: number) {
+        Object.assign(state, { yaw, pitch, distance, flight: false })
+    }
+    function place(x: number, z: number, y = land.height(x, z)) {
+        Object.assign(hero, { x, z, y })
+    }
+    function ground(at: Spot | null) {
+        data.ground = at
+        const i = world.objects.indexOf(load)
+        if (i >= 0) world.objects.splice(i, 1)
+        if (at) {
+            load.x = at[0]
+            load.z = at[1]
+            load.y = land.height(...at)
+            world.objects.push(load)
+        }
+    }
+    function drop() {
+        if (!pack.shoulder || fight || work) return
+        stop()
+        pack.shoulder = false
+        ground([Math.round(hero.x), Math.round(hero.z)])
+        state.sound('lower')
+        tell('Ladder down. Both hands free.')
+    }
+    function take() {
+        if (!data.ground || !near(...data.ground) || pack.shoulder || data.open) return
+        ground(null)
+        pack.shoulder = true
+        data.fell = false
+        if (data.style === 'Bow') data.style = 'Blade'
+        state.sound('lift')
+    }
+    function stop() {
+        way = undefined
+        work = undefined
+        buyer = -1
+        state.tool = 0
+        town.walk(hero.x, hero.z)
+    }
+    // Each cut lands independently. The binding and the lift commit on their last tick.
+    function begin(task: Work) {
+        data.resting = false
+        work = task
+        step = 0
+        start = state.time
+        state.started = start
+        twisted = false
+        if (task === 'cut' && oak) {
+            data.fell = false
+            state.angle = 0
+            state.target = oak
+            state.tool = 1
+        }
+        if (task === 'bind') {
+            state.angle = Math.PI
+            state.target = jig
+            state.tool = 5
+        }
+        if (task === 'raise' || task === 'climb') {
+            camera(-0.93, 0.19, 10.7)
+            state.angle = -Math.PI / 2
+            state.sound('lift')
+        }
+        if (task === 'gather') {
+            camera(-1.16, 0.31, 5.7)
+            state.angle = -Math.PI / 2
+        }
+        if (task === 'ride') {
+            camera(1.3, 0.23, 9)
+            state.angle = Math.PI / 2
+            state.sound('lift')
+        }
+        if (task === 'listen') state.sound('echo')
+    }
+    function guarded(x: number, z: number) {
+        return !data.open && !data.cleared && hero.x > shell && x <= shell &&
+            Math.abs(z) <= 3 && (hero.x > fork || Math.abs(hero.z) <= 3)
+    }
+    const loadBeyondLatch = () => Boolean(data.ground && guarded(...data.ground))
+    function go(to: Way) {
+        if (fight || work || data.roof) return
+        const point = to === 'load' ? data.ground : destinations[to]
+        if (!point) return
+        const via: Spot[] = []
+        if (to === 'trail' || to === 'echo') {
+            if (!atFork() || (to === 'echo' && data.build !== 'Pure')) return
+            const z = to === 'trail' ? -9 : 4
+            via.push([fork, z], [shell - 7, z], [shell - 7, 0])
+        }
+        if ((to === 'lodge' || to === 'load') && guarded(...point)) {
+            if (to === 'load' && atFork()) tell('Your ladder is beyond the latch. Choose a way around.')
+            else go('fork')
+            return
+        }
+        if ((to === 'fork' || to === 'lodge') && hero.x > -15) via.push([-15, 0])
+        if (to === 'tree') camera(-1.85, 0.47, 7.5)
+        else if (to === 'jig') camera(-2.48, 0.72, 6.5)
+        else if (to === 'market') camera(0.11, 0.14, 6.2)
+        else if (to === 'home') camera(1.28, 0.27, 9)
+        else camera(-1.28, 0.22, 9.4)
+        buyer = -1
+        way = to
+        town.walk(...point, undefined, via)
+    }
+    function arrive(to: Way) {
+        way = undefined
+        switch (to) {
+            case 'tree':
+                if (!bag[0] || pack.shoulder) tell('You need the hatchet and both hands.')
+                else if (ready() || (data.open && (bag[logs] ?? 0) >= 2)) tell('You have enough timber.')
+                else if (pack.full()) tell('Twelve places full. Free a place in the bag.')
+                else if (oak && oak.until > state.time) tell('Let the oak grow back first.')
+                else if (oak && near(oak.x, oak.z, 1.5)) begin('cut')
+                break
+            case 'jig':
+                if (data.open || data.ground || pack.shoulder) tell('One ladder will do.')
+                else if (!ready() || !bag[0]) tell('Bring your hatchet, two logs and bark fibre.')
+                else if (near(jig.x, jig.z)) begin('bind')
+                break
+            case 'market':
+                data.met = true
+                buyer = data.open ? data.filled.findIndex((done) => !done) : 0
+                state.angle = buyer === 1 ? 1.89 : -1.8
+                break
+            case 'home':
+                camera(0, 0.2, 10)
+                break
+            case 'fork':
+                state.angle = -Math.PI / 2
+                camera(-1.04, 0.22, 9.6)
+                state.sound('nip')
+                break
+            case 'load':
+                take()
+                break
+            default:
+                state.angle = -Math.PI / 2
+                camera(-0.94, 0.23, 12.5)
+        }
+    }
+    function workTick(task: Work) {
+        if (task === 'cut' && step % 3 === 0) {
+            const item = (bag[logs] ?? 0) < 2 ? logs : fibre
+            if (!pack.add(item, 1, true)) {
+                tell('Twelve places full. Free a place in the bag.')
+                work = undefined
+            } else {
+                state.sound(item === logs ? 'axe' : 'split')
+                if (ready() || (data.open && (bag[logs] ?? 0) >= 2)) {
+                    if (oak) oak.until = state.time + 17
+                    work = undefined
+                } else if (pack.full()) {
+                    tell('Twelve places full. Free a place in the bag.')
+                    work = undefined
+                }
+            }
+        } else if (task === 'bind' && step % 2 === 1) state.sound('peg')
+        else if (task === 'raise') state.sound(step === 1 ? 'lower' : step === 6 ? 'lamp' : 'peg')
+        else if (task === 'climb' || task === 'down') state.sound('rung')
+        else if (task === 'gather' && step === 3) state.sound('echo')
+        else if (task === 'ride') state.sound('pulley')
+        if (step < ticks[task] && work) return
+        state.tool = 0
+        work = undefined
+        switch (task) {
+            case 'bind':
+                if (!ready() || !bag[0] || pack.shoulder || data.ground || data.open) return
+                pack.take(logs, 2)
+                pack.take(fibre)
+                pack.shoulder = true
+                data.fell = false
+                if (data.style === 'Bow') data.style = 'Blade'
+                state.sound('lift')
+                state.angle = -Math.PI / 2
+                camera(-2.41, 0.58, 6.3)
+                break
+            case 'listen':
+                go('echo')
+                break
+            case 'raise':
+                pack.shoulder = false
+                data.open = true
+                removeLatch()
+                lit = state.time
+                camera(-1.065, 0.07, 10.8)
+                place(foot, 0)
+                break
+            case 'climb':
+                data.roof = true
+                place(foot - 3, 0, deck)
+                camera(-1.38, 0.14, 6.4)
+                break
+            case 'down':
+                data.roof = false
+                place(foot, 0)
+                camera(-0.94, 0.23, 12.5)
+                break
+            case 'gather':
+                camera(-1.38, 0.14, 6.4)
+                if (pack.add(twisted ? braid : wick)) state.sound('split')
+                else tell('No free place. The wicks are still on the line.')
+                break
+            case 'ride':
+                data.roof = false
+                place(-16, 1)
+                state.sound('lower')
+                go('home')
+                break
+        }
+    }
+    function workPose(task: Work, u: number) {
+        if (task === 'raise') {
+            hero.x = foot + Math.max(0, 1.83 * Math.sin(liftAngle(u)))
+            state.step = Math.sin(4 * Math.PI * u) * 0.31
+        }
+        if (task === 'climb' || task === 'down') {
+            const v = task === 'climb' ? u : 1 - u
+            place(foot - v - 2 * clamp((v - 0.8) * 5), 0, height + floor * clamp(v * 1.25))
+            state.angle = -Math.PI / 2
+            state.step = Math.sin(v * 6 * Math.PI) * 0.54
+        }
+        if (task === 'gather') {
+            const reach = clamp(Math.min(u, 1 - u) * 4.5)
+            place(foot - 3 - 2.79 * reach, reach * 1.73, deck)
+            state.step = reach === 1 ? 0 : Math.sin(6 * Math.PI * u) * 0.56
+        }
+        if (task === 'ride') {
+            const x = foot - 2 + 37 * u
+            place(x, 1, (ropeHeight(x) - 2.18) * clamp((1 - u) * 7))
+        }
+    }
+    function challenge() {
+        if (!atFork() || fight || (pack.shoulder && data.style === 'Bow')) return
+        turns.length = 0
+        fight = bout(data.style, data.build, 'Fen latch', 750)
+        order = 'wait'
+        ended = -100
+        start = state.time
+        camera(-0.44, 0.24, 9)
+        battle(fightBeat(fight))
+    }
+    function removeLatch() {
+        const i = world.objects.indexOf(latch)
+        if (i >= 0) world.objects.splice(i, 1)
+    }
+    function leave() {
+        fight = undefined
+        state.tool = 0
+        latch.x = shell
+        latch.y = land.height(shell, 0)
+        place(fork, 0)
+        camera(-1.04, 0.22, 9.6)
+    }
+    function combat(g: Bout) {
+        const beat = (state.time - start) / beatSec
+        if (ended >= 0) {
+            if (state.time - ended < 1.7) return
+            leave()
+            if (data.fell) {
+                place(0, 4)
+                camera(0, 0.2, 11)
+            }
+            return
+        }
+        if (beat >= g.tick + 1) {
+            const food = g.left.food
+            turns.push(order)
+            const result = g.step(order, 'wait')
+            battle(fightBeat(g, result, 'wait', food !== g.left.food))
+            order = 'wait'
+            if (result.a.attempt || result.a.first) {
+                lastHit = state.time
+                state.hits.add(latch, result.a.damage, state.time)
+            }
+            if (result.b.attempt) {
+                enemyHit = state.time
+                state.hits.add(hero, result.b.damage, state.time)
+            }
+            if (!g.left.hp || !g.right.hp) {
+                ended = state.time
+                data.fell = !g.left.hp
+                if (data.fell) pack.fall()
+                else {
+                    data.cleared = true
+                    removeLatch()
+                }
+            }
+        }
+        const approach = clamp(beat / 2)
+        const x = fork - approach * (g.left.tile - 0.5)
+        place(x, 0)
+        latch.x = shell + approach * (6.5 - g.right.tile)
+        latch.y = land.height(latch.x, 0)
+        state.angle = -Math.PI / 2
+        state.tool = data.style === 'Blade' ? 4 : data.style === 'Bow' ? 6 : 5
+    }
+    function turn(next: Order) {
+        if (fight && ended < 0 && next !== 'Bow' && next !== 'Blade' && next !== 'Spark') {
+            order = order === next ? 'wait' : next
+        }
+    }
+    function pay(i: number) {
+        if (!data.open || !market() || data.filled[i] || !needs[i]) return
+        const bid = offer(i, bag)
+        const cash = data.purses[i] ?? 0
+        if (!bid || cash < bid.price || !pack.take(bid.item, bid.amount)) return
+        // Every delivery frees at least one place, even if these are your first coins.
+        const { price } = bid
+        pack.add(coins, price, true)
+        data.purses[i] = cash - price
+        data.filled[i] = true
+        tell(needs[i].name + ' paid ' + price + ' coins.')
+        buyer = -1
+        state.sound('ring')
+    }
+    function walk(x: number, z: number, target?: Thing) {
+        if (fight || data.roof || work) return
+        buyer = -1
+        way = undefined
+        if (guarded(x, z)) {
+            go('fork')
+            return
+        }
+        town.walk(x, z, target)
+    }
+    function use(o: Thing) {
+        if (fight || data.roof || work) return
+        const i = o === world.lantern ? 0 : state.people.findIndex((p) => p.target === o)
+        if (i === 0 && !data.met) {
+            go('market')
+            return
+        }
+        if (i === 0 || i === 1) {
+            if (market()) {
+                data.met = true
+                buyer = data.filled[i] ? -1 : i
+                if (data.filled[i]) tell(i ? 'Pell has bread in the oven.' : 'Nell has the night lamps burning.')
+            } else go('market')
+        } else if (o === world.horn && (pack.shoulder || hero.x < -20)) {
+            tell('The horn is back in the square.')
+        } else if (o === jig) go('jig')
+        else if (o === load) go('load')
+        else if (o === latch) go('fork')
+        else if (o === lodge) go('lodge')
+        else if (pack.shoulder && ['Chop', 'Mine', 'Fish', 'Smith', 'Climb', 'Dance'].includes(o.verb)) {
+            tell('Set the ladder down to free both hands.')
+        } else if (o === oak && data.met && (!data.open ? !ready() : !data.filled[1] && (bag[logs] ?? 0) < 2)) {
+            go('tree')
+        } else {
+            if (!['Talk to', 'Look at', 'Dance'].includes(o.verb)) {
+                way = undefined
+                buyer = -1
+            }
+            town.use(o)
+        }
+    }
+    function update(t: number, dt: number) {
+        town.update(t, dt)
+        if (data.resting) {
+            place(foot - 3.18, -1.57, deck)
+            state.angle = -1.84
+        } else if (data.roof) place(foot - 3, 0, deck)
+        if (way && !state.walking) arrive(way)
+        if (fight) combat(fight)
+        if (work) {
+            const beat = (t - start) / beatSec
+            workPose(work, clamp(beat / ticks[work]))
+            while (work && step + 1 <= beat) {
+                step++
+                workTick(work)
+            }
+        }
+        residents(data, lit, greeting())
+    }
+    function act(action: string) {
+        if (fight) {
+            if (action === 'leave' && ended < 0) leave()
+            return
+        }
+        if (work === 'gather' && action === 'twist' && step >= 3 && step < 5) {
+            twisted = true
+            state.sound('ring')
+        }
+        if (work || way || (state.walking && action === 'stop')) {
+            if ((!work || work === 'cut' || work === 'bind') && action === 'stop') stop()
+            if (way && action === 'drop') drop()
+            return
+        }
+        switch (action) {
+            case 'talk': case 'home': go(action === 'talk' ? 'market' : 'home'); break
+            case 'tree': case 'jig': if (!data.open || action === 'tree') go(action); break
+            case 'lodge': go('lodge'); break
+            case 'load': go('load'); break
+            case 'drop': drop(); break
+            case 'long': go('trail'); break
+            case 'listen': if (atFork() && data.build === 'Pure') begin('listen'); break
+            case 'fight': challenge(); break
+            case 'style':
+                data.style = data.style === 'Blade' ? pack.shoulder ? 'Spark' : 'Bow' : data.style === 'Bow' ? 'Spark' : 'Blade'
+                break
+            case 'build':
+                data.build = data.build === 'Pure' ? 'Half' : data.build === 'Half' ? 'Round' : 'Pure'
+                break
+            case 'raise': if (pack.shoulder && !data.open && near(foot, 0)) begin('raise'); break
+            case 'climb': if (data.open && !data.roof && near(foot, 0)) begin('climb'); break
+            case 'ride': case 'gather': case 'down':
+                if (data.roof) {
+                    if (action === 'gather' && pack.full()) tell('Free a place in the bag before cutting.')
+                    else begin(action)
+                }
+                break
+            case 'sell': pay(buyer); break
+            case 'next':
+                buyer = buyer === 1 ? 0 : 1
+                state.angle = buyer ? 1.89 : -1.8
+                break
+            case 'rest':
+                if (data.roof) {
+                    data.resting = !data.resting
+                    if (data.resting) camera(0.12, 0.15, 4.25)
+                    else camera(-1.38, 0.14, 6.4)
+                    state.sound('rung')
+                }
+                break
+        }
+    }
+    function snapshot(clock = true) {
+        // Replay the orders against the same dice. A resolved fall is already final.
+        const fallen = fight && !fight.left.hp
+        const x = fallen ? 0 : fight ? fork : work === 'ride' ? foot - 3 : hero.x
+        const z = fallen ? 4 : fight ? 0 : hero.z
+        return { data, x, z, bag, loose: pack.loose, shoulder: pack.shoulder, way, work, step, twisted,
+            duel: fight && ended < 0 ? { turns, order } : undefined,
+            buyer, yaw: state.yaw, pitch: state.pitch, distance: state.distance,
+            time: clock ? (state.time + state.shift) % 180 : undefined }
+    }
+    function restore(json: string) {
+        const s = JSON.parse(json) as ReturnType<typeof snapshot>
+        if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
+            s.bag?.length !== bag.length || s.loose?.length !== bag.length ||
+            !Array.isArray(s.data.purses) || !Array.isArray(s.data.filled) ||
+            typeof s.time !== 'number' || ![s.time, s.yaw, s.pitch, s.distance].every(Number.isFinite) ||
+            !s.loose.every((n) => Number.isSafeInteger(n) && n >= 0) ||
+            !s.bag.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n >= (s.loose[i] ?? 0))) return
+        Object.assign(data, s.data)
+        ground(data.ground)
+        if (data.open || data.cleared) removeLatch()
+        pack.shoulder = s.shoulder
+        bag.splice(0, bag.length, ...s.bag)
+        pack.loose.splice(0, bag.length, ...s.loose)
+        place(s.x, s.z, data.roof ? deck : land.height(s.x, s.z))
+        camera(s.yaw, s.pitch, s.distance)
+        state.shift = s.time
+        buyer = s.buyer
+        state.angle = s.x < -8 ? -Math.PI / 2 : Math.PI
+        if (s.duel && atFork()) {
+            challenge()
+            for (const move of s.duel.turns) {
+                turns.push(move)
+                fight?.step(move, 'wait')
+            }
+            order = s.duel.order
+            start = state.time - turns.length * beatSec
+        } else if (s.work && Object.hasOwn(ticks, s.work)) {
+            begin(s.work)
+            step = s.step
+            twisted = s.twisted
+            start = state.time - step * beatSec
+        } else if (s.way) {
+            if (s.way === 'trail' || s.way === 'echo') {
+                // Continue round the bend on the same side, never backtrack through the claw.
+                way = s.way
+                const z = way === 'trail' ? -9 : 4
+                const via: Spot[] = []
+                if (s.x > shell - 7) via.push([Math.round(s.x), z], [shell - 7, z])
+                if (s.x >= shell - 7) via.push([shell - 7, 0])
+                town.walk(foot, 0, undefined, via)
+            } else go(s.way)
+        }
+    }
+    return {
+        act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch,
+        save: (clock = true) => JSON.stringify(snapshot(clock)), restore, turn,
+        setAudio(fn: typeof battle) { battle = fn },
+        get buyer() { return buyer },
+        get way() { return way },
+        get work() { return work },
+        get step() { return step },
+        get progress() { return work ? clamp((state.time - start) / (beatSec * ticks[work])) : 0 },
+        get lit() { return state.time - lit },
+        get fight() { return fight },
+        get order() { return order },
+        get hit() { return state.time - lastHit },
+        get enemyHit() { return state.time - enemyHit },
+        get down() { return fight && !fight.left.hp ? clamp((state.time - ended) * 1.9) : 0 },
+        get twisted() { return twisted },
+        get bells() { return builds[data.build].bells },
+    }
+}

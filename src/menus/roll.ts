@@ -47,7 +47,7 @@ export function picture(key: HTMLButtonElement, pic: Icon) {
 let largeInk = false
 const phone = matchMedia('(max-width:760px), (pointer:coarse)')
 export const still = matchMedia('(prefers-reduced-motion:reduce)')
-export function label(c: CanvasRenderingContext2D, words: string, x: number, y: number, ink = '#fff7df') {
+export function label(c: CanvasRenderingContext2D, words: string, x: number, y: number, ink = '#fff7df', speech = false) {
     if (!words) {
         return
     }
@@ -66,6 +66,15 @@ export function label(c: CanvasRenderingContext2D, words: string, x: number, y: 
     c.fill()
     c.strokeStyle = '#7b90a4'
     c.stroke()
+    if (speech && x > left + 12 && x < left + width - 12) {
+        const edge = top + height
+        c.beginPath()
+        c.moveTo(x - 10, edge - 1)
+        c.lineTo(x, edge + 10)
+        c.lineTo(x + 8, edge - 1)
+        c.fill()
+        c.stroke()
+    }
     c.fillStyle = ink
     c.fillText(words, left + width / 2, top + height / 2 + 1)
     c.restore()

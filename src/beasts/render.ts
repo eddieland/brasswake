@@ -153,7 +153,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         return (i === 31 || i === 32) && road.state.people[i]?.tool === 6 ? bow : hands
     }
     function player(batch: typeof pure, hands: typeof pure) {
-        const g = road.fight
+        const g = road.fight ?? road.west.fight
         const tool = g && g.left.weapon !== 'Blade' ? (g.left.weapon === 'Bow' ? bow : rod) : hands
         if (road.state.tool) {
             tool.data.set(batch.data, tool.size++ * 12)

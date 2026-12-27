@@ -1,3 +1,5 @@
+import { bench, lampStand } from './west/timber.ts'
+import { caps, foot, posts, westBed } from './west/places.ts'
 import { Land, east, index, landing, places, region, river, south } from './land.ts'
 import { gate, tower, wall } from './masonry.ts'
 import { fabric } from './materials.ts'
@@ -63,7 +65,11 @@ export function build() {
         trees.push(add(x, z, 1.29, h, name, 'Chop', 'The rings are on the inside. Typical.', type))
         land.fence(x, z, 0.4, 0.4)
     }
+    bench(m)
     square(m)
+    lampStand(m)
+    const lantern = add(-1, 3, 0.43, 2, 'Cart lantern', 'Inspect', 'A blackened wick.')
+    land.fence(-1, 3, 0, 0)
     const horn = add(-4, -2, 1.35, 2.37, 'Muster horn', 'Blow', 'The town has one volume.')
     land.fence(-4, -2, 1, 0.6)
     for (const s of [-1, 1]) {
@@ -218,7 +224,7 @@ export function build() {
         add(x, z, 2.25, 8, 'Lantern lodge', 'Look at', 'The stairs washed away last winter.')
     }
     for (const p of places) {
-        if (p.id === 'town') {
+        if (p.id === 'town' || p.id === 'wood') {
             continue
         }
         const x = p.id === 'fen' ? 22.5 : p.x + 0.5 + Math.round(Math.sin(p.yaw) * 4 + Math.cos(p.yaw) * 2.68)
@@ -238,7 +244,9 @@ export function build() {
             continue
         }
         const scale = 0.42 + roll() * 1.41
-        m.at(x, land.height(x, z), z, roll(), scale)
+        const turn = roll()
+        if (westBed(x, z) && (z < 3 || x < -47)) continue
+        m.at(x, land.height(x, z), z, turn, scale)
         mushroom(m)
         land.fence(x, z, 1, 1)
         add(x, z, scale, scale * 3.5, 'Roost cap', 'Look at', 'Enough mushroom for a very large pie.')
@@ -269,7 +277,7 @@ export function build() {
         }
         const y = land.height(x, z)
         m.at(x, y, z, roll() * TAU)
-        if (landing(x, z)) {
+        if (landing(x, z) || westBed(x, z)) {
             // Consume the omitted fir's height so other regions keep the same planting.
             if (i % 8 !== 0) roll()
             continue
@@ -292,10 +300,19 @@ export function build() {
         if (land.blocked[index(x, z)] === 1) {
             continue
         }
-        if (landing(x, z)) continue
+        if (landing(x, z) || westBed(x, z)) continue
         m.at(x, land.height(x, z), z)
         kindling(m)
         fires.push(add(x, z, 0.63, 1.16, 'Kindling', 'Light', 'Someone sorted the sticks by length.'))
+    }
+    // The Pure passes under the shelf of caps. A pair of posts point up the long path.
+    m.surface = fabric.plain
+    for (const [x, z] of caps) land.fence(x, z, 0.5, 0.5)
+    for (const x of posts) {
+        m.at(x, land.height(x, -3), -3)
+        m.box(0, 0, 0, 0.16, 1.55, 0.17, timber)
+        m.box(0, 1.21, 0, 0.2, 0.27, 1.42, oak)
+        m.box(0, 1.28, -0.59, 0.22, 0.12, 0.37, 0xffc167)
     }
     m.surface = fabric.metal
     m.at(-4, 0, 4)
@@ -325,8 +342,12 @@ export function build() {
         m.tube([r * 0.64, 0.12, 0], [r * 0.69, 1.43, 0], r * 0.57, r * 0.32, 0xfaf7eb, 5)
     }
     // Keep resident routes out of the duel. Restore the tiles for the fencers and the player.
+    land.fence(foot - 4, 0, 2, 3)
+    land.fence(-9, -1, 1, 0)
     const lane = index(-5, 7)
-    const saved = land.blocked.slice(lane, lane + 3)
+    // Leave the lamplighter a working space on the edge of the market.
+    const saved = land.blocked.slice()
+    land.fence(0, 4, 3, 3)
     land.blocked.fill(1, lane, lane + 3)
     land.flood(index(0, 0))
     const routes: number[][] = []
@@ -340,7 +361,7 @@ export function build() {
             jobs.push(station)
         }
     }
-    land.blocked.set(saved, lane)
+    land.blocked.set(saved)
     return {
         land,
         lamps,
@@ -352,6 +373,7 @@ export function build() {
         trees,
         giant,
         horn,
+        lantern,
         ladder,
         fires,
         pools,

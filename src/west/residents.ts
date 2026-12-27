@@ -1,0 +1,92 @@
+import { nellBody } from '../bodies.ts'
+import { beatSec } from '../clock.ts'
+import type { Town } from '../life.ts'
+import { lampPose } from '../motion.ts'
+import { clamp } from '../mesh.ts'
+import type { Land } from '../land.ts'
+import { braid, logs, wick } from './cargo.ts'
+import { floor, foot } from './places.ts'
+
+export const needs = [
+    { name: 'Nell', budget: 14, line: 'I’ve oil for the night carts, but no wick. Will you cut me one on the roof?' },
+    { name: 'Pell', budget: 6, line: 'Two more mouths up at the lodge tonight. Can you spare two logs for my oven?' },
+] as const
+
+// Show exactly the exchange the person will accept. A longer burn earns the rest of Nell’s purse.
+const timber = { item: logs, amount: 2, price: 6, label: 'two logs' }
+const plain = { item: wick, amount: 1, price: 9, label: 'wick' }
+const twisted = { item: braid, amount: 1, price: 14, label: 'braid' }
+
+export function offer(buyer: number, bag: number[]) {
+    const bid = buyer === 1 ? timber : bag[braid] ? twisted : plain
+    return (bag[bid.item] ?? 0) >= bid.amount ? bid : undefined
+}
+
+export function neighbors(state: Town['state'], land: Land) {
+    const { hero } = state
+    for (const [i, need] of needs.entries()) {
+        const person = state.people[i]
+        if (person) {
+            person.target.name = need.name
+            person.coat = i ? 0xa84328 : 0xffac24
+            if (i === 0) {
+                person.style = person.hat = 1
+                person.body = nellBody
+                person.pants = 0x11685f
+                person.hair = 0x803618
+                person.target.h = 2.41
+                person.target.w = 0.45
+            }
+        }
+    }
+    return (data: { open: boolean; filled: boolean[] }, lit: number, calling: boolean) => {
+        const time = state.time
+        const nell = state.people[0]
+        const pell = state.people[1]
+        if (nell) {
+            nell.line = data.open ? data.filled[0] ? 'mind the flame' : 'any wick up there?' : 'no lamp out west'
+            // Lift the lamp by its bail, rub the glass twice, put it back on the cloth.
+            const lift = clamp(0.45 - 0.76 * Math.cos(time * 1.56))
+            nell.load = lampPose
+            nell.left = data.filled[0] ? 0 : 0.325 * lift * lift * (3 - 2 * lift)
+            nell.right = Math.sin(time * 6.24) * 0.13
+            nell.angle = 0.975
+        }
+        if (pell) {
+            pell.line = calling ? 'Nell, still no light?' : data.filled[1] ? 'bread’s in' : 'keep it dry'
+            if (calling) {
+                const turn = Math.cos(time * 1.56)
+                pell.angle = -1.08 + turn * 0.19
+                if (turn < -0.64) pell.speech = time
+            }
+        }
+        if (hero.x > -13 && !data.open) return
+        // Leave room for the projecting rail. The porters take the steps in opposite shifts.
+        for (let i = 36; i < state.count; i++) {
+            const p = state.people[i]
+            if (!p) continue
+            const o = p.target
+            if (data.open && (i === 42 || i === 43)) {
+                const age = (time - Math.max(lit, 0)) / beatSec
+                const t = Math.max(0, age - (i - 42) * 22) % 44
+                const d = Math.min(t, 44 - t)
+                const climb = clamp((d - 9) / 6)
+                o.x = foot + Math.max(0, 9 - d) - climb - 2 * clamp((d - 15) / 3)
+                o.z = (i === 42 ? 1 : -1) * 1.6 * (clamp((8 - d) / 3) + clamp((d - 15) / 3))
+                o.y = land.height(o.x, o.z) + climb * floor
+                p.moving = d > 0 && d < 18
+                p.angle = t < 15 ? -Math.PI / 2 : t < 18 ? (i === 42 ? 0 : Math.PI) : Math.PI / 2
+                p.step = p.moving ? 0.52 * Math.sin(t * Math.PI) : 0
+                p.tool = 0
+                p.load = d < 9 ? 1 : 0
+                p.left = climb > 0 && climb < 1 ? -2 + p.step : -p.step
+                p.right = climb > 0 && climb < 1 ? -2 - p.step : p.step
+                p.activity = d < 9 ? 'Bringing oil' : d < 15 ? 'Climbing' : 'On watch'
+                p.line = 'lamp’s holding'
+            } else if (o.x < -20 && o.x > -59 && Math.abs(o.z) < 2.5) {
+                o.z += (o.z < 0 ? -1 : 1) * (2.7 + (i % 4) * 0.5)
+                o.y = land.height(o.x, o.z)
+            }
+        }
+    }
+}

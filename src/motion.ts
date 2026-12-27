@@ -7,6 +7,8 @@ import { clamp } from './mesh.ts'
 type Key = [number, number, number, number, number, number]
 const times = [0, 0.21, 0.32, 0.46, 0.53, 0.64, 0.8, 1]
 export const impact = 0.46
+export const shoulderLadder = 6
+export const lampPose = 11
 export const period = beatSec * 1.5
 const ready: Key = [1.09, 0.43, 0.64, 0, 0, 0.03]
 const chop: Key = [1.05, 0.45, 1.87, 0.096, -0.28, 0.21]
@@ -169,6 +171,30 @@ export class Rig {
         d[i + 10] = cy * cp * depth
         d[i + 11] = z - cy * sp * height * pivot
     }
+    // Use the rail's own axes for both palms. The near fingers hook over the top
+    // between two rungs, the other hand cups the underside one opening ahead.
+    private wrist: [number, number, number] = [0, 0, 0]
+    private holdRail(index: number, side: number, arm: number) {
+        const front = side === 1
+        const x = front ? 0.066 : -0.042
+        const y = front ? -0.046 : 0.074
+        const z = front ? clamp(0.49 * arm, 0.432, 0.57) : 0.196
+        const d = this.data
+        for (let k = 0; k < 3; k++) {
+            const src = this.offset + 36 * 12 + k * 4
+            const i = this.offset + (11 + index) * 12 + k * 4
+            const a = d[src] ?? 0, b = d[src + 1] ?? 0, c = d[src + 2] ?? 0
+            const p = a * x + b * y + c * z + (d[src + 3] ?? 0)
+            this.wrist[k] = p
+            // Roll the near palm thirty degrees over the outer corner of the wood.
+            const palm = front ? a : 0.866 * a - 0.5 * b
+            const up = front ? b : -0.5 * a - 0.866 * b
+            d[i] = palm
+            d[i + 1] = up
+            d[i + 2] = c * side
+            d[i + 3] = p - 0.278 * side * palm - 0.798 * up - 0.095 * side * c
+        }
+    }
     // Horizontal rings below the belt. The upper cape follows chest twist. The lower
     // panels trail independently and stop at the swept volume of the knees and heels.
     ring(index: number, x: number, y: number, z: number, scale = 1, twist = 0, width = 1) {
@@ -251,6 +277,10 @@ export class Rig {
         this.offset = row * stride
         this.sample(tool, phase)
         const strike = tool > 0 && tool !== 3
+        const lamp = load === lampPose
+        const ladder = load === shoulderLadder
+        const raising = load === 7
+        const climbing = load === 8
         const sit = load === 4
         const pack = load === 2
         const pole = load === 5
@@ -260,27 +290,26 @@ export class Rig {
         const rest = free ? Math.max(0, 1 - 3 * Math.abs(step) - trail) : 0
         const support = body.lean * rest
         const hipX = support * 0.056 + step * 0.041
-        const shift = basket ? -0.087 : sack ? -0.033 : -hipX * 0.68
-        const weight = pack ? 0.077 : strike ? (this.key[3] ?? 0) : 0
-        const pitch =
-            body.pitch * (strike || load ? 0.42 : 1) +
-            (pack
-                ? 0.34
-                : sack
-                  ? 0.116
-                  : sit
-                    ? 0.09
-                    : strike
-                      ? (this.key[5] ?? 0)
-                      : (0.024 + body.weight * 0.088) * Math.abs(step))
-        const yaw = strike ? (this.key[4] ?? 0) : step * (0.23 - body.weight * 0.07) + support * 0.095
+        const shift = ladder ? 0.116 : basket ? -0.087 : sack ? -0.033 : -hipX * 0.68
+        const weight = ladder ? 0.06 : pack ? 0.077 : strike ? (this.key[3] ?? 0) : 0
+        let lean = (0.024 + body.weight * 0.088) * Math.abs(step)
+        if (lamp) lean = 0.16 - left * 0.42
+        else if (ladder) lean = 0.228
+        else if (pack) lean = 0.34
+        else if (sack) lean = 0.116
+        else if (sit) lean = 0.09
+        else if (strike) lean = this.key[5] ?? 0
+        const pitch = body.pitch * (strike || load ? 0.42 : 1) + lean
+        const yaw = strike ? (this.key[4] ?? 0)
+            : ladder ? -0.198 + step * 0.125 - turn * 0.08
+            : step * (0.23 - body.weight * 0.07) + support * 0.095
         const cp = Math.cos(pitch),
             cy = Math.cos(yaw),
             sp = Math.sin(pitch),
             sy = Math.sin(yaw)
         const torso = (body.height - body.head - 0.068 - body.legs) / 0.687
         const drop = strike ? 0.058 + 0.28 * Math.abs(weight) : (0.17 + 0.09 * body.weight) * step * step * body.legs
-        const pelvis = sit ? 0.474 : body.legs - drop
+        const pelvis = sit ? 0.474 : body.legs - drop - (ladder ? 0.04 : 0)
         const lift = pelvis - 0.85
         const span = body.shoulder
         const shoulder = pelvis + 0.577 * cp * torso
@@ -324,8 +353,8 @@ export class Rig {
             0.79 + 0.15 * body.weight,
         )
         const faceScale = body.head / 0.302
-        const turnHead = yaw * 0.48 + look
-        const nod = pitch * 0.45
+        const turnHead = yaw * 0.48 + (ladder ? Math.max(-0.16, look) : look)
+        const nod = lamp ? 0.39 - left * 1.41 : pitch * 0.45
         this.trunk(
             32,
             faceScale * 0.93,
@@ -340,6 +369,23 @@ export class Rig {
             Math.cos(nod),
             Math.sin(nod),
         )
+        if (ladder) {
+            // Rotate about the pad, so a trailing turn moves the tips but never lifts the load.
+            const seat = Math.max(0.202, 0.255 * span)
+            const sway = 0.052 + 0.079 * step - 0.18 * turn
+            const dip = 0.151 + 0.038 * step + 0.009 * Math.sin(time * 3)
+            this.trunk(36, 1, 1, 1, 0, shoulderX - seat * cy, shoulder + 0.077 * torso + 0.06,
+                shoulderZ + seat * sy, Math.cos(sway), Math.sin(sway), Math.cos(dip), -Math.sin(dip))
+            // Cant the top rail away from the temple, especially on a narrow frame.
+            const roll = 0.135 + 0.05 * turn
+            const c = Math.cos(roll), s = Math.sin(roll)
+            for (let row = 0; row < 3; row++) {
+                const i = this.offset + 36 * 12 + row * 4
+                const x = this.data[i] ?? 0, y = this.data[i + 1] ?? 0
+                this.data[i] = x * c + y * s
+                this.data[i + 1] = y * c - x * s
+            }
+        }
         if (pack || sack) {
             this.trunk(36, pack ? 0.74 + 0.31 * span : 1, 1, 1, 1.427, shoulderX, shoulder, shoulderZ, cy, sy, cp, sp)
         }
@@ -355,7 +401,8 @@ export class Rig {
         this.data[meta] = body.age
         this.data[meta + 1] = body.weight
         this.data[meta + 2] = body.nose
-        this.data[meta + 3] = pack || tool === 1 || tool === 2 || tool === 5 ? 2 : tool || basket || sack ? 3 : gesture
+        const both = ladder || pack || tool === 1 || tool === 2 || tool === 5
+        this.data[meta + 3] = both ? 2 : lamp || tool || basket || sack ? 3 : gesture
         if (can) {
             this.data[meta + 3] = free && gesture !== 2 ? 4 + gesture : 2
         }
@@ -376,7 +423,7 @@ export class Rig {
             const ankleY = 0.112 + (0.145 - 0.048 * body.weight) * Math.max(0, -step * side)
             const ankleZ = sit ? 0.487 : strike ? 0.235 * brace * side - 0.135 * (1 - brace) : -sweep * side + relaxed * 0.044
             const kneeY = sit ? 0.48 : (ankleY + pelvis) * 0.5 - 0.018 * relaxed
-            const kneeZ = sit ? 0.41 : (ankleZ + weight) * 0.5 + 0.048 + 0.088 * Math.abs(step) + 0.017 * relaxed
+            const kneeZ = sit ? 0.41 : (ankleZ + weight) * 0.5 + (ladder ? 0.104 : 0.048) + 0.088 * Math.abs(step) + 0.017 * relaxed
             const leg = 0.64 + 0.36 * body.hip
             const thigh = hipX + hip * body.hip
             const foot = hip * leg + side * (relaxed * 0.041 + 0.015 * body.weight)
@@ -399,7 +446,29 @@ export class Rig {
             let wx: number
             let wy: number
             let wz: number
-            if (carry) {
+            const braceRail = ladder && (!hold || !tool)
+            if (braceRail) {
+                this.holdRail(index, side, body.arm)
+                wx = this.wrist[0]
+                wy = this.wrist[1]
+                wz = this.wrist[2]
+            } else if (lamp) {
+                wx = hold ? 0.045 : -0.226
+                wy = (hold ? 1.665 : 1.15 + right) + left
+                wz = hold ? 0.64 : 0.61
+            } else if (load === 9) {
+                wx = side * 0.265
+                wy = 1.97
+                wz = 0.17
+            } else if (load === 10) {
+                wx = side * 0.18
+                wy = shoulder - 0.31 + 0.085 * side * Math.sin(phase * Math.PI * 2)
+                wz = shoulderZ + 0.44
+            } else if (raising || climbing) {
+                wx = side * 0.33
+                wy = shoulder + (climbing ? step * side * 0.65 : -0.24 + 0.71 * Math.sin(phase * Math.PI))
+                wz = shoulderZ + 0.48
+            } else if (carry) {
                 wx = hipX - Math.max(ease + 0.112, 0.298 * body.hip + 0.147)
                 wy = shoulder - arm + 0.052
                 wz = 0.101 + 0.14 * step
@@ -437,15 +506,33 @@ export class Rig {
             }
             const dy = wy - shoulder,
                 dz = wz - sz
-            const reach = Math.hypot(dy, dz) || 1
-            const bendArm =
-                Math.sqrt(Math.max(0.001, (0.355 * body.arm) ** 2 - (reach ** 2 + (wx - sx) ** 2) * 0.25)) / reach
-            const ex = (sx + wx) * 0.5 + side * (grip ? 0.164 : 0.026 + 0.047 * Math.abs(step))
-            const ey = (shoulder + wy) * 0.5 - dz * bendArm
-            const ez = (sz + wz) * 0.5 + dy * bendArm
+            let ex = (sx + wx) * 0.5
+            let ey = (shoulder + wy) * 0.5
+            let ez = (sz + wz) * 0.5
+            if (braceRail) {
+                // Project an elbow direction onto the circle allowed by the two bones.
+                // The close elbow points out, the far one comes forward under the beam.
+                const dx = wx - sx
+                const length2 = dx * dx + dy * dy + dz * dz
+                const px = hold ? 0.24 : -1, py = hold ? -1 : -1.28, pz = hold ? 0.52 : 0.36
+                const along = (px * dx + py * dy + pz * dz) / length2
+                const x = px - along * dx, y = py - along * dy, z = pz - along * dz
+                const r = Math.sqrt(Math.max(0, (0.355 * body.arm) ** 2 - length2 / 4)) / Math.hypot(x, y, z)
+                ex += x * r
+                ey += y * r
+                ez += z * r
+            } else {
+                const reach = Math.hypot(dy, dz) || 1
+                const bendArm =
+                    Math.sqrt(Math.max(0.001, (0.355 * body.arm) ** 2 - (reach ** 2 + (wx - sx) ** 2) * 0.25)) / reach
+                ex += side * (grip ? 0.164 : 0.026 + 0.047 * Math.abs(step))
+                ey -= dz * bendArm
+                ez += dy * bendArm
+            }
             this.segment(3 + index, u, 1.427, 0, 0.343, sx, shoulder, sz, ex, ey, ez, body.thickness)
             this.segment(9 + index, u, 1.084, -0.038, 0.286, ex, ey, ez, wx, wy, wz, 0.32 + 0.68 * body.thickness)
-            const hand = carry
+            const hand = lamp ? (hold ? 0 : -1.45)
+                : carry
                 ? 0
                 : point
                   ? -1.59
@@ -456,7 +543,9 @@ export class Rig {
                     : grip
                       ? (tool === 3 ? Math.atan2(0.82, 0.58) : angle) + Math.PI * 0.5
                       : Math.atan2(ez - wz, ey - wy) + support * side * 0.18
-            this.segment(11 + index, u, 0.798, 0.095, 1, wx, wy, wz, wx, wy - Math.cos(hand), wz - Math.sin(hand))
+            if (!braceRail) {
+                this.segment(11 + index, u, 0.798, 0.095, 1, wx, wy, wz, wx, wy - Math.cos(hand), wz - Math.sin(hand))
+            }
             this.blend(23 + index, 0, 1 + index, 0.54)
             this.blend(25 + index, 1 + index, 7 + index, 0.5)
             this.blend(27 + index, 0, 3 + index, 0.62)

@@ -72,15 +72,20 @@ test('Chopping, waiting for regrowth and trading a log change the same world and
     assert.ok(tree.until < state.time)
 })
 
-test('Walkers leave space for both fencers and their blades', () => {
+test('Walkers leave space for the fencers, Nell’s lantern and Pell’s call', () => {
     const play = game(build(), new URLSearchParams('skip&people=1200'))
     for (let frame = 0; frame < 120; frame++) {
         play.update(frame * 0.15, 0.15)
+        const nell = play.state.people[0]?.target
+        const pell = play.state.people[1]?.target
+        assert.ok(nell && pell)
         for (let i = 0; i < play.state.count; i++) {
             const a = play.state.people[i]
             if (a?.moving) {
                 const { x, z } = a.target
                 assert.ok(Math.abs(x + 4) > 1.84 || Math.abs(z - 7) > 0.84)
+                assert.ok(Math.hypot(x - nell.x, z - nell.z) > 1.4)
+                assert.ok(Math.hypot(x - pell.x, z - pell.z) > 1.4)
             }
         }
     }

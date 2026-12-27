@@ -1,3 +1,4 @@
+import { westView } from './west/render.ts'
 import { beatSec, FrameClock } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
@@ -11,7 +12,7 @@ import { index } from './land.ts'
 import { game, limit } from './life.ts'
 import { Lights } from './lights.ts'
 import { clamp } from './mesh.ts'
-import { Rig, maxRigs, swingTime, impact, period, parries } from './motion.ts'
+import { Rig, maxRigs, swingTime, impact, period, parries, lampPose, shoulderLadder } from './motion.ts'
 import { music } from './music.ts'
 import { Quality, levels } from './quality.ts'
 import { View, renderer } from './renderer.ts'
@@ -21,6 +22,8 @@ import { tuft, pebble, verge } from './verge.ts'
 import { detailAt, wardrobe } from './wardrobe.ts'
 import { colossus, fire, stump, tree } from './wild.ts'
 import type { Thing } from './world.ts'
+import { westPanel } from './west/panel.ts'
+import { remember } from './west/save.ts'
 import { build } from './world.ts'
 
 function surface(id: string) {
@@ -70,22 +73,25 @@ const song = music(state)
 const play = roadside(world, townGame, query, (contest, result, ate) => {
     song.out.battle(roadNotes(contest, result, ate))
 })
+const west = westView(gpu, view, world, play)
 const beasts = models(gpu, view, world, play)
+const save = remember(play, query)
+play.west.setAudio((notes) => song.out.battle(notes))
 const town = wardrobe(gpu, state.people)
 const { hero } = state
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
 const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
 const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
+const westMenu = westPanel(play, input.ui, song.unlock)
 const clock = new FrameClock()
 document.addEventListener('visibilitychange', () => {
     clock.pause()
-    if (document.hidden && play.fight) song.out.silence()
+    if (document.hidden && (play.fight || play.west.fight)) song.out.silence()
 })
 function resize() {
     canvas.width = ink.width = view.width = innerWidth
     canvas.height = ink.height = view.height = innerHeight
-    view.f = Math.min(innerWidth * 1.52, innerHeight * 0.89)
 }
 resize()
 globalThis.addEventListener('resize', resize)
@@ -139,6 +145,7 @@ function strike(o: Thing, target: Thing, angle: number, tool: number, phase: num
     instance(b, o.x + Math.sin(angle) * reach, o.y + h, o.z + Math.cos(angle) * reach, angle, 1 - age * 2, 0, 1)
     b.data[b.size * 12 - 5] = age
 }
+let facing = Number.NaN
 const lastAngle = new Float32Array(limit + 1).fill(Number.NaN)
 const inertia = new Float32Array(limit + 1)
 const trails = new Float32Array(limit + 1)
@@ -210,8 +217,17 @@ function animate(t: number, swing: number, dt: number) {
     }
     playerLook += ((attention[0] ?? 0) - playerLook) * tracking
     const dance = state.dance > t
-    const phase = play.fight ? play.phase : ((t - state.started) / period) % 1
-    garmentMotion(0, state.angle, state.walking, dt)
+    const { work } = play.west
+    const load = play.west.data.resting ? 4 : work === 'raise' ? 7 : work === 'climb' || work === 'down' ? 8 :
+        work === 'ride' ? 9 : work === 'gather' ? 10 : state.pack.shoulder ? shoulderLadder : 0
+    const phase = play.fight ? play.phase : play.west.fight ? Math.min(1, play.west.hit * 2.4) :
+        work === 'raise' ? play.west.progress : ((t - state.started) / period) % 1
+    // A loaded turn takes a little of the tick. Keep movement and combat on the clock.
+    const delta = state.angle - facing
+    facing = load === shoulderLadder && !state.tool && Number.isFinite(facing)
+        ? state.angle - Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.exp(-dt * 12)
+        : state.angle
+    garmentMotion(0, facing, state.walking, dt)
     rig.pose(
         state.step,
         dance ? -2.2 + swing : -state.step,
@@ -221,14 +237,14 @@ function animate(t: number, swing: number, dt: number) {
         t,
         inertia[0],
         trails[0],
-        0,
+        load,
         playerBody,
         playerLook,
         0,
         false,
-        play.down,
+        play.down || play.west.down,
     )
-    if (!play.fight) {
+    if (!play.fight && !play.west.fight) {
         strike(hero, state.target, state.angle, state.tool, phase, t)
     }
     beasts.animate(rig, t)
@@ -248,7 +264,7 @@ function animate(t: number, swing: number, dt: number) {
         const tool = a.tool === 4 && parries(t, i) ? 6 : a.tool
         garmentMotion(i + 1, a.angle, a.moving, dt)
         if (scan) {
-            attention[i + 1] = tool ? 0 : passing(o, a.angle)
+            attention[i + 1] = tool || a.load === lampPose ? 0 : passing(o, a.angle)
         }
         a.look += ((attention[i + 1] ?? 0) - a.look) * tracking
         const point = !a.moving && a.speech > t - 1.6 ? 1 : 0
@@ -283,7 +299,7 @@ function frame(ms: number) {
     song.out.updateCaptions(t)
     play.update(t, dt)
     input.update(dt)
-    song.update(Boolean(play.fight))
+    song.update(Boolean(play.fight || play.west.fight))
     const arrival = state.flight ? clamp(t / 20) : 1
     if (arrival >= 1) {
         state.flight = false
@@ -301,13 +317,15 @@ function frame(ms: number) {
     const pitch = indoors ? 1.21 : state.flight || play.focus ? base : clearance(state.yaw, base, distance, dt)
     view.orbit(
         hero.x,
-        hero.y + (indoors ? 1 : Math.min(2.76, distance * 0.24) + 2.25 * (1 - focus)),
+        hero.y + (indoors ? 1 : clamp(distance * 0.24, state.pack.shoulder ? 1.44 : 0, 2.76) + 2.25 * (1 - focus)),
         hero.z,
         state.yaw + fly * 0.533,
         pitch,
         distance,
     )
+    view.f = Math.min(view.width * 1.52, view.height * 0.89)
     beasts.camera()
+    west.camera()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (t > 32 && Math.floor(t / 74) !== Math.floor((t - dt) / 74)) {
@@ -321,6 +339,8 @@ function frame(ms: number) {
     scene(t, day, phase, distance, false)
     paint(t, clock.elapsedMs, day)
     notices()
+    westMenu(Boolean(play.fight || play.seen || play.destination))
+    save()
     requestAnimationFrame(frame)
 }
 
@@ -346,6 +366,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     gpu.begin(t, day, phase, distance, depth, level)
     if (!depth) {
         lights.update(world, view, t, day)
+        west.light(lights, t, day)
         gpu.illuminate(lights, state.area === 1 ? 0 : state.weather, level)
     }
     if (!depth && level > 0) {
@@ -440,7 +461,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         hero.x,
         hero.y,
         hero.z,
-        state.angle + (dance ? swing : 0),
+        facing + (dance ? swing : 0),
         0x435d72,
         0x364057,
         0xe1ac7f,
@@ -514,13 +535,14 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
             distant ? 8 + 2 * a.body.distant + blend : a.left,
             angles,
             tool,
-            i + 1,
+            a.body.seed,
             tool ? 2 : a.mood,
             load,
             propFade,
         )
     }
     town.draw()
+    west.draw(depth, people)
     beasts.draw(depth)
     beasts.player(people, hands)
     if (!depth || level > 0) {

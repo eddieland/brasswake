@@ -41,11 +41,31 @@ export function music(state: State) {
     let last = -1
     function sound(name: string) {
         if (name === 'step') {
-            let count = 0
-            for (const n of state.bag) {
-                count += n
+            const count = state.pack.places()
+            if (state.pack.shoulder) {
+                const low = state.lastStep % 2 === 0
+                out.send([
+                    note('wood', 'ground', 0.083, low ? 0.41 : 0.27, low ? 0.64 : 0.79),
+                    note('wood', 'ground', 0.155, 0.18, low ? 1.12 : 1.27),
+                ])
+                if (state.lastStep % 5 === 1) out.send([note('rope', 'ground', 0.1, 0.23, 1.23)])
             }
-            out.send([note(step(surface(state), count >= bagSize), 'ground', 0, 0.82, state.lastStep % 2 ? 1 : 0.92)])
+            out.send([note(step(surface(state), state.pack.shoulder || count >= bagSize), 'ground', 0, 0.82, state.lastStep % 2 ? 1 : 0.92)])
+        } else if (name === 'peg' || name === 'rung') {
+            out.send([note('wood', 'contact', 0, 0.75, name === 'peg' ? 0.81 : 1.14),
+                note('rope', 'ground', 0.07, 0.32, 1.67)])
+        } else if (name === 'lift' || name === 'lower') {
+            out.send([note('rope', 'contact', 0, 0.79, name === 'lift' ? 1 : 0.74),
+                note('wood', 'contact', 0.17, 1, 0.64), note('wood', 'contact', 0.28, 0.61, 0.98)])
+        } else if (name === 'pulley') {
+            out.send([note('rope', 'ground', 0, 0.51, 1.4), note('rope', 'ground', 0.28, 0.42, 1.67)])
+        } else if (name === 'lamp') {
+            out.send([note('stone'), note('split', 'contact', 0.09, 0.53, 1.23),
+                note('cast', 'ready', 0.27, 0.72), note('small', 'ready', 0.69, 0.49)])
+        } else if (name === 'echo') {
+            out.send([note('low', 'ready'), note('high', 'ready', 0.28)])
+        } else if (name === 'nip') {
+            out.send([note('nip', 'warning')])
         } else if (name === 'rail' || name === 'split' || name === 'ring') {
             out.send([note(name === 'ring' ? 'small' : name)])
         } else if (name === 'axe') {

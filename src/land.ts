@@ -1,3 +1,4 @@
+import { longPath, westBed } from './west/places.ts'
 import { fabric } from './materials.ts'
 import { Mesh, clamp, dice, shade } from './mesh.ts'
 import type { Point } from './mesh.ts'
@@ -89,12 +90,18 @@ export class Land {
                 const level = 5.8 + 2.1 * clamp((-z - 44) / 3)
                 this.floor[i] = (this.floor[i] ?? 0) * (1 - bed) + level * bed
             }
+            if (westBed(x, z)) {
+                const slope = clamp((-x - 23) / 7) * clamp((x + 65) / 5) * clamp((z + 12) / 3) * clamp((7 - z) / 3)
+                const grade = 1.3 + 2.05 * clamp((-x - 38) / 11) + 0.48 * clamp((-z - 2) / 6)
+                this.floor[i] = (this.floor[i] ?? 0) * (1 - slope) + grade * slope
+            }
             this.blocked[i] = Number((stream && !bridge) || r >= 69)
             this.wet[i] = Number(stream && !bridge)
             const base = path ? (r < 17 ? 0xb49a70 : v === 1 ? 0x8e8e89 : 0xa48455) : (pigments[v] ?? 0)
             const track = landing(x, z) && verge < 2.4
             const ground = stream ? (bridge ? 0x88542c : water) : h > 6 && v === 1 ? 0xe8ece9 : base
-            const c = track ? (z > -46 ? 0x81979c : 0xa98c75) : ground
+            const trail = longPath(x, z)
+            const c = trail ? 0xae8c60 : track ? (z > -46 ? 0x81979c : 0xa98c75) : ground
             this.color[i] = shade(c, stream ? 1 : 0.86 + roll() * 0.29 + hills * (path ? 0.05 : 0.115))
         }
         const m = this.paving

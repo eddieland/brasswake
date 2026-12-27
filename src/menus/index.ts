@@ -104,7 +104,6 @@ export function tooltip(target: HTMLButtonElement, text: string) {
     target.append(tip)
     let timer: ReturnType<typeof setTimeout> | undefined
     let held = false
-    let touch = false
     function show() {
         if (!tip.isConnected || tip.matches(':popover-open')) {
             return
@@ -124,13 +123,13 @@ export function tooltip(target: HTMLButtonElement, text: string) {
         }
     }
     target.addEventListener('pointerenter', (e) => {
-        touch = e.pointerType === 'touch'
-        if (!touch) {
+        if (e.pointerType !== 'touch') {
             show()
         }
     })
     target.addEventListener('focus', () => {
-        if (!touch) {
+        // Closing a touch menu can restore focus without asking for another tooltip.
+        if (target.matches(':focus-visible')) {
             show()
         }
     })
@@ -145,7 +144,6 @@ export function tooltip(target: HTMLButtonElement, text: string) {
     })
     target.addEventListener('pointerup', () => {
         clearTimeout(timer)
-        touch = false
     })
     target.addEventListener(
         'click',

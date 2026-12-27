@@ -1,7 +1,7 @@
 import { beatSec as tickSec } from '../clock.ts'
 import { readyRolls } from '../combat/bout.ts'
 import type { Order, Style } from '../combat/bout.ts'
-import { itemNames } from '../life.ts'
+import { trophyStart } from '../west/cargo.ts'
 import type { Game } from '../life.ts'
 import { clamp } from '../mesh.ts'
 import { impact } from '../motion.ts'
@@ -224,7 +224,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         aim(spawn)
     }
     function walk(x: number, z: number, target?: Thing) {
-        if (fight) {
+        if (fight || play.west.fight || play.west.data.roof || play.west.work) {
             return
         }
         approach = undefined
@@ -234,6 +234,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         play.walk(x, z, target)
     }
     function inspect(a: Action, commit: boolean) {
+        if (fight || play.west.fight || play.west.data.roof || play.west.work) return
         const { site } = a
         walk(site.x, start(site))
         approach = a
@@ -241,7 +242,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         committed = commit
     }
     function use(o: Thing) {
-        if (fight) {
+        if (fight || play.west.fight || play.west.data.roof || play.west.work) {
             return
         }
         const a = actors.find((p) => p.body === o)
@@ -260,6 +261,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (!again) {
             seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
         }
+        if (style === 'Bow' && state.pack.shoulder) style = 'Blade'
         fight = contest(site, kit, style, seed)
         aim(a)
         a.active = true
@@ -280,13 +282,14 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         const { Blade, Bow, Spark } = left.used
         spent = `Bread ${readyRolls - left.food} · Shafts ${Bow} · Chips ${Spark} · Wear ${Blade + Bow + Spark}`
         if (left.hp && !right.hp) {
-            const slot = itemNames.length + encounters.indexOf(site)
-            state.bag[slot] = (state.bag[slot] ?? 0) + 1
+            const slot = trophyStart + encounters.indexOf(site)
+            const space = state.pack.add(slot)
             result = `Won · ${site.prize}`
-            lesson = 'The trophy is in your satchel.'
+            lesson = space ? 'The trophy is in your satchel.' : 'No free place for the trophy.'
             state.sound('horn')
         } else {
             result = `${(right.hp ? 'Fell to ' : 'Both fell · ') + names[last]} · ${hit}`
+            state.pack.fall()
             lesson = why
         }
     }
@@ -470,6 +473,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         else audience = undefined
     }
     function command(next: Order) {
+        if (next === 'Bow' && state.pack.shoulder) {
+            if (!fight) style = 'Spark'
+            return
+        }
         if (fight) {
             if (ended >= 0 || (fight.site !== gate && !orderAvailable(fight, next))) return
             order = order === next ? 'wait' : next
@@ -588,7 +595,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return order
         },
         get style() {
-            return style
+            return state.pack.shoulder && style === 'Bow' ? 'Blade' : style
         },
         get result() {
             return result
