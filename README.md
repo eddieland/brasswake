@@ -25,3 +25,7 @@ The photographs are public domain (CC0), from the Open Access collection of The 
 | `brasswake/board-8-old-road.jpg` | [382998](https://www.metmuseum.org/art/collection/search/382998), [36545](https://www.metmuseum.org/art/collection/search/36545), [286435](https://www.metmuseum.org/art/collection/search/286435) |
 
 Only our own pictures, and works that are free to use, each with its source.
+
+## Creatures
+
+[Boards 09–16](brasswake/creatures/README.md) follow six new foes from the road to the workbench. Our drawings, player views, size comparison and blind silhouette tests.
