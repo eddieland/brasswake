@@ -9,10 +9,11 @@ import { well } from './beasts/well.ts'
 import { encounters, sites, sow } from './beasts/road.ts'
 import { braid, bush, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
+import { plain, twisted } from './west/residents.ts'
 import { gate } from './menus/gate.ts'
-import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
+import { button, cues, panel, slot, icon } from './menus/index.ts'
 import type { Icon } from './menus/index.ts'
-import { identify, label, sizeKey, still } from './menus/roll.ts'
+import { guardPress, identify, label, sizeKey, still } from './menus/roll.ts'
 import { TAU, clamp } from './mesh.ts'
 import type { music } from './music.ts'
 import { levels } from './quality.ts'
@@ -83,8 +84,8 @@ items[coins] = 'coins'
 items[roll] = 'roll'
 descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder.'
 descriptions[fibre] = 'For binding rungs at the jig.'
-descriptions[wick] = 'Cut on the lodge roof for the night carts.'
-descriptions[braid] = 'A longer burn. Nell pays extra.'
+descriptions[wick] = 'A plain wick for the night carts.'
+descriptions[braid] = 'A longer burn. Good for lighting peat.'
 descriptions[bush] = 'The rigger in Bellwick needs this for the town well.'
 descriptions[truffle] = 'Pell wants one for the oven in Bellwick.'
 descriptions[coins] = 'Earned in Bellwick.'
@@ -99,6 +100,7 @@ export function hud(
     counts: { triangles: number; calls: number; passes: number; bytes: number },
     quality: Quality,
 ) {
+    guardPress()
     const c = pen(ink)
     const westData = play.west.data
     let map = atlas(world, westData.cleared, westData.open)
@@ -151,7 +153,8 @@ export function hud(
         c.arc(mx, my, r, 0, TAU)
         c.clip()
         c.translate(mx, my)
-        c.rotate(-state.yaw)
+        // The road camera can swing round the traveller independently of their heading.
+        c.transform(v.co, -v.si, v.si, v.co, 0, 0)
         const f = r / 24
         c.fillStyle = '#247dad'
         c.fillRect(-r * 2, -r * 2, r * 4, r * 4)
@@ -181,8 +184,8 @@ export function hud(
             disk(c, x, y, 2.6, dark)
             disk(c, x, y, 1.7, brass)
         }
-        const nx = mx - Math.sin(state.yaw) * (r + 5),
-            ny = my - Math.cos(state.yaw) * (r + 5)
+        const nx = mx - v.si * (r + 5),
+            ny = my - v.co * (r + 5)
         disk(c, nx, ny, 11, dark)
         disk(c, nx, ny, 9, '#962917')
         label(c, 'N', nx, ny)
@@ -213,14 +216,14 @@ export function hud(
         button('Map', 'map'),
         button('Horn', 'horn'),
         button('Sound', 'sound'),
-        button('Meter', 'meter'),
+        button('', 'settings'),
     ]
-    const names = ['Satchel', 'World map', 'Muster horn', 'Sound', 'Frame meter']
+    const names = ['Satchel', 'World map', 'Muster horn', 'Sound', 'Display settings']
     for (const [i, key] of tools.entries()) {
         key.id = `tool-${i}`
         key.setAttribute('aria-label', names[i] ?? '')
-        dock.append(key)
-        tooltip(key, names[i] ?? '')
+        if (i === 4) sign.append(key)
+        else dock.append(key)
         key.addEventListener('click', () => {
             if (i === 3) {
                 song.toggle()
@@ -264,7 +267,9 @@ export function hud(
     sheet.setAttribute('aria-label', 'Walk on map')
     sheet.append(map)
     const dot = document.createElement('span')
-    sheet.append(dot)
+    const goal = document.createElement('span')
+    goal.className = 'goal'
+    sheet.append(goal, dot)
     sheet.addEventListener('click', (e) => {
         const rect = sheet.getBoundingClientRect()
         if (e.detail) {
@@ -278,7 +283,7 @@ export function hud(
         close()
     })
     const legend = document.createElement('div')
-    legend.className = 'bw-row'
+    legend.className = 'bw-row regions'
     for (const p of places) {
         const destination = button(p.name)
         destination.addEventListener('click', () => {
@@ -298,11 +303,10 @@ export function hud(
         trail.append(stop)
     }
     const route = document.createElement('p')
-    const directions = 'Salt road north. Rutsow east, then north to the Well.'
     const west = button('West lodge', 'ladder')
     west.onclick = () => {
         play.dismiss()
-        play.west.act('lodge')
+        play.use(play.west.lodge)
         close()
     }
     trail.prepend(west)
@@ -311,7 +315,37 @@ export function hud(
         play.returnToRigger()
         close()
     }
-    const atlasPanel = panel('World map', rigger, sheet, route, trail, legend)
+    const island = document.createElement('a')
+    island.href = '/island'
+    island.textContent = 'Visit the first island'
+    const atlasPanel = panel('World map', rigger, sheet, route, trail, legend, island)
+    function showRoute() {
+        const { way, work } = play.west
+        const blocked = westData.roof || !!work
+        const toLodge = play.west.toLodge()
+        const site = play.destination
+        rigger.hidden = blocked || !state.bag[bush]
+        const message = westData.roof ? 'Climb down or slide home first.' : work ? 'Work in progress' :
+            site ? site.name + ' · ' + site.kind : toLodge ? 'West road · Lodge' :
+            way === 'baker' ? 'Bellwick · Pell’s oven' : way === 'market' || way === 'home' ? 'Bellwick' :
+            state.walking ? 'Walking' : ''
+        if (route.textContent !== message) route.textContent = message
+        if (sheet.disabled !== blocked) {
+            sheet.disabled = blocked
+            for (const key of atlasPanel.querySelectorAll('div button')) {
+                if (key instanceof HTMLButtonElement) key.disabled = blocked
+            }
+        }
+        goal.hidden = blocked || !state.walking
+        if (!goal.hidden) {
+            const x = toLodge ? foot : site?.x ?? east(state.destination)
+            const z = toLodge ? 0 : site?.z ?? south(state.destination)
+            goal.style.left = `${50 + (x * 100) / 145}%`
+            goal.style.top = `${50 + (z * 100) / 145}%`
+        }
+        dot.style.left = `${50 + (hero.x * 100) / 145}%`
+        dot.style.top = `${50 + (hero.z * 100) / 145}%`
+    }
     const gateSign = button('North road · Giant ape', 'bell')
     gateSign.id = 'north-gate'
     gateSign.addEventListener('click', () => {
@@ -338,7 +372,7 @@ export function hud(
         return k
     })
     options.append(weather, cycle, sizeKey(), ...levelKeys)
-    const meter = panel('Frame meter', stats, options)
+    const meter = panel('Display', options, stats)
     if (slider) {
         slider.hidden = false
         stats.after(slider)
@@ -381,10 +415,8 @@ export function hud(
         }
         open = current
         if (open === 1) {
-            rigger.hidden = westData.roof || !!play.west.work || !state.bag[bush]
             atlasPanel.scrollTop = 0
-            route.textContent = westData.roof ? 'Slide home or climb down to walk on the map.' :
-                play.west.work ? 'Finish work before setting off.' : directions
+            showRoute()
         }
         for (const [i, pane] of panels.entries()) {
             if (!pane) {
@@ -436,7 +468,7 @@ export function hud(
         const stamp = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} · ${state.pack.stride ? state.pack.stride + ' steps' : sky}`
         if (when.textContent !== stamp || place.textContent !== zone) {
             place.textContent = zone
-            sign.querySelector('svg')?.remove()
+            sign.querySelector(':scope > svg')?.remove()
             sign.insertAdjacentHTML('afterbegin', icon(day < 0.25 ? 'moon' : 'sun'))
             when.textContent = stamp
         }
@@ -451,11 +483,14 @@ export function hud(
         if (open === 0) {
             if (westData.open && shoulder.textContent !== 'Set bar down') shoulder.textContent = 'Set bar down'
             eat.hidden = !state.bag[roll] || state.pack.shoulder || !!play.west.work || state.pack.stride > 0
+            const label = westData.inn.stage === 1 && state.bag[roll] === 2 ? 'Eat one of Mira’s rolls' : 'Eat a roll · Walk faster'
+            if (eat.textContent !== label) eat.textContent = label
         }
         shoulder.hidden = !state.pack.shoulder || !!play.west.work || !!play.west.fight
         if (open !== 0) discard.hidden = true
-        if (open === 0 && cache !== state.bag.join(',') + '/' + state.pack.loose.join(',')) {
-            cache = state.bag.join(',') + '/' + state.pack.loose.join(',')
+        const bagKey = open === 0 ? state.bag.join(',') + '/' + state.pack.loose.join(',') + '/' + westData.filled[0] : ''
+        if (open === 0 && cache !== bagKey) {
+            cache = bagKey
             discard.hidden = true
             purse.textContent = 'Satchel  ·  ' + state.pack.places() + '/' + bagSize + '  ·  ' + (state.bag[coins] ?? 0) + 'c'
             grid.replaceChildren()
@@ -476,7 +511,10 @@ export function hud(
                         key.prepend(art)
                     }
                     const loose = j - places.indexOf(i) < (state.pack.loose[i] ?? 0)
-                    const note = (loose ? 'Loose · ' : 'Owned · ') + (descriptions[i] ?? prize?.note ?? '')
+                    const price = !westData.filled[0] && (i === wick ? plain.price : i === braid ? twisted.price : 0)
+                    const description = price ? (i === wick ? 'Plain. ' : '') + 'Nell pays ' + price + ' coins.' :
+                        descriptions[i] ?? prize?.note ?? ''
+                    const note = (loose ? 'Loose · ' : 'Owned · ') + description
                     identify(key, title, note, true)
                     key.addEventListener('click', () => {
                         if (song.enabled()) {
@@ -491,10 +529,7 @@ export function hud(
                 grid.append(key)
             }
         }
-        if (open === 1) {
-            dot.style.left = `${50 + (hero.x * 100) / 145}%`
-            dot.style.top = `${50 + (hero.z * 100) / 145}%`
-        }
+        if (open === 1) showRoute()
         if (open === 4) {
             stats.textContent = `${counts.triangles.toLocaleString('en-US')} triangles · ${counts.calls} calls
 ${avg.toFixed(1)} ms · ${Math.round(1000 / avg)} fps · ${state.count} residents
@@ -504,7 +539,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             }
         }
         const line = play.destination
-            ? `Walking to ${play.destination.name} · ${play.destination.kind}`
+            ? open === -1 ? `Walking to ${play.destination.name} · ${play.destination.kind}` : ''
             : t < state.end ? state.line : ''
         if (toast.textContent !== line) {
             toast.textContent = line
@@ -514,6 +549,17 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
     const xs = new Float32Array(7),
         ys = new Float32Array(7)
     const said = Array.from({ length: 7 }, () => '')
+    // The ink canvas floats above the landscape. Keep the same hit boxes as the
+    // painted speech so a press on a line can't send the traveller behind it.
+    const bubbles = said.map(() => new DOMRect())
+    let lines = 0
+    function onSpeech(x: number, y: number) {
+        for (let i = 0; i < lines; i++) {
+            const b = bubbles[i]
+            if (b && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom) return true
+        }
+        return false
+    }
     function speech(t: number) {
         let n = 0
         const max = w < 600 ? 2 : 3
@@ -558,7 +604,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 said[n] = p.line
                 xs[n] = x
                 ys[n++] = y
-                label(c, p.line, x, y, undefined, greeting)
+                label(c, p.line, x, y, undefined, greeting, bubbles[lines++])
             }
         }
         state.hits.draw(c, v, t)
@@ -566,7 +612,8 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             label(c, state.pop, v.sx + 15, v.sy - (still.matches ? 0 : 31 * (t - state.rise)), '#9dffcb')
         }
     }
-    ui.hint = (x, y) => (Math.hypot(x - mx, y - my) < r + 12 ? 'Walk on map' : '')
+    ui.hint = (x, y) => Math.hypot(x - mx, y - my) < r + 12 ? 'Walk on map' :
+        play.west.greeting() && onSpeech(x, y) ? 'Talk to Nell' : ''
     ui.tap = (x, y) => {
         if (play.west.fight) return true
         if (ui.menu || ui.open !== -1) {
@@ -579,13 +626,18 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             play.walk(hero.x + dx * v.co - dz * v.si, hero.z + dx * v.si + dz * v.co)
             return true
         }
+        if (onSpeech(x, y)) {
+            if (play.west.greeting()) play.use(world.lantern)
+            return true
+        }
         return false
     }
-    function draw(t: number, elapsedMs: number, day: number) {
+    function draw(t: number, elapsedMs: number, day: number, arrival: number) {
         if (w !== v.width || h !== v.height) {
             size()
         }
         c.clearRect(0, 0, w, h)
+        lines = 0
         if (elapsedMs > 0) avg += (elapsedMs - avg) * 0.06
         root.hidden = Boolean(play.fight)
         if (play.fight) return
@@ -603,7 +655,8 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 }
             }
         }
-        gateSign.hidden = state.flight || play.west.greeting() || (play.west.data.met && !play.west.data.open) || state.walking || ui.menu || ui.open !== -1 ||
+        gateSign.hidden = state.flight || play.west.greeting() || play.west.buyer >= 0 ||
+            (westData.met && !westData.open) || state.walking || ui.menu || ui.open !== -1 ||
             state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
             v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160
         if (!gateSign.hidden) {
@@ -611,8 +664,10 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             gateSign.style.top = `${Math.max(w < 600 ? 174 : 92, Math.round(v.sy))}px`
         }
         sign.hidden = state.flight
-        dock.hidden = state.flight || Boolean(play.west.fight) || Boolean(play.destination) || (Boolean(play.seen) && ui.open === -1)
-        intro.hidden = !state.flight || t > 6.5
+        dock.hidden = state.flight || Boolean(play.west.fight) || (Boolean(play.seen) && ui.open === -1)
+        tools[4]!.hidden = Boolean(play.west.fight)
+        tools[2]!.disabled = !!play.destination || !!play.west.work || westData.roof || state.pack.shoulder || hero.x < -20
+        intro.hidden = arrival > 0.36
         skip.hidden = !state.flight
         if (state.flight) {
             return

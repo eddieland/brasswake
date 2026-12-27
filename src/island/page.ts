@@ -8,7 +8,7 @@ import { workshop } from '../knock.ts'
 import { gate } from '../menus/gate.ts'
 import { button as menuButton, cues, icon as picture, slot } from '../menus/index.ts'
 import type { Icon } from '../menus/index.ts'
-import { identify, price, sizeKey, still, volume } from '../menus/roll.ts'
+import { guardPress, identify, price, sizeKey, still, volume } from '../menus/roll.ts'
 import { clamp } from '../mesh.ts'
 import { beat } from '../skills/cut.ts'
 import { note as cue } from '../sound/mix.ts'
@@ -29,6 +29,7 @@ function find(query: string) {
     return e
 }
 const canvas = find('#sea')
+guardPress()
 const overlay = find('#ink')
 if (!(canvas instanceof HTMLCanvasElement && overlay instanceof HTMLCanvasElement)) {
     throw new TypeError('Missing canvas')
@@ -1152,7 +1153,7 @@ function lift(e: PointerEvent) {
 canvas.addEventListener('pointercancel', lift)
 canvas.addEventListener('lostpointercapture', lift)
 canvas.addEventListener('pointerup', (e) => {
-    if (!lift(e) || dragged || e.button !== 0) {
+    if (!lift(e) || dragged || e.button !== 0 || document.elementFromPoint(e.clientX, e.clientY) !== canvas) {
         return
     }
     if (blocked || !canExplore(!panel.hidden, state)) {

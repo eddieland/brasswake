@@ -304,6 +304,7 @@ function animate(t: number, swing: number, dt: number) {
     }
     gpu.uploadRig(rig)
 }
+let flightMs = 0
 function frame(ms: number) {
     if (document.hidden) {
         requestAnimationFrame(frame)
@@ -317,7 +318,10 @@ function frame(ms: number) {
     play.update(t, dt)
     input.update(dt)
     song.update(Boolean(play.fight || play.west.fight))
-    const arrival = state.flight ? clamp(t / 20) : 1
+    // The descent is a camera move. A slow display needn't spend a minute
+    // getting to the market. Keep the simulation on its own capped clock.
+    if (state.flight) flightMs += clock.elapsedMs
+    const arrival = state.flight && !still.matches ? clamp(flightMs / 9000) : 1
     if (arrival >= 1) {
         state.flight = false
     }
@@ -354,7 +358,7 @@ function frame(ms: number) {
     animate(t, Math.sin((t * Math.PI) / beatSec), dt)
     scene(t, day, phase, distance, true)
     scene(t, day, phase, distance, false)
-    paint(t, clock.elapsedMs, day)
+    paint(t, clock.elapsedMs, day, arrival)
     notices()
     westMenu(Boolean(play.fight || play.seen || play.destination))
     save()

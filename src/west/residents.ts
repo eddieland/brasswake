@@ -10,14 +10,14 @@ import type { Lodgings } from './lodge.ts'
 import { floor, foot } from './places.ts'
 
 export const needs = [
-    { name: 'Nell', budget: 14, line: 'I’ve oil for the night carts, but no wick. Will you cut me one on the roof?' },
+    { name: 'Nell', budget: 14, line: 'My lad got home by your light. Could you cut a wick on the lodge roof?' },
     { name: 'Pell', budget: 6, line: 'Two more mouths up at the lodge tonight. Can you spare two logs for my oven?' },
 ] as const
 
 // Show exactly the exchange the person will accept. A longer burn earns the rest of Nell’s purse.
 const timber = { item: logs, amount: 2, price: 6, label: 'two logs' }
-const plain = { item: wick, amount: 1, price: 9, label: 'wick' }
-const twisted = { item: braid, amount: 1, price: 14, label: 'braid' }
+export const plain = { item: wick, amount: 1, price: 9, label: 'wick' }
+export const twisted = { item: braid, amount: 1, price: 14, label: 'braid' }
 
 export function offer(buyer: number, bag: number[]) {
     const bid = buyer === 1 ? timber : bag[braid] ? twisted : plain
@@ -63,7 +63,7 @@ export function neighbors(state: Town['state'], land: Land) {
         const nell = state.people[0]
         const pell = state.people[1]
         if (nell) {
-            nell.line = data.open ? data.filled[0] ? 'mind the flame' : 'any wick up there?' : 'no lamp out west'
+            nell.line = data.open ? data.filled[0] ? 'your wick’s still burning' : 'my lad’s home!' : 'no lamp out west'
             // Lift the lamp by its bail, rub the glass twice, put it back on the cloth.
             const lift = clamp(0.45 - 0.76 * Math.cos(time * 1.56))
             nell.load = lampPose

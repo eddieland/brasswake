@@ -147,7 +147,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             held = true
         } else if (!drag && e.pointerType !== 'mouse') {
             timer = globalThis.setTimeout(() => {
-                tap(originX, originY, true)
+                if (document.elementFromPoint(originX, originY) === canvas) tap(originX, originY, true)
                 held = true
             }, 480)
         }
@@ -192,7 +192,8 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         clearTimeout(timer)
         // A button that closes its panel on press leaves the release to the ground.
         if (!fingers.delete(e.pointerId)) return
-        if (!held && !drag) {
+        // Pointer capture may have carried us onto a newly opened panel.
+        if (!held && !drag && document.elementFromPoint(e.clientX, e.clientY) === canvas) {
             tap(e.clientX, e.clientY, false)
         }
         if (e.pointerType !== 'mouse' && !ui.menu) {
@@ -201,10 +202,11 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             ui.hover = undefined
         }
     })
-    canvas.addEventListener('pointercancel', (e) => {
-        clearTimeout(timer)
-        fingers.delete(e.pointerId)
-    })
+    function cancel(e: PointerEvent) {
+        if (fingers.delete(e.pointerId)) clearTimeout(timer)
+    }
+    canvas.addEventListener('pointercancel', cancel)
+    canvas.addEventListener('lostpointercapture', cancel)
     canvas.addEventListener('pointerleave', () => {
         ui.mx = -1
         ui.hot = ''

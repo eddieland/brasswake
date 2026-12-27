@@ -78,6 +78,8 @@ const drawings = {
 <circle cx="16" cy="33" r="6" fill="#54867e"/><circle cx="16" cy="33" r="2" fill="#ffdc70"/>
 <path fill="none" stroke="#fff0bf" stroke-width="2" d="M36 5v31q0 11-8 3l-1-5"/>
 <path fill="#f55c33" d="m36 17 6 6v6H30v-6z"/><path fill="#fff1c2" d="M30 27h12l-6 7z"/>`,
+    settings: `<path fill="none" stroke="#c4d9ec" stroke-width="4" d="M5 11H43M5 24H43M5 37H43"/>
+        <g fill="#ffdb89"><circle cx="16" cy="11" r="6"/><circle cx="33" cy="24" r="6"/><circle cx="20" cy="37" r="6"/></g>`,
     meter: `<path fill="#599994" d="M4 43V22h10v21zm15 0V13h10v30z"/>
 <path fill="#ffd676" d="M34 43V4h10v39z"/><path fill="#bcfff7" d="M4 22h10v6H4zm15-9h10v6H19z"/>`,
     replay: `<path fill="#f2a83a" d="M7 20 13 9l12-5 13 5 7 14-5 13-11 8-14-1-4-8 15 1 8-5 2-10-7-8-10 1-4 7z"/>

@@ -51,6 +51,27 @@ test('Walk from the market past all five sites and leave without spending anythi
     assert.deepEqual(road.state.bag, bag)
 })
 
+test('Changing course from the north road to the lodge leaves the north road behind', () => {
+    const { road, advance } = session('skip')
+    const { west } = road
+    const ape = road.actors[0]!
+    road.use(ape.body)
+    advance(20)
+    assert.equal(road.destination, ape.site)
+    road.use(west.lodge)
+    assert.equal(road.destination, undefined)
+    advance(240)
+    assert.ok(west.atFork())
+    assert.equal(road.seen, undefined)
+    west.act('long')
+    advance(8)
+    road.use(west.lodge)
+    assert.equal(west.way, 'trail')
+    advance(300)
+    assert.equal(road.seen, undefined)
+    assert.equal(road.fight, undefined)
+})
+
 test('A fall explains the blow, repeats dice on request and returns the satchel intact', () => {
     const { road, advance } = session('boss=ape')
     const bag = [...road.state.bag]

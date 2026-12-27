@@ -145,7 +145,7 @@ export class Output {
             caption.id = 'brass-caption'
             caption.style.cssText =
                 'position:fixed;z-index:100;top:30%;left:50%;transform:translateX(-50%);' +
-                'pointer-events:none;padding:5px 10px;background:#101d24eb;color:#fff5d6;width:max-content;' +
+                'padding:5px 10px;background:#101d24eb;color:#fff5d6;width:max-content;' +
                 'max-width:85vw;font:600 14px/1.4 system-ui;text-align:center;border-radius:4px'
             this.caption = caption
             document.body.append(caption)

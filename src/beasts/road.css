@@ -15,6 +15,11 @@
 #road i[hidden] {
     display: none;
 }
+/* Only the gaps between panels belong to the landscape. */
+#road section,
+#road .well-gauge {
+    pointer-events: auto;
+}
 #road section {
     position: absolute;
     left: 50%;
@@ -107,8 +112,6 @@
     font-size: 17px;
 }
 #road .offer {
-    /* A press beside a button stays on the panel. */
-    pointer-events: auto;
     padding: 11px 14px;
 }
 #road .offer .road-tip:not([hidden]) {

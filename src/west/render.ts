@@ -160,7 +160,11 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
             view.f = Math.min(view.width * 0.91, view.height * 0.86)
         } else if ((west.way === 'fork' || west.way === 'lodge') && hero.x > -24) {
             const through = clamp((-hero.x - 10) / 5)
-            view.orbit(hero.x, hero.y + 1.12, hero.z, -1.94 + through * 0.34, 0.5 - through * 0.27, 6.3 + through * 1.6)
+            // From Pell's oven the path skirts the red awning on its south side.
+            // Look straight down the lane until the traveller is past the stalls.
+            const market = clamp(hero.z / 2) * clamp((-hero.x - 2) / 4) * (1 - through)
+            view.orbit(hero.x, hero.y + 1.12, hero.z, -1.94 + through * 0.34 + market * 0.42,
+                0.5 - through * 0.27 + market * 0.27, 6.3 + through * 1.6)
         } else if (west.way === 'fork' && !portrait) {
             const u = clamp((-hero.x - 24) / 2.7)
             view.orbit(hero.x - 2.7 * u, hero.y + 1.12 - 0.66 * u, hero.z,

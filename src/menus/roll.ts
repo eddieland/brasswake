@@ -3,6 +3,30 @@ import { button, icon, tooltip } from './index.ts'
 
 import './roll.css'
 
+// Touch can synthesize a click on a *new* button under the release, even
+// after the original surface received both pointer events through capture.
+export function guardPress() {
+    const control = (e: Event) => e.target instanceof Element ? e.target.closest('button, a') : null
+    let pressed: Element | null = null
+    document.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) return
+        pressed = control(e)
+        // Chromium can snap a tap on a panel's margin to a nearby sale or exit.
+        if (pressed && e.pointerType === 'touch' && !pressed.contains(document.elementFromPoint(e.clientX, e.clientY))) {
+            pressed = null
+            e.stopImmediatePropagation()
+        }
+    }, true)
+    document.addEventListener('click', (e) => {
+        if (!e.detail) return // Keyboard and programmatic activation.
+        const released = control(e)
+        if (released && released !== pressed) {
+            e.preventDefault()
+            e.stopImmediatePropagation()
+        }
+    }, true)
+}
+
 export function sizeKey() {
     const key = button('Aa')
     key.setAttribute('aria-label', 'Large letters')
@@ -47,7 +71,7 @@ export function picture(key: HTMLButtonElement, pic: Icon) {
 let largeInk = false
 const phone = matchMedia('(max-width:760px), (pointer:coarse)')
 export const still = matchMedia('(prefers-reduced-motion:reduce)')
-export function label(c: CanvasRenderingContext2D, words: string, x: number, y: number, ink = '#fff7df', speech = false) {
+export function label(c: CanvasRenderingContext2D, words: string, x: number, y: number, ink = '#fff7df', speech = false, bounds?: DOMRect) {
     if (!words) {
         return
     }
@@ -60,6 +84,12 @@ export function label(c: CanvasRenderingContext2D, words: string, x: number, y: 
     const height = size + 10
     const left = Math.max(3, Math.min(Math.round(x - width / 2), c.canvas.width - width - 3))
     const top = Math.max(3, Math.min(Math.round(y - height / 2), c.canvas.height - height - 3))
+    if (bounds) {
+        bounds.x = left
+        bounds.y = top
+        bounds.width = width
+        bounds.height = height
+    }
     c.beginPath()
     c.roundRect(left, top, width, height, 7)
     c.fillStyle = '#142743'

@@ -33,6 +33,7 @@ header {
     pointer-events: none;
 }
 .roll #title {
+    pointer-events: auto;
     display: flex;
     gap: 10px;
     align-items: center;
@@ -85,7 +86,6 @@ header .keys {
     translate: -50% 0;
     width: max-content;
     max-width: 94%;
-    pointer-events: none;
     text-align: center;
     text-wrap: balance;
     white-space: pre-line;

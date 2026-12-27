@@ -79,6 +79,7 @@ export function westRoad(world: World, town: Town) {
     const market = () => Math.hypot(hero.x + 1, hero.z - 2) <= 8
     const atFork = () => !data.cleared && !data.open && near(fork, 0, 1.5)
     const outside = () => data.open && !data.roof && near(foot, 0, 2)
+    const toLodge = () => way === 'fork' || way === 'trail' || way === 'echo' || way === 'lodge'
     const tending = () => work === 'stack' || work === 'chowder'
     const isOpen = () => outside() && inn.stage === 3
     const at = (place: Run | 'hew') => near(...destinations[place], 0.5)
@@ -529,8 +530,8 @@ export function westRoad(world: World, town: Town) {
             openChest()
             return
         }
-        if (o === chest || data.open && o === state.people[keeper]?.target) {
-            go('lodge')
+        if (o === lodge || o === chest || data.open && o === state.people[keeper]?.target) {
+            if (!toLodge()) go('lodge')
             return
         }
         const i = o === world.lantern ? 0 : state.people.findIndex((p) => p.target === o)
@@ -542,14 +543,13 @@ export function westRoad(world: World, town: Town) {
             if (market()) {
                 data.met = true
                 buyer = data.filled[i] ? -1 : i
-                if (data.filled[i]) tell(i ? 'Pell has bread in the oven.' : 'Nell has the night lamps burning.')
+                if (data.filled[i]) tell(i ? 'Pell has bread in the oven.' : 'Nell · My lad got home by your light.')
             } else go('market')
         } else if (o === world.horn && (pack.shoulder || hero.x < -20)) {
-            tell('The horn is back in the square.')
+            tell(pack.shoulder ? 'Set the load down to blow the horn.' : 'The horn only works near the square.')
         } else if (o === jig) go(data.open && inn.stage === 2 ? 'hew' : 'jig')
         else if (o === load) go('load')
         else if (o === latch) go('fork')
-        else if (o === lodge) go('lodge')
         else if (pack.shoulder && ['Chop', 'Mine', 'Fish', 'Smith', 'Climb', 'Dance'].includes(o.verb)) {
             tell(data.open ? 'Set the bar down to free both hands.' : 'Set the ladder down to free both hands.')
         } else if (data.open && inn.stage === 0 && o === deadwood) go('coppice')
@@ -798,7 +798,7 @@ export function westRoad(world: World, town: Town) {
         faceHouse()
     }
     return {
-        act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch, outside, canHew, wake, taut,
+        act, update, walk, use, data, lodge, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch, toLodge, outside, canHew, wake, taut,
         get drawer() { return drawer },
         get atPulley() {
             return !state.walking && !state.flight && state.time - pulleyAt < 3.4
