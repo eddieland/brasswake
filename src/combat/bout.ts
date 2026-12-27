@@ -44,6 +44,9 @@ export interface Stroke {
     minimum?: number
     blindSpot?: number
     planted?: boolean
+    sure?: boolean
+    // A running blow crosses the lane until it meets a bank or a boot.
+    bank?: number
 }
 export const readyRolls = 2
 export const rollHealth = 8
@@ -174,7 +177,9 @@ function swing(a: Fighter, b: Fighter, beat: number, order: Order, gap: number) 
         a.muted = true
     }
     const span = distance(a, b)
-    const inside = span <= reach && span >= (a.stroke?.minimum ?? 0) && span !== a.stroke?.blindSpot
+    const bank = a.stroke?.bank
+    const blocked = bank !== undefined && b.tile < bank && bank <= a.tile
+    const inside = !blocked && span <= reach && span >= (a.stroke?.minimum ?? 0) && span !== a.stroke?.blindSpot
     const attempt = ready && (gap <= reach || inside || Boolean(a.stroke))
     return { attempt, ringing, inside, first: false, flare: false, damage: 0, contact: '' as Contact }
 }
@@ -212,15 +217,16 @@ function strike(a: Fighter, b: Fighter, beat: number, own: Blow, other: Blow, hi
         a.charge = a.armed ? 0 : Math.min(flareCharge, a.charge + 1)
         a.armed = false
     }
+    const exposed = b.home === 'Hoof' && beat <= b.openUntil
     if (!own.inside) {
         own.contact = 'Short'
     } else if (b.home === 'Claw' && beat > b.openUntil && !other.attempt && !own.flare) {
         own.contact = 'Clang'
-    } else if (!other.first && hit >= chance) {
+    } else if (!spec.sure && !exposed && !other.first && hit >= chance) {
         own.contact = b.weapon === 'Blade' ? 'Parry' : b.defense > 0 ? 'Clang' : 'Dodge'
     } else {
         own.contact = 'Hit'
-        own.damage = low + Math.floor(weight * spec.spread) + (own.flare ? flareBonus : 0)
+        own.damage = low + Math.floor(weight * spec.spread) + (own.flare ? flareBonus : 0) + (exposed ? 5 : 0)
         a.hits++
         if (a.stance === 'Guard' && a.build === 'Round') {
             a.practice.Defense++
@@ -244,6 +250,11 @@ function declare(left: Fighter, right: Fighter, one: Order, two: Order, beat: nu
     left.tile = clamp(left.tile + (concede ? 0 : l), 0, Math.min(6, right.tile - 1 + Number(r < 0)))
     right.tile = clamp(right.tile - r, left.tile + 1, 7)
 
+    // Contact is after both steps, also in the forecast. Standing ON the bank is too close.
+    const bank = right.stroke?.bank
+    if (bank !== undefined && right.due === beat) {
+        right.tile = Math.min(right.tile, Math.max(left.tile + 1, bank))
+    }
     const a = swing(left, right, beat, one, gap)
     const b = swing(right, left, beat, two, gap)
     a.first = a.ringing && a.inside && b.attempt && b.inside

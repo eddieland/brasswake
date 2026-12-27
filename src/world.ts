@@ -195,15 +195,20 @@ export function build() {
         land.fence(x, z, 8, 9)
         add(x, z, 6, 17, 'Cinder vent', 'Look at', 'Excellent for toast.')
     }
+    const moved: [number, number, number][] = []
     for (let j = 0; j < 14; j++) {
         const x = 36 + Math.round(roll() * 28)
-        const z = Math.round(roll() * 40) - 19
-        if (Math.abs(z) < 4) {
+        // Keep the hollow and the view across the east road clear of the sun needles.
+        const raw = Math.round(roll() * 40) - 19
+        const z = x < 41 && Math.abs(raw) < 10 ? raw * 2 : raw
+        if (Math.abs(raw) < 4) {
             continue
         }
         m.at(x, land.height(x, z), z, roll(), 0.71 + roll() * 0.72)
         obelisk(m)
-        land.fence(x, z, 1, 1)
+        // Plant against the old footprint so this change doesn't redraw the rest of the island.
+        land.fence(x, raw, 1, 1)
+        if (z !== raw) moved.push([x, raw, z])
         add(x, z, 1.46, 8, 'Sun needle', 'Look at', 'A sundial with very ambitious plans.')
     }
     m.at(60, land.height(60, 0) - 0.46, 0, -Math.PI * 0.5)
@@ -304,6 +309,12 @@ export function build() {
         m.at(x, land.height(x, z), z)
         kindling(m)
         fires.push(add(x, z, 0.63, 1.16, 'Kindling', 'Light', 'Someone sorted the sticks by length.'))
+    }
+    for (const [x, old, z] of moved) {
+        for (let i = x - 1; i <= x + 1; i++) {
+            for (let j = old - 1; j <= old + 1; j++) land.blocked[index(i, j)] = 0
+        }
+        land.fence(x, z, 1, 1)
     }
     // The Pure passes under the shelf of caps. A pair of posts point up the long path.
     m.surface = fabric.plain

@@ -6,11 +6,13 @@ import type { Icon } from '../menus/icons.ts'
 import { picture } from '../menus/roll.ts'
 import type { View } from '../renderer.ts'
 import { gateAdvice, names } from './field.ts'
-import { guidance, orderAvailable } from './guidance.ts'
+import { guidance, orderAvailable, shelter } from './guidance.ts'
 import type { Road } from './field.ts'
 import { trophy } from './prizes.ts'
 import type { Contest } from './road.ts'
-import { bird, encounters, gate, shelteredSalt, shrine } from './road.ts'
+import { bird, driveGoal, gate, shelteredSalt, shrine, sites, sow } from './road.ts'
+import { truffle } from '../west/cargo.ts'
+import { habits } from './rutsow.ts'
 import { effects } from './spray.ts'
 
 import './road.css'
@@ -97,6 +99,14 @@ export function panel(
     weapon.setAttribute('aria-label', 'Change weapon')
     gear.className = weapon.className = 'cycle'
     const start = button(footer, () => road.challenge(), 'challenge')
+    const choice = add('footer', card, 'east-choice')
+    const drive = button(choice, () => road.challenge(true))
+    label(drive, 'Drive off')
+    const caps = button(choice, () => road.trail())
+    const find = button(choice, () => road.east.search())
+    label(find, 'Search the holes')
+    const pell = button(choice, () => road.returnToPell())
+    label(pell, 'Walk to Pell')
     const travel = add('footer', card, 'travel')
     const onward = button(travel, () => road.walkOn(), 'onward')
     const map = button(travel, () => {
@@ -127,6 +137,7 @@ export function panel(
             leaveFight()
         }
     })
+    const miss = add('span', scores, 'road-miss')
     const deck = add('section', root, 'orders')
     const read = add('div', deck)
     const warning = add('b', read, 'warning')
@@ -138,11 +149,11 @@ export function panel(
         const b = button(keys, () => road.command(order))
         picture(b, icons[i] ?? 'knife')
         b.append(labels[i] ?? '')
+        if (order === 'answer') b.title = 'Strike first when hit in reach. You still take the blow if they survive.'
         const count = add('b', b)
         return { order, b, count }
     })
     const again = button(deck, () => road.retry(), 'again')
-    label(again, 'Retry · same dice')
     const range = add('div', deck, 'range')
     let last: Contest | undefined
     let lastTick = -1
@@ -150,6 +161,7 @@ export function panel(
     let lastTurn = false
     function fightPanel(g: Contest) {
         const { left: a, right: b, site, move, tick } = g
+        label(miss, road.strike)
         const shifting = road.turn < 1.55
         clock.style.transform = `scaleX(${road.fraction})`
         if (g === last && lastTick === tick && road.order === lastOrder && lastTurn === shifting) {
@@ -160,9 +172,11 @@ export function panel(
         lastOrder = road.order
         lastTurn = shifting
         mine('You', a.hp, a.max)
-        theirs(site.name, b.hp, b.max)
+        theirs(g.drive ? 'Nerve' : site.name, b.hp, b.max)
         const done = Boolean(road.result)
-        again.hidden = !done
+        label(again, site === sow ? 'Retry · fresh loan · same dice' : 'Retry · same dice')
+        range.classList.toggle('east', site === sow)
+        again.hidden = !done || (site === sow && road.west.data.east !== 'ruts')
         range.hidden = done || site !== bird
         if (!range.hidden) {
             const now = distance(a, b)
@@ -170,11 +184,17 @@ export function panel(
             const goal = move === 'fan' ? 'Shelter at 1' : move === 'bill' ? 'Safe at 3+' : 'Safe at 2'
             label(range, `Gap ${now} → ${after}  ·  ${goal}`)
         }
+        if (site === sow && !done) {
+            const ground = shelter(g, road.order)
+            const lead = g.drive ? `Herded ${g.pushes}/${driveGoal}` : ''
+            label(range, [lead, ground].filter(Boolean).join('  ·  '))
+            range.hidden = !lead && !ground
+        }
         keys.hidden = done
         clock.hidden = done
         ledger.hidden = !done
         if (done) {
-            label(ledger, `Spent · ${road.spent}`)
+            label(ledger, site === sow ? 'Loan returned · Satchel kept' : `Spent · ${road.spent}`)
             label(warning, road.result)
             label(prompt, road.lesson)
             return
@@ -200,13 +220,19 @@ export function panel(
                 hint = `Answer now · risk ${low}–${maxDamage(b)}`
             }
         }
-        const signal = shifting
-            ? a.bells && !a.muted && a.weapon === a.home
-                ? 'Other wrist · Answer the scoop!'
-                : 'Brass now on the scoop'
-            : n <= 2
-              ? `${names[move]} · ${n === 1 ? 'next tick' : '2 ticks'}`
-              : road.message || `Tick ${tick + 1}  ·  ${distance(a, b)} apart`
+        let signal =
+            road.message ||
+            (site === sow ? `${names[move]} · ${n} ticks` : `Tick ${tick + 1}  ·  ${distance(a, b)} apart`)
+        if (g.open) {
+            signal = `Bank stopped her · Open for ${g.open} ${g.open === 1 ? 'tick' : 'ticks'}`
+        } else if (shifting) {
+            signal =
+                a.bells && !a.muted && a.weapon === a.home
+                    ? 'Other wrist · Answer the scoop!'
+                    : 'Brass now on the scoop'
+        } else if (n <= 2) {
+            signal = `${names[move]} · ${n === 1 ? 'next tick' : '2 ticks'}`
+        }
         label(warning, signal)
         const due = Math.max(1, a.due - tick)
         const next = road.order === 'wait' ? 'Auto' : labels[orders.indexOf(road.order)]
@@ -218,19 +244,36 @@ export function panel(
             label(prompt, n <= 2 ? hint : timing)
         } else {
             const cue = guidance(g)
-            label(prompt, road.order !== 'wait' ? `${next} queued · press again to clear` : cue?.text ?? timing)
+            const queued =
+                site === sow && road.order === 'answer'
+                    ? 'Answer · strike first · no block'
+                    : site === sow && (road.order === 'back' || road.order === 'close')
+                      ? `${next} · One step queued · press to clear`
+                      : `${next} queued · press again to clear`
+            const explain = site === sow && tick < 2 ? 'Answer strikes first · no block' : timing
+            label(prompt, road.order !== 'wait' ? queued : (cue?.text ?? explain))
         }
         for (const { order, b: btn, count } of buttons) {
             const num = order === 'answer' ? a.bells : order === 'eat' ? a.food : order === 'flare' ? a.charge : -1
             label(count, num < 0 ? '' : String(num))
             btn.disabled = !orderAvailable(g, order) || (order === 'Bow' && road.state.pack.shoulder)
-            btn.setAttribute('aria-pressed', String(order === a.weapon))
+            btn.setAttribute('aria-pressed', String(order === a.weapon || (site === sow && order === road.order)))
             btn.dataset['queued'] = String(order === road.order)
         }
     }
     let lastStyle = ''
     let lastKit = ''
     let lastResult = ''
+    let lastEast = ''
+    function holeTip(carried: boolean) {
+        const { dug, baked } = road.west.data
+        if (!dug)
+            return road.state.pack.full()
+                ? 'Make room in your satchel. The truffle can wait.'
+                : 'Something orange in the old ruts.'
+        if (carried) return 'Pell will trade a warm roll for your cap truffle.'
+        return baked ? 'Pell’s truffle loaf is in the oven.' : 'The root holes are empty.'
+    }
     const tap = ui.tap
     ui.tap = (x, y, held) => Boolean(road.fight) || tap(x, y, held)
     return () => {
@@ -255,37 +298,51 @@ export function panel(
             effects(c, view, road, fight)
             state.hits.draw(c, view, state.time, state.hero)
         } else {
+            const { east, dug, baked } = road.west.data
+            const here = site === sow
+            const resolved = here && east !== 'ruts'
+            const carried = !!state.bag[truffle]
+            const habit = habits(state.time)
+            const key = here
+                ? [east, dug, baked, habit, carried, road.caps, state.walking, state.pack.full()].join()
+                : ''
             if (
-                encounters[prizeIndex] === site &&
+                lastEast === key &&
+                sites[prizeIndex] === site &&
                 road.style === lastStyle &&
                 road.kit.name === lastKit &&
                 road.result === lastResult
             ) {
                 return
             }
+            lastEast = key
             lastKit = road.kit.name
             lastResult = road.result
             label(title, road.result || site.name)
             label(kind, site.kind)
             label(line, road.lesson || site.note)
-            const tip = site === shrine ? 'Two rolls. Save them for the tolls.' :
-                site === bird ? `Get under Salt wind to take only ${shelteredSalt} damage.` : ''
+            const tip =
+                site === shrine
+                    ? 'Two rolls. Save them for the tolls.'
+                    : site === bird
+                      ? `Get under Salt wind to take only ${shelteredSalt} damage.`
+                      : ''
             label(offerTip, tip)
             offerTip.hidden = !tip || Boolean(road.result)
-            const index = encounters.indexOf(site)
+            const index = sites.indexOf(site)
             if (index !== prizeIndex && jewelInk) {
                 jewelInk.clearRect(0, 0, 30, 30)
                 trophy(jewelInk, index, 14, 14)
                 prizeIndex = index
             }
             label(onward, road.nextSite ? `Walk on · ${road.nextSite.kind} →` : 'Road’s end · Crownfrost')
-            label(prize, `Win · ${site.prize}`)
+            label(prize, here ? site.prize : `Win · ${site.prize}`)
             const { build, level } = road.kit
             const loan = fighter(road.style, build, 2)
             loan.level = level
             label(
                 risk,
-                `Free · ${loan.hp} HP · ${loan.bells} bell${loan.bells === 1 ? '' : 's'} · Hit ${baseDamage(loan)}–${maxDamage(loan)}`,
+                `${here ? 'Loan' : 'Free'} · ${loan.hp} HP · ${loan.bells} bell${loan.bells === 1 ? '' : 's'} · Hit ${baseDamage(loan)}–${maxDamage(loan)}`,
             )
             label(gear, level === 1 ? 'Starter kit' : `Lv ${level} ${build === 'Half' ? 'mail' : 'light'}`)
             if (lastStyle !== road.style) {
@@ -294,6 +351,44 @@ export function panel(
                 picture(weapon, icons[styles.indexOf(road.style)] ?? 'knife')
             }
             label(start, road.result ? 'Fight again' : 'Fight')
+            choice.hidden = !here
+            drive.hidden = caps.hidden = !here || resolved
+            find.hidden = !resolved || dug
+            pell.hidden = !resolved || !carried
+            footer.hidden = aside.hidden = resolved
+            if (here) {
+                label(onward, 'Walk on · Ochre Reach →')
+                label(kind, resolved ? 'East road' : 'East road · ' + habit)
+                if (resolved) {
+                    label(
+                        title,
+                        east === 'mended'
+                            ? 'East road mended'
+                            : east === 'driven'
+                              ? 'Driven to the hollow'
+                              : 'A trail of caps',
+                    )
+                    label(
+                        line,
+                        east === 'mended'
+                            ? 'Hobb rolls straight over the new boards.'
+                            : 'She digs in the hollow now. The carts have the road back.',
+                    )
+                    label(offerTip, holeTip(carried))
+                    offerTip.hidden = false
+                } else {
+                    label(caps, road.caps ? 'Lay the trail' : 'Lead with caps')
+                    caps.disabled = state.walking
+                    if (!road.result) label(line, 'Hobb · “' + site.note + '”')
+                    label(
+                        offerTip,
+                        road.caps
+                            ? 'Lay caps to the hollow and she’ll follow without a fight.'
+                            : 'Tail up? Get behind the bank. Fight to mend the road. To drive her off, Close each time she’s stuck.',
+                    )
+                    offerTip.hidden = false
+                }
+            }
         }
         if (site === gate && fight && fight.tick < 4) {
             text(

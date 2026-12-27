@@ -10,9 +10,12 @@ import { ape, cart, fisher, gull, outline, toll } from './carving.ts'
 import type { Road } from './field.ts'
 import { articulate, coats, flight, landPlayer, skins } from './pose.ts'
 import { beam, pans, rack, table } from './landings.ts'
-import { bird, gate, shrine } from './road.ts'
+import { wheelRoad } from './ruts.ts'
+import { bird, gate, shrine, sow } from './road.ts'
 
 export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, road: Road) {
+    const pig = gpu.upload(skins.rutsow.mesh, 1)
+    const east = wheelRoad(gpu, road)
     const close = gpu.upload(skins.ape.mesh, 1)
     const middle = gpu.upload(ape(false), 1)
     const far = gpu.upload(outline(), 1)
@@ -42,6 +45,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         for (const a of road.actors) {
             const o = a.body
             a.row = 0
+            if (a.site === sow && road.west.data.east === 'mended' && !a.active) continue
             if (Math.hypot(o.x - v.x, o.z - v.z) > (a.site === gate ? 55 : 48)) {
                 continue
             }
@@ -67,6 +71,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     function contacts(field: Contacts) {
         for (const a of road.actors) {
             const o = a.body
+            if (a.site === sow && !a.row) continue
             field.stamp(o.x, o.z, 0.64, 0.52, 1.34, 116)
             if (a.site === gate) {
                 for (let s = -1; s <= 1; s += 2) {
@@ -80,6 +85,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
         }
     }
     function draw(depth: boolean) {
+        if (Math.abs(hero.x - sow.x) < 32 && gpu.visible(sow.x, 2, sow.z, 13)) east()
         for (const a of road.actors) {
             const { body: o, site } = a
             // From further up the lane an earlier opponent can stand between the
@@ -95,20 +101,22 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             }
             const px = (o.h * v.f) / d
             const mesh =
-                site === bird
-                    ? depth || px < 156
-                        ? wingsFar
-                        : wing
-                    : site === gate
-                      ? px < 61
-                          ? far
-                          : depth || (px < 179 && !a.active && road.focus !== a)
-                            ? middle
-                            : close
-                      : depth || px < 156
-                        ? frameFar
-                        : frame
-            pose(mesh, o.x, o.y, o.z, 0, 0, 0, 0, 0, a.row, 0, 0, 3)
+                site === sow
+                    ? pig
+                    : site === bird
+                      ? depth || px < 156
+                          ? wingsFar
+                          : wing
+                      : site === gate
+                        ? px < 61
+                            ? far
+                            : depth || (px < 179 && !a.active && road.focus !== a)
+                              ? middle
+                              : close
+                        : depth || px < 156
+                          ? frameFar
+                          : frame
+            pose(mesh, o.x, o.y, o.z, a.heading, 0, 0, 0, 0, a.row, 0, 0, 3)
             gpu.draw(mesh, 1)
         }
         for (const { site, base, hinge, x, z } of places) {

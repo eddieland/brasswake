@@ -90,6 +90,8 @@ export class Land {
                 const level = 5.8 + 2.1 * clamp((-z - 44) / 3)
                 this.floor[i] = (this.floor[i] ?? 0) * (1 - bed) + level * bed
             }
+            const eastRoad = clamp((x - 22) / 5) * clamp((47 - x) / 6) * clamp((10 - Math.abs(z)) / 3)
+            if (eastRoad) this.floor[i] = (this.floor[i] ?? 0) * (1 - eastRoad) + 1.72 * eastRoad
             if (westBed(x, z)) {
                 const slope = clamp((-x - 23) / 7) * clamp((x + 65) / 5) * clamp((z + 12) / 3) * clamp((7 - z) / 3)
                 const grade = 1.3 + 2.05 * clamp((-x - 38) / 11) + 0.48 * clamp((-z - 2) / 6)
@@ -101,7 +103,7 @@ export class Land {
             const track = landing(x, z) && verge < 2.4
             const ground = stream ? (bridge ? 0x88542c : water) : h > 6 && v === 1 ? 0xe8ece9 : base
             const trail = longPath(x, z)
-            const c = trail ? 0xae8c60 : track ? (z > -46 ? 0x81979c : 0xa98c75) : ground
+            const c = eastRoad === 1 && !path ? 0x91933d : trail ? 0xae8c60 : track ? (z > -46 ? 0x81979c : 0xa98c75) : ground
             this.color[i] = shade(c, stream ? 1 : 0.86 + roll() * 0.29 + hills * (path ? 0.05 : 0.115))
         }
         const m = this.paving

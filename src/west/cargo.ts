@@ -1,5 +1,5 @@
 import { bagSize } from '../bag/carry.ts'
-import { encounters } from '../beasts/road.ts'
+import { encounters, sow } from '../beasts/road.ts'
 
 export const logs = 4
 export const fish = 5
@@ -9,9 +9,10 @@ export const wick = fibre + 1
 export const braid = wick + 1
 export const coins = braid + 1
 export const roll = coins + 1
+export const truffle = roll + 1
 export const itemNames = [
     'Hatchet', 'Rod', 'Pick', 'Horn', 'Log', 'Bream', 'Ore', 'Brooch', 'Apple',
-    ...encounters.map((a) => a.prize), 'Bark fibre', 'Blue wick', 'Braided wick', 'Coins', 'Hearth roll',
+    ...encounters.map((a) => a.prize), 'Bark fibre', 'Blue wick', 'Braided wick', 'Coins', 'Hearth roll', sow.prize,
 ]
 
 // Counts are by kind, including the loose part of each pile. Only money shares a place.

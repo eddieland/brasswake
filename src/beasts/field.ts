@@ -9,13 +9,17 @@ import { fightBeat } from '../sound/bout.ts'
 import { note } from '../sound/mix.ts'
 import { thing } from '../world.ts'
 import type { Thing, World } from '../world.ts'
+import { carter, eastRoad, lamps, tileX } from './east.ts'
 import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { Action } from './pose.ts'
-import { bird, contest, encounters, gate, kits, shrine } from './road.ts'
+import { bird, contest, gate, kits, shrine, sites, sow } from './road.ts'
 import type { Contest, Kit, Move, Site } from './road.ts'
 
-const start = (s: Site) => s.z + (s === gate ? 5 : 4)
+const start = (s: Site) => (s === sow ? 0 : s.z + (s === gate ? 5 : 4))
+const startX = (s: Site) => (s === sow ? tileX(2) : s.x)
 export const names: Record<Move, string> = {
+    dig: 'Turn a sod',
+    charge: 'Charge',
     sweep: 'Long sweep',
     scoop: 'Low scoop',
     pound: 'Two fists',
@@ -87,7 +91,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     const { state } = play
     const { hero } = state
     const { land } = world
-    const actors = encounters.map((site) => {
+    const actors = sites.map((site) => {
         const o = thing(
             site.x,
             land.height(site.x, site.z),
@@ -102,6 +106,13 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         land.fence(site.x, site.z, 1, 1)
         return new Action(site, o)
     })
+    const pig = actors[sites.indexOf(sow)]!
+    const east = eastRoad(world, play, pig)
+    const data = play.west.data
+    for (const [dx, z, h] of lamps) {
+        const x = sow.x + dx
+        world.lamps.push({ x, y: land.height(x, z) + h, z })
+    }
     const oak = thing(3.25, land.height(3.25, -28.4), -28.4, 1, 5.2, 'Salt oak', 'Look at', 'Fresh claw marks.')
     let oakOpacity = 1
     world.trees.push(oak)
@@ -129,13 +140,21 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             })
         }
     }
-    const spawn = actors.find((a) => a.site.id === query.get('boss'))
+    const visiting = data.east === 'ruts' && !play.west.work && !data.roof && !play.west.fight && !state.walking
+    const spawn = actors.find((a) => a.site.id === query.get('boss') && (a !== pig || visiting))
+    // Ochre Reach and older visits can start inside the newly fenced ruts.
+    if (visiting && Math.abs(hero.x - sow.x) <= 1.5 && Math.abs(hero.z) <= 1.5) {
+        hero.x = startX(sow)
+        hero.z = 0
+    }
     let focus: Action | undefined
     let camera: Pick<Game['state'], 'yaw' | 'pitch' | 'distance'> | undefined
     let approach: Action | undefined
     let dismissed: Action | undefined
     let roadEnd = false
     let committed = false
+    let driving = false
+    let caps = false
     let fight: Contest | undefined
     let order: Order = 'wait'
     let style: Style = 'Blade'
@@ -152,10 +171,11 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         message = '',
         result = '',
         spent = ''
+    let strike = ''
     let last: Move = 'sweep'
     let paid = 0
-    let backZ = 0,
-        enemyZ = 0
+    let previousPlayer = 0,
+        previousFoe = 0
     let seen: Action | undefined
     // The town writes fresh waypoints every frame. Latch a spectator's place
     // on arrival so the underlying route cannot carry them through a warning.
@@ -170,9 +190,12 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             watching = 'Watching ' + a.site.name
             side.fill(0)
         }
+        // Hobb has his own detour. Nobody stands in the wheel tracks to watch.
+        if (a === pig) return
         const elapsed = fight ? (fight.tick + fraction) * tickSec : 0
         const startled = fight ? clamp(1 - Math.abs(fight.right.due - fight.tick - fraction - 1.46) * 2.3) : 0
         for (let i = 36; i < state.count; i++) {
+            if (i === carter) continue
             const person = state.people[i]
             if (!person) continue
             const p = person.target
@@ -207,7 +230,11 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         state.yaw = a.site === gate ? -0.1 : -0.21
         state.pitch = a.site === gate ? 0.19 : 0.1
         state.distance = a.site === gate ? 7.1 : 7.5
-        state.angle = Math.PI
+        if (a.site === sow) {
+            state.yaw = 0.52
+            state.pitch = 0.24
+        }
+        state.angle = a.site === sow ? Math.PI / 2 : Math.PI
         state.flight = false
         focus = a
     }
@@ -219,7 +246,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
     }
     if (spawn) {
-        hero.x = spawn.site.x
+        hero.x = startX(spawn.site)
         hero.z = start(spawn.site)
         aim(spawn)
     }
@@ -228,7 +255,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return
         }
         approach = undefined
-        roadEnd = committed = false
+        roadEnd = committed = caps = false
         releaseFocus()
         result = lesson = ''
         play.walk(x, z, target)
@@ -236,13 +263,18 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     function inspect(a: Action, commit: boolean) {
         if (fight || play.west.fight || play.west.data.roof || play.west.work) return
         const { site } = a
-        walk(site.x, start(site))
+        walk(startX(site), start(site))
         approach = a
         dismissed = undefined
         committed = commit
     }
     function use(o: Thing) {
         if (fight || play.west.fight || play.west.data.roof || play.west.work) {
+            return
+        }
+        if (o === east.hole) {
+            if (play.west.near(o.x, o.z, 3)) east.search()
+            else inspect(pig, false)
             return
         }
         const a = actors.find((p) => p.body === o)
@@ -262,7 +294,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
         }
         if (style === 'Bow' && state.pack.shoulder) style = 'Blade'
-        fight = contest(site, kit, style, seed)
+        fight = contest(site, kit, style, seed, site === sow && driving)
         aim(a)
         a.active = true
         state.dance = -1
@@ -270,10 +302,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         order = 'wait'
         fraction = 0
         paid = 0
-        result = lesson = message = ''
+        result = lesson = message = strike = ''
         aidAt = burstAt = lastAt = turnAt = slashAt = ended = -100
-        backZ = hero.z
-        enemyZ = a.body.z
+        previousPlayer = a === pig ? hero.x : hero.z
+        previousFoe = a === pig ? a.body.x : a.body.z
         sound?.(fight)
     }
     function finish(g: Contest, hit: number, why: string) {
@@ -281,15 +313,23 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         ended = state.time
         const { Blade, Bow, Spark } = left.used
         spent = `Bread ${readyRolls - left.food} · Shafts ${Bow} · Chips ${Spark} · Wear ${Blade + Bow + Spark}`
-        if (left.hp && !right.hp) {
-            const slot = trophyStart + encounters.indexOf(site)
+        if (site === sow && left.hp && (!right.hp || g.driven)) {
+            east.settle(g.driven ? 'driven' : 'mended')
+            result = g.driven ? 'Driven to the hollow' : 'East road mended'
+            lesson = g.driven
+                ? 'Rutsow digs under the caps now. Search her holes.'
+                : 'The carts run straight again. Hobb kept a truffle for you.'
+            if (!g.driven) east.search()
+            state.sound('horn')
+        } else if (left.hp && !right.hp) {
+            const slot = trophyStart + sites.indexOf(site)
             const space = state.pack.add(slot)
             result = `Won · ${site.prize}`
             lesson = space ? 'The trophy is in your satchel.' : 'No free place for the trophy.'
             state.sound('horn')
         } else {
             result = `${(right.hp ? 'Fell to ' : 'Both fell · ') + names[last]} · ${hit}`
-            state.pack.fall()
+            if (site !== sow) state.pack.fall()
             lesson = why
         }
     }
@@ -300,8 +340,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             a.transfer = a.snag = 0
             a.hit = a.wind = a.recoil = a.switchHands = 0
             a.fellAt = undefined
+            a.body.x = a.site.x
             a.body.z = a.site.z
             a.body.y = land.height(a.body.x, a.body.z)
+            if (a === pig) hero.x = startX(sow)
             hero.z = start(a.site)
             hero.y = land.height(hero.x, hero.z)
             a.stride = 0
@@ -319,8 +361,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         aidAt = burstAt = lastAt = turnAt = slashAt = ended = -100
     }
     function resolve(g: Contest, a: Action, t: number) {
-        backZ = hero.z
-        enemyZ = a.body.z
+        previousPlayer = a === pig ? hero.x : hero.z
+        previousFoe = a === pig ? a.body.x : a.body.z
         const ate = g.left.food
         const why = g.site !== gate && g.right.due === g.tick + 1 ? fallLesson(g, order, paid) : undefined
         const r = g.step(order)
@@ -332,17 +374,29 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 state.hits.add(hero, r.b.damage, t)
             }
         }
+        if (a === pig) strike = ''
         if (r.a.attempt || r.a.first) {
             slashAt = t
             state.hits.add(a.chest, r.a.damage, t)
+            if (a === pig) {
+                const weapon = (r.a.flare ? 'Flare · ' : '') + g.left.weapon
+                strike = r.a.damage ? '' : weapon + (r.a.inside ? ' missed' : ' out of reach')
+            }
         }
         message =
             r.a.ringing && !r.a.first ? 'Empty bell' : r.a.flare ? 'Flare!' : ate === g.left.food ? '' : 'Ate a roll'
+        if (a === pig && r.a.ringing) {
+            strike = r.a.first ? 'Answer struck first · no block' : 'Empty bell · time it to a blow'
+        }
         if (r.b.contact && !r.b.damage && r.b.contact !== 'Short') {
             message = r.b.contact
         }
         if (r.b.contact === 'Short') {
             message = r.salted ? `Under the wings · salt stings for ${r.b.damage}` : 'Clear!'
+        }
+        if (r.incoming === 'dig' && r.b.attempt) {
+            burstAt = t
+            message = r.b.damage ? 'Tusks · bank raised' : 'Bank raised'
         }
         if (r.kept) message = 'Vow kept'
         if (r.payment) {
@@ -351,7 +405,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
         if (r.aid) {
             state.hits.add(a.chest, r.aid, t)
-            if (r.intervention) {
+            if (r.stopped) {
+                burstAt = t
+            } else if (r.intervention) {
                 burstAt = t
                 message = r.incoming === 'bill' ? 'Snared in the rack! +3 ticks' : 'Beam down! +3 ticks'
             } else if (r.burst) {
@@ -366,17 +422,19 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             turnAt = t
         }
         sound?.(g, r, ate > g.left.food)
-        if (r.burst || r.turn || r.aid) state.sound(r.burst || r.intervention ? 'split' : r.turn ? 'ring' : 'rail')
-        if (!g.left.hp || !g.right.hp) {
+        if (r.burst || r.turn || r.aid)
+            state.sound(r.burst || r.stopped || r.intervention ? 'split' : r.turn ? 'ring' : 'rail')
+        if (!g.left.hp || !g.right.hp || g.driven) {
             const pinned = last === 'pound' && g.left.tile === 0
             finish(
                 g,
                 r.b.damage,
-                why ?? (pinned
-                    ? 'At the wall. Close earlier to make room.'
-                    : r.bell
-                      ? 'Answer only if you can take the hit.'
-                      : gateAdvice(last)),
+                why ??
+                    (pinned
+                        ? 'At the wall. Close earlier to make room.'
+                        : r.bell
+                          ? 'Answer only if you can take the hit.'
+                          : gateAdvice(last)),
             )
         }
     }
@@ -394,19 +452,21 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
             if (g.site !== gate) fraction = clamp(fraction + dt / tickSec)
         }
-        const u = clamp(fraction * 2.6)
+        const u = a === pig && a.still ? 1 : clamp(fraction * 2.6)
         const { site, left, right } = g
-        const prev = hero.z
-        hero.z = backZ + (start(site) + 2 - left.tile - backZ) * u
+        const axis = a === pig ? 'x' : 'z'
+        const next = a === pig ? tileX(left.tile) : start(site) + 2 - left.tile
+        const enemy = a === pig ? tileX(right.tile) + 2 : site.z + 5 - right.tile
+        hero[axis] = previousPlayer + (next - previousPlayer) * u
         hero.y = land.height(hero.x, hero.z)
-        state.step = Math.sin(u * Math.PI) * Math.sign(hero.z - prev) * 0.57
-        state.angle = Math.PI
+        state.step = Math.sin(u * Math.PI) * Math.sign(next - previousPlayer) * 0.57
+        state.angle = a === pig ? Math.PI / 2 : Math.PI
         state.tool = left.weapon === 'Blade' ? 4 : left.weapon === 'Bow' ? 6 : 5
-        a.body.z = enemyZ + (site.z + 5 - right.tile - enemyZ) * u
+        a.body[axis] = previousFoe + (enemy - previousFoe) * u
         a.body.y = land.height(a.body.x, a.body.z)
-        a.stride = (right.tile % 2 ? 1 : -1) * clamp(Math.abs(enemyZ - a.body.z) * 3) * Math.sin(u * Math.PI)
+        a.stride = (right.tile % 2 ? 1 : -1) * clamp(Math.abs(previousFoe - a.body[axis]) * 3) * Math.sin(u * Math.PI)
         a.chest.y = a.body.y + site.height * 0.33
-        a.chest.z = a.body.z + 0.5
+        a.chest.z = a.body.z + (a === pig ? 0 : 0.5)
         const since = t - lastAt
         a.hit = clamp(1 - (since - 0.11) * 3.4)
         a.move = since < 0.45 ? last : g.move
@@ -417,8 +477,25 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         }
         a.switchHands = clamp((t - turnAt) * 3) * (1 - a.hit) * clamp((1.55 - t + turnAt) * 2.5)
         a.transfer = g.changed ? clamp((t - turnAt - 0.42) * 2.2) : 0
-        a.fellAt = right.hp ? undefined : ended
+        a.fellAt = right.hp || g.driven ? undefined : ended
         a.recoil = clamp(1 - (t - slashAt) * 4)
+        if (a === pig) {
+            // Lock the silhouette on the very first frame of each warning tick.
+            a.heading = -Math.PI / 2
+            a.wind = Number(ended < 0 && right.due - g.tick <= 2)
+            a.lastTick = right.due - g.tick === 1
+            a.snag = Number(g.open > 0)
+            // Start the run under the lifted tail. Settle at contact, never a tick later.
+            if (g.bank !== undefined && remain < 0.35 && !a.still) {
+                const end = tileX(g.chargeEnd(order)) + 2
+                a.body.x += (end - a.body.x) * (1 - remain / 0.35) ** 2
+                a.stride = Math.sin((1 - remain / 0.35) * Math.PI * 2)
+            } else if (last === 'charge' && since < tickSec) {
+                a.body.x = enemy
+            }
+            if (a.wind || a.still) a.hit = a.recoil = 0
+        }
+        a.chest.x = a.body.x - (a === pig ? 1 : 0)
         if (!g.intact) {
             // The rack or beam lands just after the stroke that released it.
             const age = t - burstAt
@@ -439,6 +516,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 begin(a)
             }
         }
+        if (focus === pig && !fight && state.walking) releaseFocus()
         if (fight && focus) {
             engage(fight, focus, t, dt)
         }
@@ -446,8 +524,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         seen = focus
         let nearest = 7
         for (const a of actors) {
-            const dx = hero.x - a.body.x,
-                dz = hero.z - a.body.z
+            const dx = hero.x - (a === pig ? sow.x : a.body.x),
+                dz = hero.z - (a === pig ? sow.z : a.body.z)
             const gap = Math.hypot(dx, dz)
             if (a === dismissed && gap >= 7) {
                 dismissed = undefined
@@ -471,6 +549,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             (approach && Math.hypot(hero.x - approach.body.x, hero.z - approach.body.z) < 18 ? approach : undefined)
         if (stage) clearLane(stage)
         else audience = undefined
+        east.update(t, fight?.site === sow)
     }
     function command(next: Order) {
         if (next === 'Bow' && state.pack.shoulder) {
@@ -486,6 +565,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     }
     function dismiss() {
         if (!fight) {
+            caps = false
             dismissed = seen
             seen = undefined
             releaseFocus()
@@ -498,6 +578,24 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         use,
         update,
         actors,
+        east,
+        get caps() {
+            return caps
+        },
+        trail() {
+            if (seen !== pig || fight || data.east !== 'ruts' || state.walking) return
+            if (!caps) {
+                caps = true
+                return
+            }
+            caps = false
+            east.settle('led')
+            state.sound('step')
+        },
+        returnToPell() {
+            if (seen !== pig || fight || !data.dug) return
+            walk(0, 3)
+        },
         oak,
         get oakOpacity() {
             return oakOpacity
@@ -517,11 +615,16 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return approach?.site
         },
         get nextSite() {
-            return seen ? actors[actors.indexOf(seen) + 1]?.site : undefined
+            return seen && seen.site !== shrine ? actors[actors.indexOf(seen) + 1]?.site : undefined
         },
         walkOn() {
             if (!seen || fight) return
-            const next = actors[actors.indexOf(seen) + 1]
+            if (seen === pig) {
+                dismissed = seen
+                walk(sow.x + 8, 0)
+                return
+            }
+            const next = seen.site === shrine ? undefined : actors[actors.indexOf(seen) + 1]
             if (next) {
                 inspect(next, false)
             } else {
@@ -530,13 +633,14 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 roadEnd = true
             }
         },
-        challenge() {
-            if (seen && !fight) {
+        challenge(drive = false) {
+            if (seen && !fight && (seen !== pig || data.east === 'ruts')) {
+                driving = drive
                 inspect(seen, true)
             }
         },
         retry() {
-            if (focus && fight && ended >= 0) {
+            if (focus && fight && ended >= 0 && (focus !== pig || data.east === 'ruts')) {
                 leave()
                 begin(focus, true)
             }
@@ -564,6 +668,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             if (fight?.site !== site || (site === gate ? fight.cart : fight.intact)) return 0
             return clamp((state.time - burstAt) * (site === gate ? 2 : 1.76))
         },
+        groundAt(x: number, z: number) {
+            return land.height(x, z)
+        },
         ground(z: number) {
             return land.height(hero.x, z)
         },
@@ -572,6 +679,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         },
         get turn() {
             return state.time - turnAt
+        },
+        get strike() {
+            return result ? '' : strike
         },
         get slash() {
             return state.time - slashAt

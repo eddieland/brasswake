@@ -1,6 +1,7 @@
+import { track } from './track.ts'
 import type { View } from '../renderer.ts'
 import type { Road } from './field.ts'
-import { bird, gate } from './road.ts'
+import { bird, gate, sow } from './road.ts'
 import type { Contest } from './road.ts'
 
 export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Contest) {
@@ -8,6 +9,7 @@ export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Con
     if (!actor) return
     const o = actor.body
     const { hero } = road.state
+    if (g.move === 'charge') track(c, v, road, g)
     const n = g.right.due - g.tick
     const wind = (2 - n + road.fraction) * 0.5
     if (wind > 0 && !road.result && (g.move === 'toll' || g.move === 'knell')) {
@@ -87,7 +89,7 @@ export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Con
         c.stroke()
     }
     const t = road.burst
-    if (t < 1.45 && g.site !== gate) {
+    if (t < 1.45 && g.site !== gate && g.site !== sow) {
         const salt = g.site === bird
         const x = g.site.x + (salt ? -1.7 : 1.9)
         for (let i = 0; i < 52; i++) {

@@ -1,5 +1,6 @@
-// Shared by the offer and the three open slots at the end of the satchel.
+// Shared by the offer and the satchel.
 const palette: Record<string, string> = {
+    r: '#dc642e',
     k: '#180e16',
     h: '#fff6c1',
     g: '#f0ab36',
@@ -61,6 +62,23 @@ const designs = [
         '.khhhgggggbbbk.',
         '.kgggggggbbbbk.',
         '..kkkkkkkkkkk..',
+    ],
+    [
+        '...ka......k...',
+        '...kta...kak...',
+        '....kttkatk....',
+        '.....kattk.....',
+        '....kkrrrkk....',
+        '...kgrrrrrrk...',
+        '..kgrrrrhhrrk..',
+        '.kgrhhrghhgrbk.',
+        '.krghhgrrrrhbk.',
+        '.kbrrrrhhrrbbk.',
+        '..kbbrrhhbbbk..',
+        '...kdbbbbbdk...',
+        '....kkdddkk....',
+        '....k.kkk.k....',
+        '......k........',
     ],
 ]
 export function trophy(c: CanvasRenderingContext2D, index: number, x: number, y: number, size = 2) {

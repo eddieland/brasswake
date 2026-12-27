@@ -5,8 +5,8 @@ import { workshop } from './knock.ts'
 import { east, places, south } from './land.ts'
 import type { Road } from './beasts/field.ts'
 import { trophy } from './beasts/prizes.ts'
-import { encounters } from './beasts/road.ts'
-import { braid, coins, fibre, itemNames, roll, trophyStart, wick } from './west/cargo.ts'
+import { encounters, sites, sow } from './beasts/road.ts'
+import { braid, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
 import { gate } from './menus/gate.ts'
 import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
@@ -52,7 +52,7 @@ function atlas(world: World, cleared: boolean, open: boolean) {
     for (const o of world.trees) {
         disk(c, o.x, o.z, 1.08, '#354e1c')
     }
-    for (const site of encounters) {
+    for (const site of sites) {
         disk(c, site.x, site.z, 1.85, '#3a1c0c')
         disk(c, site.x, site.z, 1.25, '#ffc64b')
     }
@@ -84,6 +84,7 @@ descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder
 descriptions[fibre] = 'For binding rungs at the jig.'
 descriptions[wick] = 'Cut on the lodge roof for the night carts.'
 descriptions[braid] = 'A longer burn. Nell pays extra.'
+descriptions[truffle] = 'Pell wants one for the oven in Bellwick.'
 descriptions[coins] = 'Earned in Bellwick.'
 
 export function hud(
@@ -287,7 +288,7 @@ export function hud(
     const trail = document.createElement('div')
     trail.className = 'bw-row'
     for (const a of play.actors) {
-        const stop = button(a.site.kind)
+        const stop = button(a.site === sow ? 'East road · Rutsow' : a.site.kind)
         stop.addEventListener('click', () => {
             play.use(a.body)
             close()
@@ -295,7 +296,7 @@ export function hud(
         trail.append(stop)
     }
     const route = document.createElement('p')
-    const directions = 'North road · Walk the salt road. Bellwick returns to the market.'
+    const directions = 'Salt road north. Rutsow east. Bellwick for the market.'
     const west = button('West lodge', 'ladder')
     west.onclick = () => {
         play.dismiss()
@@ -453,7 +454,7 @@ export function hud(
             for (let j = 0; j < bagSize; j++) {
                 const i = places[j] ?? -1
                 const n = i === coins ? (state.bag[i] ?? 0) : Number(i >= 0)
-                const prize = encounters[i - trophyStart]
+                const prize = i === truffle ? sow : encounters[i - trophyStart]
                 const title = itemNames[i] ?? prize?.prize ?? 'Empty place'
                 const key = slot(n ? title : 'Empty place', n ? items[i] : undefined, n > 1 ? n : undefined)
                 key.disabled = !n
@@ -462,7 +463,7 @@ export function hud(
                         const art = document.createElement('canvas')
                         art.width = art.height = 30
                         art.setAttribute('aria-hidden', 'true')
-                        trophy(pen(art), i - trophyStart, 14, 14)
+                        trophy(pen(art), sites.indexOf(prize), 14, 14)
                         key.prepend(art)
                     }
                     const loose = j - places.indexOf(i) < (state.pack.loose[i] ?? 0)
@@ -472,7 +473,7 @@ export function hud(
                         if (song.enabled()) {
                             sounds.brass()
                         }
-                        discard.hidden = i < 4 || i === coins || !!play.west.work
+                        discard.hidden = i < 4 || i === coins || i === truffle || !!play.west.work
                         discard.textContent = 'Discard one · ' + title
                         discard.onclick = () => { state.pack.take(i); discard.hidden = true }
                         play.tell(`${title} · ${note}`)

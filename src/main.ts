@@ -5,8 +5,11 @@ import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { roadNotes, roadside } from './beasts/field.ts'
 import { panel } from './beasts/panel.ts'
+import { sow } from './beasts/road.ts'
+import { carter } from './beasts/east.ts'
 import { models } from './beasts/render.ts'
 import { Contacts } from './contact.ts'
+import { still } from './menus/roll.ts'
 import { hud } from './hud.ts'
 import { controls } from './input.ts'
 import { index } from './land.ts'
@@ -71,12 +74,12 @@ quality.select(levels.findIndex((name) => name.toLowerCase() === query.get('qual
 const townGame = game(world, query)
 const { state } = townGame
 const song = music(state)
+const save = remember(townGame, query)
 const play = roadside(world, townGame, query, (contest, result, ate) => {
     song.out.battle(roadNotes(contest, result, ate))
 })
 const west = westView(gpu, view, world, play)
 const beasts = models(gpu, view, world, play)
-const save = remember(play, query)
 play.west.setAudio((notes) => song.out.battle(notes))
 const town = wardrobe(gpu, state.people)
 const { hero } = state
@@ -304,6 +307,7 @@ function frame(ms: number) {
     const t = clock.time
     quality.sample(Math.min(500, clock.elapsedMs))
     song.out.updateCaptions(t)
+    for (const a of play.actors) a.still = still.matches
     play.update(t, dt)
     input.update(dt)
     song.update(Boolean(play.fight || play.west.fight))
@@ -481,6 +485,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     const pixels = view.f * (level === 0 ? 1.54 : level === 1 ? 1.87 : 2.23)
     view.project(hero.x, hero.y + 1, hero.z)
     const stage = play.audience
+    const eastView = stage?.site === sow && (play.focus || (play.seen && !state.walking))
     const focusY = view.sy
     const focusDepth = view.depth
     for (let i = 0; i < state.count; i++) {
@@ -491,12 +496,14 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const o = a.target
         if (
             // Keep the camera side of the ring clear, including packs and polearms.
+            // Only the carter and occasional distant walkers cross the charge silhouette.
+            (eastView && i !== carter && (i % 29 || Math.abs(o.z) < 12)) ||
             (!depth && stage && o.z > hero.z + 0.3) ||
             !gpu.visible(o.x, o.y + 0.9, o.z, 1.26) ||
             (!view.project(o.x, o.y + 0.9, o.z) && !depth) ||
             view.depth > 82 ||
             (!depth &&
-                stage &&
+                stage && !(eastView && i === carter) &&
                 (view.depth < focusDepth - 0.6 ||
                     (view.depth < focusDepth + 10 &&
                         Math.abs(view.sx - view.width / 2) * view.depth < (play.focus ? 3.75 : 4.2) * view.f))) ||

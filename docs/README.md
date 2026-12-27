@@ -21,6 +21,8 @@
   holds goods here, the bed sets the next starting place and a hot roll quickens sixty unloaded steps.
 - Take the north gate to meet Brinehand, Sievewing and Ninth Toll. Each offers a loaned kit and a trophy. The road
   stays open if you walk on.
+- On the [east road](RUTSOW.md), put Rutsow’s bank between her and your boots. You can also lead her clear
+  with red caps. Pell will trade a roll for what she dug up.
 - Use the dyer’s roll, the price on Sell and the forecast after the queued move. Keep the cut-cloth figures. Sound
   follows the resolver. A silent player still gets visual tells.
 

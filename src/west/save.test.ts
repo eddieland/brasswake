@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { beatSec } from '../clock.ts'
 import { game } from '../life.ts'
 import { build } from '../world.ts'
-import { logs } from './cargo.ts'
+import { logs, roll, truffle } from './cargo.ts'
 import { remember } from './save.ts'
 
 const key = 'brasswake.bellwick.1'
@@ -120,4 +120,54 @@ test('The dusk start has its own continuing visit, separate from Nell in Bellwic
     remember(bellwick, query)
     assert.ok(!bellwick.west.data.open)
     assert.equal(bellwick.state.bag[logs], 1)
+})
+
+test('Each east road ending, unsearched holes and the one delivery survive reload in a separate visit', (t) => {
+    const { values } = browser(t)
+    const east = new URLSearchParams('boss=rutsow')
+    const bellwick = visit().west.save()
+    values.set(key, bellwick)
+    for (const outcome of ['mended', 'driven', 'led'] as const) {
+        const first = visit()
+        const write = remember(first, east)
+        Object.assign(first.west.data, { east: outcome, dug: false, baked: false })
+        write(true)
+        const second = visit()
+        const save = remember(second, east)
+        assert.equal(second.west.data.east, outcome)
+        assert.equal(second.west.data.dug, false)
+        second.west.data.dug = true
+        second.state.pack.add(truffle, 1, true)
+        save(true)
+        const third = visit()
+        const trade = remember(third, east)
+        assert.equal(third.state.bag[truffle], 1)
+        third.west.act('truffle')
+        trade(true)
+        const last = visit()
+        remember(last, east)
+        assert.equal(last.west.data.east, outcome)
+        assert.ok(last.west.data.baked && last.west.data.dug)
+        assert.equal(last.state.bag[truffle], 0)
+        assert.equal(last.state.bag[roll], 1)
+        assert.equal(values.get(key), bellwick)
+        values.delete('brasswake.rutsow.1')
+    }
+})
+
+test('An older lodge and satchel keep their positions and contents on the new road', () => {
+    const old = visit()
+    old.state.pack.add(roll)
+    old.west.data.inn.chest[logs] = 3
+    const snapshot = JSON.parse(old.west.save())
+    for (const a of [snapshot.bag, snapshot.loose, snapshot.data.inn.chest]) a.pop()
+    delete snapshot.data.east
+    delete snapshot.data.dug
+    delete snapshot.data.baked
+    const next = visit()
+    next.west.restore(JSON.stringify(snapshot))
+    assert.deepEqual(next.west.data.inn.chest, old.west.data.inn.chest)
+    assert.deepEqual(next.state.bag, old.state.bag)
+    assert.deepEqual(next.state.pack.loose, old.state.pack.loose)
+    assert.equal(next.west.data.east, 'ruts')
 })
