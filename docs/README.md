@@ -8,6 +8,13 @@
   first. If the other fighter survives, their return strike can’t miss.
 - Keep the near stem available alongside the risky cap. Carry twelve ordinary places, a hand and a shoulder on the west
   road. Trade work leaves a combat seal alone.
+- Bellwick remembers this browser’s bag, journey, unfinished work, orders and installed ladder. Time away earns no
+  progress. Crossing back into Bellwick secures loose finds. A fall costs loose finds and shoulder freight. A ladder
+  set down on the road stays there.
+- Carry the ladder along the [west road](west-road.jpg) one step per tick with one hand free. A Pure can follow the
+  two echoes past the latch. Once the [ladder stands](west-lodge.jpg), the roof and cart rope are open for good.
+- The new watch needs fuel and the night carts need light. Pell pays six for two local logs. Nell pays nine for
+  a roof wick or her whole fourteen for one twisted on the double ring. Each household takes one delivery.
 - Take the north gate to meet Brinehand, Sievewing and Ninth Toll. Each offers a loaned kit and a trophy. The road
   stays open if you walk on.
 - Use the dyer’s roll, the price on Sell and the forecast after the queued move. Keep the cut-cloth figures. Sound
@@ -15,7 +22,7 @@
 
 ## Open
 
-- Should cargo, practice, marks and discoveries survive the ferry or another visit? The town currently starts fresh.
+- What can cross the ferry with you?
 - Can the road support another evening of useful work? How much food, ammunition, repair and paid freight will it take?
 - Can a player understand the first bell and the cost of a seat on a phone? How do the camera, mixer and touch controls
   hold up on real devices?

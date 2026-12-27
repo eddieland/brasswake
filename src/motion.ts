@@ -251,6 +251,9 @@ export class Rig {
         this.offset = row * stride
         this.sample(tool, phase)
         const strike = tool > 0 && tool !== 3
+        const ladder = load === 6
+        const raising = load === 7
+        const climbing = load === 8
         const sit = load === 4
         const pack = load === 2
         const pole = load === 5
@@ -260,11 +263,11 @@ export class Rig {
         const rest = free ? Math.max(0, 1 - 3 * Math.abs(step) - trail) : 0
         const support = body.lean * rest
         const hipX = support * 0.056 + step * 0.041
-        const shift = basket ? -0.087 : sack ? -0.033 : -hipX * 0.68
-        const weight = pack ? 0.077 : strike ? (this.key[3] ?? 0) : 0
+        const shift = ladder ? 0.082 : basket ? -0.087 : sack ? -0.033 : -hipX * 0.68
+        const weight = ladder ? 0.06 : pack ? 0.077 : strike ? (this.key[3] ?? 0) : 0
         const pitch =
             body.pitch * (strike || load ? 0.42 : 1) +
-            (pack
+            (ladder ? 0.20 : pack
                 ? 0.34
                 : sack
                   ? 0.116
@@ -340,6 +343,12 @@ export class Rig {
             Math.cos(nod),
             Math.sin(nod),
         )
+        if (ladder) {
+            const sway = step * 0.092 + 0.143
+            const nod = 0.052 + step * 0.042
+            this.trunk(36, 1, 1, 1, 1.427, shoulderX, shoulder, shoulderZ,
+                Math.cos(sway), Math.sin(sway), Math.cos(nod), Math.sin(nod))
+        }
         if (pack || sack) {
             this.trunk(36, pack ? 0.74 + 0.31 * span : 1, 1, 1, 1.427, shoulderX, shoulder, shoulderZ, cy, sy, cp, sp)
         }
@@ -399,7 +408,23 @@ export class Rig {
             let wx: number
             let wy: number
             let wz: number
-            if (carry) {
+            if (ladder && !hold) {
+                wx = shoulderX - 0.28
+                wy = shoulder + 0.077
+                wz = shoulderZ + 0.385
+            } else if (load === 9) {
+                wx = side * 0.265
+                wy = 1.97
+                wz = 0.17
+            } else if (load === 10) {
+                wx = side * 0.18
+                wy = shoulder - 0.31 + 0.085 * side * Math.sin(phase * Math.PI * 2)
+                wz = shoulderZ + 0.44
+            } else if (raising || climbing) {
+                wx = side * 0.33
+                wy = shoulder + (climbing ? step * side * 0.65 : -0.24 + 0.71 * Math.sin(phase * Math.PI))
+                wz = shoulderZ + 0.48
+            } else if (carry) {
                 wx = hipX - Math.max(ease + 0.112, 0.298 * body.hip + 0.147)
                 wy = shoulder - arm + 0.052
                 wz = 0.101 + 0.14 * step

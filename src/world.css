@@ -239,3 +239,62 @@ body {
 #town .bw-panel > p + .bw-row {
     margin-bottom: 12px;
 }
+
+#west {
+    position: absolute;
+    bottom: calc(111px + env(safe-area-inset-bottom));
+    left: 50%;
+    translate: -50%;
+    width: min(520px, 96vw);
+    text-align: center;
+    padding: 11px 14px 14px;
+    pointer-events: auto;
+}
+#west.compact {
+    width: max-content;
+    max-width: 96vw;
+    padding: 6px 7px 9px;
+}
+#west strong {
+    color: var(--thread);
+    font: normal 1.1em 'Bellwick Cut', serif;
+}
+#west p:not(:empty) { margin: 4px auto; }
+#west div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+}
+#west strong:not(:empty) ~ div { margin-top: 7px; }
+#west button { flex: auto; }
+#west p { max-width: 92vw; }
+#west progress {
+    display: block;
+    width: 100%;
+    height: 12px;
+    accent-color: var(--thread);
+}
+body:has(#west:not([hidden])) #town .bw-toast {
+    top: 112px;
+    bottom: auto;
+}
+@media (pointer: fine) {
+    #west button::before {
+        content: attr(data-key);
+        font-size: 0.78em;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+        padding: 0 4px;
+        opacity: 0.8;
+    }
+}
+@media (max-width: 600px) {
+    #west { bottom: calc(98px + env(safe-area-inset-bottom)); font-size: 20px; padding: 9px 10px 12px; }
+    #west button { padding: 5px 7px; min-height: 46px; }
+    #west button svg { width: 23px; }
+}
+@media (max-height: 630px) {
+    #west { bottom: 6px; max-height: 53vh; overflow: auto; }
+    body:has(#west:not([hidden])) #town nav { left: auto; right: 5px; top: 90px; bottom: auto; translate: none; flex-direction: column; width: 84px; }
+}

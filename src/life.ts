@@ -1,3 +1,5 @@
+import { cargo } from './west/cargo.ts'
+import { westRoad } from './west/road.ts'
 import { beatSec } from './clock.ts'
 import { measure } from './bodies.ts'
 import { east, index, places, region, south } from './land.ts'
@@ -77,8 +79,9 @@ export const chatter = [
 ]
 export const limit = 5000
 const pick = (a: number[], r: number) => a[Math.floor(a.length * r)] ?? 0
-function resident(i: number, random: () => number, world: World) {
-    const n = Math.floor(random() * world.jobs.length)
+function resident(i: number, random: () => number, world: World, nearby: number[]) {
+    const station = Math.floor(random() * world.jobs.length)
+    const n = i % 29 ? (nearby[station] ?? station) : station
     const name =
         (first[i % first.length] ?? '') +
         (last[Math.floor(i / first.length) % last.length] ?? '') +
@@ -130,7 +133,22 @@ export type Resident = ReturnType<typeof resident>
 export { beatSec }
 export function crowd(world: World) {
     const random = dice(812)
-    return Array.from({ length: limit }, (_, i) => resident(i, random, world))
+    // Only an occasional worker takes the old road. Move the others to another
+    // tree, pool or seam without changing their trades or the rest of town.
+    const west = world.routes.map((route) => route.some((tile) => east(tile) < -21 && Math.abs(south(tile)) < 16))
+    const stations = new Map<string, number[]>()
+    for (const [i, job] of world.jobs.entries()) {
+        if (west[i]) continue
+        const choices = stations.get(job.verb)
+        if (choices) choices.push(i)
+        else stations.set(job.verb, [i])
+    }
+    const nearby = world.jobs.map((job, i) => {
+        const choices = stations.get(job.verb)
+        if (!west[i] || !choices) return i
+        return choices[i % choices.length] ?? i
+    })
+    return Array.from({ length: limit }, (_, i) => resident(i, random, world, nearby))
 }
 export function act(person: Resident, i: number, t: number, call: number, world: World) {
     const a = person.target
@@ -144,7 +162,12 @@ export function act(person: Resident, i: number, t: number, call: number, world:
     let z: number
     const n = person.role
     const station = person.job
-    if (n >= 0) {
+    if (i === 0 || i === 1) {
+        x = i === 0 ? -2 : 2
+        z = 1
+        person.angle = i === 0 ? 0.68 : -0.68
+        person.activity = i === 0 ? 'Binding' : 'Stacking firewood'
+    } else if (n >= 0) {
         const row = Math.floor(i / 6)
         if (n === 0 || n === 1) {
             x = (n === 0 ? -1 : 1) * (1.8 + (row % 2)) + person.u * 0.85
@@ -275,8 +298,7 @@ export function act(person: Resident, i: number, t: number, call: number, world:
         person.angle += 0.72 * s
     }
 }
-export const itemNames = ['Hatchet', 'Rod', 'Pick', 'Horn', 'Logs', 'Bream', 'Ore', 'Brooch', 'Apples']
-export function game(world: World, query: URLSearchParams) {
+function town(world: World, query: URLSearchParams) {
     const spawn = places.find((p) => p.id === query.get('region')) ?? places[0]
     if (!spawn) {
         throw new Error('No spawn')
@@ -288,6 +310,7 @@ export function game(world: World, query: URLSearchParams) {
     let next: Thing | undefined
     let until = -1
     let action: Thing | undefined
+    const pack = cargo()
     const state = {
         hero,
         time: 0,
@@ -304,7 +327,8 @@ export function game(world: World, query: URLSearchParams) {
         pop: '',
         rise: -1,
         call: -100,
-        bag: [1, 1, 1, 1, 0, 0, 0, 0, 0],
+        bag: pack.bag,
+        pack,
         dance: -1,
         walking: false,
         tool: 0,
@@ -325,12 +349,13 @@ export function game(world: World, query: URLSearchParams) {
         state.end = state.time + 3.4
     }
     function learn(line: string, item: number, xp: number) {
+        if (item >= 0 && !pack.add(item, 1, state.area === 0)) {
+            tell('All twelve places are full.')
+            return
+        }
         tell(line)
         state.pop = `+${xp}`
         state.rise = state.time
-        if (item >= 0) {
-            state.bag[item] = (state.bag[item] ?? 0) + 1
-        }
     }
     function finish(o: Thing) {
         const t = state.time
@@ -358,8 +383,7 @@ export function game(world: World, query: URLSearchParams) {
                 break
             }
             case 'Smith': {
-                if ((state.bag[6] ?? 0) > 0) {
-                    state.bag[6] = (state.bag[6] ?? 0) - 1
+                if (pack.take(6)) {
                     learn('You hammer out a brooch.', 7, 24)
                 } else {
                     tell('Needs ore. Try the red hills.')
@@ -367,8 +391,7 @@ export function game(world: World, query: URLSearchParams) {
                 break
             }
             case 'Trade': {
-                if ((state.bag[4] ?? 0) > 0) {
-                    state.bag[4] = (state.bag[4] ?? 0) - 1
+                if (pack.take(4)) {
                     learn('A log for an apple. Fair enough.', 8, 4)
                 } else {
                     tell('Bring a log for an apple.')
@@ -411,7 +434,7 @@ export function game(world: World, query: URLSearchParams) {
             }
         }
     }
-    function walk(x: number, z: number, target?: Thing) {
+    function walk(x: number, z: number, target?: Thing, via: [number, number][] = []) {
         if (state.altitude > 0) {
             hero.x = 5
             hero.z = -16
@@ -423,9 +446,15 @@ export function game(world: World, query: URLSearchParams) {
         state.dance = -1
         state.tool = 0
         next = target
-        const start = index(hero.x, hero.z)
+        let start = index(hero.x, hero.z)
+        route = [start]
+        for (const [a, b] of via) {
+            land.flood(start)
+            route.push(...land.route(a, b, start).slice(1))
+            start = route.at(-1) ?? start
+        }
         land.flood(start)
-        route = land.route(Math.round(x), Math.round(z), start)
+        route.push(...land.route(Math.round(x), Math.round(z), start).slice(1))
         if (target?.verb === 'Greet') {
             route = land.route(2, -40, start)
             state.yaw = 0
@@ -441,6 +470,7 @@ export function game(world: World, query: URLSearchParams) {
         }
         progress = 0
         state.destination = route.at(-1) ?? -1
+        state.walking = route.length > 1
     }
     function use(o: Thing) {
         if (o.verb === 'Look at') {
@@ -493,8 +523,9 @@ export function game(world: World, query: URLSearchParams) {
     function update(t: number, dt: number) {
         state.time = t
         const beat = t / beatSec
+        const cadence = pack.shoulder ? 1 : 2
         if (route.length > 0) {
-            progress = Math.min(route.length - 1, progress + (dt * 2) / beatSec)
+            progress = Math.min(route.length - 1, progress + (dt * cadence) / beatSec)
             const j = Math.floor(progress)
             const p = route[j] ?? 0
             const q = route[j + 1] ?? p
@@ -537,14 +568,16 @@ export function game(world: World, query: URLSearchParams) {
             state.tool = 0
         }
         state.walking = route.length > 0
-        if (Math.floor(beat * 2) > state.lastStep) {
-            state.lastStep = Math.floor(beat * 2)
+        if (Math.floor(beat * cadence) > state.lastStep) {
+            state.lastStep = Math.floor(beat * cadence)
             if (state.walking) {
                 state.sound('step')
             }
         }
-        state.step = state.walking ? 0.73 * Math.sin(beat * Math.PI * 2) : 0
-        state.area = region(hero.x, hero.z)
+        state.step = state.walking ? (pack.shoulder ? 0.54 : 0.73) * Math.sin(beat * Math.PI * cadence) : 0
+        const area = region(hero.x, hero.z)
+        if (area === 0 && state.area !== 0) pack.loose.fill(0)
+        state.area = area
         hero.y = land.height(hero.x, hero.z) + state.altitude
         occupied.set(land.blocked)
         occupied[index(hero.x, hero.z)] = 1
@@ -586,5 +619,11 @@ export function game(world: World, query: URLSearchParams) {
         }
     }
     return { state, update, tell, use, walk, finish }
+}
+export type Town = ReturnType<typeof town>
+export function game(world: World, query: URLSearchParams) {
+    const base = town(world, query)
+    const west = westRoad(world, base)
+    return { ...base, west, walk: west.walk, use: west.use, update: west.update }
 }
 export type Game = ReturnType<typeof game>

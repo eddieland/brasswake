@@ -223,7 +223,7 @@ export function panel(
         for (const { order, b: btn, count } of buttons) {
             const num = order === 'answer' ? a.bells : order === 'eat' ? a.food : order === 'flare' ? a.charge : -1
             label(count, num < 0 ? '' : String(num))
-            btn.disabled = !orderAvailable(g, order)
+            btn.disabled = !orderAvailable(g, order) || (order === 'Bow' && road.state.pack.shoulder)
             btn.setAttribute('aria-pressed', String(order === a.weapon))
             btn.dataset['queued'] = String(order === road.order)
         }
