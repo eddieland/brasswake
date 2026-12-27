@@ -1,3 +1,4 @@
+import { keeper } from './west/lodge.ts'
 import { westView } from './west/render.ts'
 import { beatSec, FrameClock } from './clock.ts'
 import { figure, fragments, pose, tools } from './actors.ts'
@@ -160,6 +161,10 @@ function garmentMotion(id: number, yaw: number, moving: boolean, dt: number) {
 function rigRadius(level: number) {
     return 14 + level * 3
 }
+// Keep the two porters, Mira and her guests clear of the equipment fade at the sill.
+function atSill(i: number) {
+    return i >= keeper - 2 && i <= keeper + 2 && play.west.data.open && hero.x < -42
+}
 function angleByte(angle: number) {
     return Math.round(((angle + 4) * 255) / 8)
 }
@@ -219,7 +224,9 @@ function animate(t: number, swing: number, dt: number) {
     const dance = state.dance > t
     const { work } = play.west
     const load = play.west.data.resting ? 4 : work === 'raise' ? 7 : work === 'climb' || work === 'down' ? 8 :
-        work === 'ride' ? 9 : work === 'gather' ? 10 : state.pack.shoulder ? shoulderLadder : 0
+        play.west.tending ? play.west.atStove < 0.55 ? 8 : 10 :
+        work === 'ride' ? 9 : work === 'gather' || play.west.fitting || work === 'balance' ||
+        work === 'bread' || work === 'peat' ? 10 : state.pack.shoulder ? shoulderLadder : 0
     const phase = play.fight ? play.phase : play.west.fight ? Math.min(1, play.west.hit * 2.4) :
         work === 'raise' ? play.west.progress : ((t - state.started) / period) % 1
     // A loaded turn takes a little of the tick. Keep movement and combat on the clock.
@@ -257,7 +264,7 @@ function animate(t: number, swing: number, dt: number) {
         rows[i] = a.step
         const o = a.target
         const r = (o.x - view.x) ** 2 + (o.z - view.z) ** 2 + (o.y - view.y) ** 2
-        if (rig.count >= maxRigs || r > (a.tool ? 18 : radius) ** 2) {
+        if (rig.count >= maxRigs || r > (atSill(i) ? 20 : a.tool ? 18 : radius) ** 2) {
             continue
         }
         const clock = swingTime(t, i) % 1
@@ -509,8 +516,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const posed = row < -1
         const meters = Math.sqrt(range)
         const px = pixels / meters
-        const detail = depth ? clamp((px - 125) / 18) : detailAt(px)
-        const blend = posed ? clamp(1 - ((a.tool ? 18 : rigRadius(level)) - meters) * 0.5) : 0
+        const detail = depth ? clamp((px - 125) / 18) : atSill(i) && meters < 18 ? 1 : detailAt(px)
+        const blend = posed ? clamp(1 - ((atSill(i) ? 20 : a.tool ? 18 : rigRadius(level)) - meters) * 0.5) : 0
         const propFade = Math.floor(blend * 7)
         const distant = !posed || blend > 0
         const angles = distant ? angleByte(a.step) * 65536 + angleByte(a.left) * 256 + angleByte(a.right) : a.right

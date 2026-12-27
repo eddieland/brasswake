@@ -7,7 +7,10 @@ import type { Batch, renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
 import { mushroom } from '../wild.ts'
 import { caps, floor, foot, liftAngle, posts, shell } from './places.ts'
-import { cartLamp, handLamp, firelight, house, ladder, hoist, provisions, pulley } from './timber.ts'
+import {
+    cartLamp, chimney, counterweight, embers, firelight, handLamp, hatch, hoist, house, ladder, looseDoor, oakBar,
+    openHouse, pot, provisions, pulley,
+} from './timber.ts'
 
 function put(b: Batch, x: number, y: number, z: number, tilt: number, size = 1, yaw = 0) {
     const i = b.size++ * 12
@@ -30,6 +33,15 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     const canopy = gpu.upload(cap, caps.length)
     const grove = caps.map(([x, z, size]) => ({ x, z, size, y: world.land.height(x, z) }))
     const lights = gpu.upload(firelight(base))
+    const stove = gpu.upload(embers(base))
+    const smoke = gpu.upload(chimney(base))
+    const window = gpu.upload(hatch(base))
+    const door = gpu.upload(looseDoor(), 1)
+    const furnishings = gpu.upload(openHouse(base))
+    const kettle = gpu.upload(pot(base))
+    const weight = gpu.upload(counterweight(base))
+    const bar = gpu.upload(oakBar(false), 1)
+    const beam = gpu.upload(oakBar(true), 1)
     const rope = gpu.upload(hoist(base))
     const trolley = gpu.upload(pulley(), 1)
     const bread = gpu.upload(provisions(base))
@@ -49,7 +61,9 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
         const flare = 1 + 1.5 * Math.exp(-2.15 * west.lit) + 0.04 * Math.sin(t * 11)
         pools.add(view, foot - 0.64, base + floor + 1.45, -1.08, (2.15 - day) * flare)
         pools.add(view, foot, base + 1.63, 0.19, 0.85 * flare)
-        pools.add(view, foot - 4.45, base + floor + 0.65, -1.22, 1.8 + 0.14 * Math.sin(t * 13))
+        if (data.inn.stage >= 2) pools.add(view, foot - 0.96, base + 1.86, 1.79, 1.68 - day)
+        if (data.inn.stage === 3) pools.add(view, foot, base + 2.23, -2.36, 1.25 * (1 - day))
+        if (data.inn.stage >= 1) pools.add(view, foot - 4.45, base + floor + 0.65, -1.22, 1.32 + 0.14 * Math.sin(t * 13))
     }
     function draw(depth: boolean, player: Batch) {
         const t = state.time
@@ -73,7 +87,8 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
             if (data.filled[0] && !depth) {
                 for (const { x, y } of turns) put(lamps, x, y, -3.52, 0)
             }
-            if (data.filled[1] && state.hero.x < -35) gpu.draw(bread)
+            if (west.work === 'chowder') gpu.draw(kettle)
+            else if (data.filled[1] && state.hero.x < -35) gpu.draw(bread)
             if (west.work === 'ride' && west.progress < 0.88) {
                 const { x, y, z } = state.hero
                 put(trolley, x, y, z, 0)
@@ -84,17 +99,41 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
         if (data.open || west.work === 'raise') {
             if (view.visible(foot, base + 2, 0, 6)) {
                 if (!depth && data.open) gpu.draw(lights)
+                if (data.inn.stage >= 1 && !depth) {
+                    gpu.draw(stove)
+                    gpu.draw(smoke)
+                }
+                if (data.inn.stage >= 2) gpu.draw(window)
+                const closing = west.work === 'hang' || west.work === 'balance'
+                const shut = data.inn.stage === 3 ? 1 : closing ? clamp(west.progress * 6) : 0
+                const wind = still.matches ? 0 : Math.sin(t * 1.74) * 0.13
+                put(door, foot - 1.9, base, -1.16, 0, 1, (wind - 1.42) * (1 - shut))
+                gpu.draw(door, 2)
+                if (data.inn.stage === 3) {
+                    gpu.draw(furnishings)
+                    if (data.inn.bell) gpu.draw(weight)
+                    else put(bar, foot - 1.57, base + 1.53, -1.94, 0, 0.71)
+                }
                 const angle = liftAngle(data.open ? 1 : west.progress)
                 put(rungs, foot - 0.57, base, 0, angle)
             }
-        } else if (state.pack.shoulder) {
-            load.data.set(player.data)
-            load.size = 1
-            gpu.draw(load, 1)
+        }
+        if (west.work === 'hew') {
+            put(bar, -9, 1.17, -1, 0, 1, Math.PI / 2)
+        } else if (west.fitting) {
+            const settle = clamp((west.progress - 0.16) * 4)
+            put(bar, foot - 1.37 - settle * 0.2, base + 1.22 + 0.31 * settle, -1.94, 0, 0.71)
+        } else if (state.pack.shoulder && west.work !== 'raise') {
+            const freight = data.open ? beam : load
+            freight.data.set(player.data)
+            freight.size = 1
+            gpu.draw(freight, 1)
         } else if (data.ground) {
             const o = west.groundLoad
-            put(rungs, o.x - 2, o.y + 0.17, o.z + 0.63, Math.PI / 2)
+            if (data.open) put(bar, o.x, o.y + 0.13, o.z, 0, 1, Math.PI / 2)
+            else put(rungs, o.x - 2, o.y + 0.17, o.z + 0.63, Math.PI / 2)
         }
+        gpu.draw(bar, 2)
         gpu.draw(rungs, 2)
         if (data.open || (data.cleared && !west.fight) || !view.visible(latch.x, latch.y, 0, 4)) return
         const size = 1.44
@@ -146,7 +185,19 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
                 0.22 - approach * 0.11 - lower * side, range + (across - range) * side)
         } else if (west.fight) {
             view.orbit((hero.x + latch.x) * 0.5, hero.y + 0.7, 0, -0.48, 0.21, view.width < 600 ? 12.6 : 8.4)
-        } else if (west.work === 'raise' || (data.open && west.lit < 4 && west.near(foot, 0) && !west.work)) {
+        } else if (data.resting && !west.work) {
+            view.orbit(hero.x - 0.71, hero.y + 0.98, hero.z - 0.14, state.yaw, state.pitch, state.distance + (portrait ? 0.96 : 0))
+        } else if (west.tending) {
+            const u = still.matches ? 0 : west.atStove
+            const aim = portrait ? 1.42 : 2.94
+            if (portrait) view.f = view.width * (1.22 + u * 0.28)
+            view.orbit(foot - 1.3 - 3.53 * u, base + aim + (floor + 1.01 - aim) * u, -0.18 - 1.21 * u,
+                -1.29 + 0.59 * u, 0.1 + 0.095 * u, 13.2 - 8.47 * u)
+        } else if (west.outside() && !state.walking && west.work !== 'climb') {
+            // Frame the sign, both guests and the top of the plume above the controls.
+            if (portrait) view.f = Math.min(view.width * 1.22, view.height * 0.58)
+            view.orbit(foot - 1.3, base + (portrait ? 1.42 : 2.94), -0.18, state.yaw, state.pitch, state.distance)
+        } else if (west.work === 'raise') {
             const rise = data.open ? 1 : west.progress
             view.orbit(foot - 1.42, base + 1.05 + rise * 1.53, 0, -0.73 - rise * 0.32, 0.18, view.width < 600 ? 13.5 : 10.7)
         }

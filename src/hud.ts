@@ -6,7 +6,7 @@ import { east, places, south } from './land.ts'
 import type { Road } from './beasts/field.ts'
 import { trophy } from './beasts/prizes.ts'
 import { encounters } from './beasts/road.ts'
-import { braid, coins, fibre, itemNames, trophyStart, wick } from './west/cargo.ts'
+import { braid, coins, fibre, itemNames, roll, trophyStart, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
 import { gate } from './menus/gate.ts'
 import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
@@ -79,6 +79,8 @@ items[fibre] = 'sheaf'
 items[wick] = 'echo'
 items[braid] = 'sheaf'
 items[coins] = 'coins'
+items[roll] = 'roll'
+descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder.'
 descriptions[fibre] = 'For binding rungs at the jig.'
 descriptions[wick] = 'Cut on the lodge roof for the night carts.'
 descriptions[braid] = 'A longer burn. Nell pays extra.'
@@ -243,9 +245,16 @@ export function hud(
     grid.className = 'grid'
     const shoulder = button('Set ladder down', 'ladder')
     shoulder.onclick = () => { play.west.act('drop'); close() }
+    const eat = button('Eat a roll · Walk faster', 'roll')
+    eat.onclick = () => {
+        if (play.west.work || !state.pack.eat()) return
+        play.tell('Sixty quick steps.')
+        close()
+    }
     const discard = button('Leave one')
     discard.hidden = true
-    const bag = panel('Satchel', grid, shoulder, discard)
+    const bag = panel('Satchel', grid, shoulder, eat, discard)
+    const purse = bag.querySelector('h2')!
     bag.id = 'satchel'
     const sheet = document.createElement('button')
     sheet.id = 'atlas'
@@ -413,8 +422,8 @@ export function hud(
         const hour = (12 + Math.floor((t + state.shift) / 7.5)) % 24
         const minute = Math.floor((t + state.shift) * 8) % 60
         const sky = state.weather ? (state.area === 1 ? 'Snow' : 'Rain') : day < 0.25 ? 'Night' : 'Clear'
-        const zone = play.west.data.roof ? 'West lodge' : places[state.area]?.name ?? ''
-        const stamp = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} · ${sky}`
+        const zone = play.west.data.roof || play.west.outside() || play.west.tending || play.west.fitting ? 'West lodge' : places[state.area]?.name ?? ''
+        const stamp = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} · ${state.pack.stride ? state.pack.stride + ' steps' : sky}`
         if (when.textContent !== stamp || place.textContent !== zone) {
             place.textContent = zone
             sign.querySelector('svg')?.remove()
@@ -429,11 +438,16 @@ export function hud(
             audio.insertAdjacentHTML('afterbegin', icon(on ? 'sound' : 'mute'))
             audio.setAttribute('aria-pressed', String(on))
         }
+        if (open === 0) {
+            if (westData.open && shoulder.textContent !== 'Set bar down') shoulder.textContent = 'Set bar down'
+            eat.hidden = !state.bag[roll] || state.pack.shoulder || !!play.west.work || state.pack.stride > 0
+        }
         shoulder.hidden = !state.pack.shoulder || !!play.west.work || !!play.west.fight
         if (open !== 0) discard.hidden = true
         if (open === 0 && cache !== state.bag.join(',') + '/' + state.pack.loose.join(',')) {
             cache = state.bag.join(',') + '/' + state.pack.loose.join(',')
             discard.hidden = true
+            purse.textContent = 'Satchel  ·  ' + state.pack.places() + '/' + bagSize + '  ·  ' + (state.bag[coins] ?? 0) + 'c'
             grid.replaceChildren()
             const places = state.bag.flatMap((n, i) => Array<number>(i === coins && n ? 1 : n).fill(i))
             for (let j = 0; j < bagSize; j++) {

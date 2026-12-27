@@ -269,7 +269,7 @@ body {
     justify-content: center;
     gap: 7px;
 }
-#west strong:not(:empty) ~ div { margin-top: 7px; }
+#west:has(strong:not(:empty)) div { margin-top: 7px; }
 #west button { flex: auto; }
 #west p { max-width: 92vw; }
 #west progress {
@@ -301,4 +301,53 @@ body:has(#west:not([hidden])) #town .bw-toast {
 @media (max-height: 630px) {
     #west { bottom: 6px; max-height: 53vh; overflow: auto; }
     body:has(#west:not([hidden])) #town nav { left: auto; right: 5px; top: 90px; bottom: auto; translate: none; flex-direction: column; width: 84px; }
+}
+
+#west.storing {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+#west.speaking {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+}
+#west.speaking header {
+    position: relative;
+    width: 100%;
+    background: var(--indigo);
+    border-radius: 13px;
+    padding: 8px 13px 10px;
+    text-align: left;
+    box-shadow: 0 3px #0c182b;
+}
+#west.speaking header p { margin: 2px 0 0; }
+#west.speaking header::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    left: 26%;
+    width: 22px;
+    height: 15px;
+    background: var(--indigo);
+    clip-path: polygon(0 0, 100% 100%, 26% 100%);
+}
+#west.speaking div { margin-top: 12px; }
+@media (min-width: 1080px) and (min-height: 650px) {
+    #west.speaking { width: min(760px, 80vw); }
+    #west.speaking header {
+        position: fixed;
+        width: min(300px, 23vw);
+        right: calc(50% + 32vh);
+        bottom: 33vh;
+    }
+    #west.speaking header::before {
+        inset: auto -18px 12px auto;
+        rotate: 180deg;
+    }
+}
+@media (max-width: 600px) {
+    #west.speaking { font-size: 19px; }
+    #west.speaking button { padding: 4px 6px; gap: 4px; }
+    #west.speaking div { gap: 5px; }
 }
