@@ -1,7 +1,9 @@
 import type { Bout, Order } from '../combat/bout.ts'
 import { forecast } from '../combat/forecast.ts'
 import type { Input } from '../input.ts'
-import type { Game } from '../life.ts'
+import type { Road } from '../beasts/field.ts'
+import { keeperTalk } from './keeper.ts'
+import { isRun, orderFor } from './lodge.ts'
 import { button } from '../menus/index.ts'
 import type { Icon } from '../menus/index.ts'
 import { braid, fibre, logs, wick } from './cargo.ts'
@@ -9,17 +11,21 @@ import { foot } from './places.ts'
 import { needs, offer } from './residents.ts'
 
 const jobs = {
+    coppice: 'Cutting firewood', cast: 'Fishing the south bank', boards: 'Cutting bar timber', hew: 'Shaping the oak bar',
+    stack: 'Banking the stove', peat: 'Lighting the peat', chowder: 'Simmering the chowder', bread: 'Setting out supper',
+    hang: 'Fitting the bar', balance: 'Hanging the bell',
     cut: 'Cutting the oak', bind: 'Lashing the rungs', raise: 'Raising the ladder',
     climb: 'Up the rungs', down: 'Down the rungs', gather: 'Cutting blue wick',
     listen: 'Two bells · Low, then high', ride: 'On the cart rope',
 }
 const walks = {
+    coppice: 'Blasted oak', cast: 'South bridge', boards: 'Crook oak', hew: 'Binding jig', baker: 'Pell’s oven',
     tree: 'Crook oak', jig: 'Binding jig', fork: 'West road', trail: 'Long trail', echo: 'Under the caps',
     lodge: 'West lodge', market: 'Walking to the market', home: 'Bellwick', load: 'Back to the ladder',
 }
 const orders: Order[] = ['answer', 'back', 'eat', 'flare', 'close']
 
-export function westPanel(game: Game, ui: Input, unlock: () => void) {
+export function westPanel(game: Road, ui: Input, unlock: () => void) {
     const { state, west } = game
     const { data } = west
     const { pack, bag } = state
@@ -31,7 +37,9 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
     const detail = document.createElement('p')
     const keys = document.createElement('div')
     const bar = document.createElement('progress')
-    card.append(title, detail, bar, keys)
+    const speech = document.createElement('header')
+    speech.append(title, detail)
+    card.append(speech, bar, keys)
     document.body.append(card)
     const buttons: HTMLButtonElement[] = []
     let used = 0
@@ -62,13 +70,17 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             }
             key.onclick = (event) => {
                 const id = target.value
+                if (id === 'sleep' && event.detail > 1) return
                 const move = orders.find((o) => o === id)
                 if (document.hidden || (event.detail > 0 && (pressedOrder || move))) return
                 unlock()
                 if (move) west.turn(move)
                 else if (id === 'resume') hidden = false
                 else {
-                    west.act(id)
+                    if (id === 'hunt' && game.actors[0]) {
+                        if (pack.full()) game.tell('Make room for the bell before you go.')
+                        else game.use(game.actors[0].body)
+                    } else west.act(id)
                     // Retire the old choices before another tap can land on a reused key.
                     card.hidden = true
                 }
@@ -106,6 +118,7 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
         const n = Number(e.key) - 1
         if (n >= 0 && n < used) buttons[n]?.click()
     })
+    const mira = keeperTalk(game, option)
     function content() {
         const { way, fight, work, buyer } = west
         const { shoulder } = pack
@@ -137,17 +150,30 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             if (shoulder) load()
             option('stop', 'Stop')
             if (way === 'market') return [data.filled[0] ? 'Walking to Pell' : 'Walking to Nell']
-            return [walks[way] + (shoulder ? '  ·  Ladder on shoulder' : '')]
+            if (way === 'load' && data.open) return ['Back to the bar']
+            return [walks[way] + (shoulder ? data.open ? '  ·  Bar on shoulder' : '  ·  Ladder on shoulder' : '')]
         }
         if (work) {
-            if (work === 'cut' || work === 'bind') option('stop', 'Stop')
+            if (isRun(work)) {
+                const { item, count } = orderFor(work, data.inn)
+                if (work === 'cast' && !west.twisted) {
+                    option('haul', west.taut() ? 'Pull now · Extra fish' : 'Wait for the tug', 'fishing')
+                    const key = buttons[0]
+                    if (key) key.disabled = !west.taut()
+                }
+                option('stop', 'Stop')
+                const caught = work === 'cast' ? ' bream' : ' logs'
+                const note = work === 'boards' && bag[logs] === count ? ' · Stripping bark' : ''
+                return [jobs[work], bag[item] + ' / ' + count + caught + note]
+            }
+            if (work === 'cut' || work === 'bind' || work === 'hew') option('stop', 'Stop')
             if (work === 'gather' && !west.twisted && west.step < 5) {
                 const ready = west.step >= 3
                 option('twist', ready ? 'Twist now' : 'Wait for two rings', 'echo')
                 const key = buttons[0]
                 if (key) key.disabled = !ready
             }
-            const note = work === 'gather' ? west.twisted ? 'Braided tight' : west.step >= 5 ? 'Blue wick' : 'Twist for a longer burn. Nell pays more.' :
+            const note = work === 'gather' ? west.twisted ? 'Braided tight' : west.step >= 5 ? 'Blue wick' : data.inn.stage === 0 ? 'Twist for Mira’s peat.' : 'Twist for a longer burn. Nell pays more.' :
                 work === 'raise' ? ['Set the feet', 'Lift', 'Push', 'Brace', 'Tie off', 'Strike the flint'][west.step] :
                 work === 'cut' ? (bag[logs] === 1 ? '1 log' : (bag[logs] ?? 0) + ' logs') + ' · ' + bag[fibre] + ' bark fibre' : ''
             return [jobs[work], note]
@@ -162,11 +188,19 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
         }
         if (data.roof) {
             const cut = bag[wick] || bag[braid]
-            if (cut) option('ride', 'Slide home', 'back')
+            const fuel = data.inn.stage === 0
+            if (fuel && bag[braid]) option('down', 'Take braid to Mira')
+            if (cut && !fuel) option('ride', 'Slide home', 'back')
             option('gather', 'Cut blue wick', 'sheaf')
-            if (!cut) option('ride', 'Slide home', 'back')
+            if (!cut || fuel) option('ride', 'Slide home', 'back')
             option('rest', data.resting ? 'Stand up' : 'By the stove')
-            option('down', 'Climb down')
+            if (!fuel || !bag[braid]) option('down', 'Climb down')
+            if (fuel && !data.resting) {
+                if (bag[braid]) return ['Braided wick', data.filled[0] ? 'Ready for Mira’s peat.' : 'Mira can burn it. Nell pays fourteen coins for it.']
+                if (bag[wick]) return ['A plain wick', 'Too loose for Mira’s peat. Twist the next while both rings are lit.']
+                return ['Wick for Mira', data.filled[0] ? 'Twist on the double ring.' : 'Twist on the double ring. Nell will buy a plain wick.']
+            }
+            if (fuel) return ['By the stove', 'Cold bricks. An empty grate.']
             if (data.resting) return ['By the stove', data.filled[1] ? 'Pell’s left two warm loaves for the watch.' : 'Hot bricks. Dry boots. A place out of the rain.']
             if (cut) {
                 const goods = bag[braid] ? 'Braided wick' : 'Blue wick'
@@ -174,9 +208,10 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             }
             return ['West lodge  ·  Roof', 'Beyond the old arch, the road cuts through the ridge.']
         }
-        if (west.near(foot, 0) && data.open) {
-            option('climb', 'Climb to the roof', 'ladder')
-            return [west.lit < 8 ? 'Your lamp is the first one west of the gate.' : 'West lodge']
+        if (west.outside()) return mira.welcome()
+        if (data.open) {
+            const invitation = mira.road()
+            if (invitation) return invitation
         }
         if (west.near(foot, 0) && shoulder) {
             option('raise', 'Raise the ladder', 'ladder')
@@ -206,7 +241,7 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             return ['Ladder on shoulder', 'The bow and two-handed work will have to wait.']
         }
         if (!west.market() && (state.hero.x > -6 || Math.abs(state.hero.z) > 14)) return []
-        if (data.open && west.market()) {
+        if (data.open && west.market() && buyer < 2) {
             const ask = data.filled.findIndex((v) => !v)
             if (buyer < 0 && ask >= 0) {
                 option('talk', 'Talk to ' + needs[ask]?.name, 'talk')
@@ -215,6 +250,8 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
                 if (bid) option('sell', 'Give ' + bid.label + ' · ' + bid.price + 'c')
                 else if (buyer === 1) option('tree', 'Cut logs', 'axe')
                 else option('lodge', 'West lodge', 'ladder')
+                if (data.inn.stage === 1 && buyer === 1) option('baker', 'Buy rolls', 'roll')
+                if (bid || buyer === 1) option('lodge', 'Back to Mira', 'map')
                 if (!data.filled[1 - buyer]) option('next', buyer ? 'Talk to Nell' : 'Talk to Pell')
                 return [needs[buyer]?.name + '  ·  ' + data.purses[buyer] + ' coins left', needs[buyer]?.line]
             }
@@ -264,5 +301,7 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
         if (west.work) bar.value = west.progress
         card.classList.toggle('compact', !heading || !!west.way)
         card.classList.toggle('fighting', Boolean(west.fight))
+        card.classList.toggle('speaking', heading.startsWith('Mira  ·'))
+        card.classList.toggle('storing', !!west.drawer)
     }
 }

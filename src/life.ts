@@ -530,9 +530,11 @@ function town(world: World, query: URLSearchParams) {
     function update(t: number, dt: number) {
         state.time = t
         const beat = t / beatSec
-        const cadence = pack.shoulder ? 1 : 2
+        const cadence = pack.shoulder ? 1 : pack.stride > 0 ? 3 : 2
         if (route.length > 0) {
+            const before = Math.floor(progress)
             progress = Math.min(route.length - 1, progress + (dt * cadence) / beatSec)
+            if (cadence === 3) pack.stride = Math.max(0, pack.stride - (Math.floor(progress) - before))
             const j = Math.floor(progress)
             const p = route[j] ?? 0
             const q = route[j + 1] ?? p

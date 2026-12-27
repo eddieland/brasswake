@@ -1,11 +1,12 @@
 import { beatSec } from '../clock.ts'
 import type { Game } from '../life.ts'
 
-const key = 'brasswake.bellwick.1'
-
 // The visit is local to this browser. Keep inspection spawns separate from a player's road.
 export function remember(game: Game, query: URLSearchParams) {
     if (['boss', 'region', 'pose'].some((k) => query.has(k))) return () => {}
+    // Try the newly lit road without touching the player's Bellwick visit.
+    const trial = query.has('lodge')
+    const key = trial ? 'brasswake.lodge.1' : 'brasswake.bellwick.1'
     const { west, state } = game
     let last: string | null = null
     let tick = -1
@@ -17,6 +18,7 @@ export function remember(game: Game, query: URLSearchParams) {
     } catch {
         game.tell('Could not read the last visit.')
     }
+    west.wake(trial && !last)
     // The sky advances even when nobody is playing. It does not claim the save.
     let saved = west.save(false)
     function write(force = false) {
