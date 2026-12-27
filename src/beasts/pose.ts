@@ -8,10 +8,16 @@ import type { Rig } from '../motion.ts'
 import type { Thing } from '../world.ts'
 import { ape, clapperLength, fisher, toll } from './carving.ts'
 import type { Road } from './field.ts'
-import { bird, gate } from './road.ts'
+import { root, rutsow } from './rutsow.ts'
+import { bird, gate, sow } from './road.ts'
 import type { Move, Site } from './road.ts'
 
-export const skins = { ape: new Landing(ape(true)), 2: new Landing(fisher(true)), 3: new Landing(toll(true)) }
+export const skins = {
+    ape: new Landing(ape(true)),
+    2: new Landing(fisher(true)),
+    3: new Landing(toll(true)),
+    rutsow: new Landing(rutsow()),
+}
 export const coats = { Pure: new Landing(sleeve(2)), Half: new Landing(sleeve(1)) }
 
 export function landPlayer(r: Rig, road: Road, land: Land) {
@@ -33,6 +39,10 @@ export class Action {
     transfer = 0
     wrists = new Float32Array(6)
     active = false
+    travelling = false
+    lastTick = false
+    still = false
+    heading = 0
     fellAt: number | undefined
     snag = 0
     stride = 0
@@ -323,7 +333,9 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
     r.offset = row * bones * 12
     a.row = -row - 2
     if (a.fellAt !== undefined) t = Math.min(t, a.fellAt + 0.6)
-    if (a.site === gate) {
+    if (a.site === sow) {
+        root(r, a, t)
+    } else if (a.site === gate) {
         gorilla(r, a, t, land)
     } else if (a.site === bird) {
         fish(r, a, t, land)

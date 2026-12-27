@@ -27,7 +27,7 @@ const fur = ape(true)
 
 // Transform the actual indexed meshes by their palette rows. Sample the nearest surface
 // on a four-pixel grid, recording each part's isolated silhouette before testing depth.
-function coverage(width: number, height: number, anchors = fists, wholeBody = false) {
+function coverage(width: number, height: number, anchors = fists, wholeBody = false, east = false) {
     const view = new View()
     view.width = width
     view.height = height
@@ -54,9 +54,9 @@ function coverage(width: number, height: number, anchors = fists, wholeBody = fa
                 y = vertices[i + 1] ?? 0,
                 z = vertices[i + 2] ?? 0
             view.project(
-                origin.x + sign * joint(d, k, x, y, z),
+                origin.x + sign * (east ? -joint(d, k + 8, x, y, z) : joint(d, k, x, y, z)),
                 origin.y + joint(d, k + 4, x, y, z),
-                origin.z + sign * joint(d, k + 8, x, y, z),
+                origin.z + sign * joint(d, east ? k : k + 8, x, y, z),
             )
             if (player || wholeBody || anchors.includes(bone)) {
                 // Keep clear of the health bars, damage marks, lookout and taller results tray.
@@ -260,3 +260,71 @@ for (const site of [bird, shrine]) {
         }
     })
 }
+
+test('Both charge warnings keep a raised curl and lowered snout in the frame, even with motion reduced', () => {
+    const mesh = skins.rutsow.mesh
+    // The muzzle and curl are separate from the body and the tail stalk.
+    const views = [coverage(390, 844, [1, 18], true, true), coverage(1440, 900, [1, 18], true, true)]
+    assert.ok(mesh.indices.length / 3 <= 1152)
+    for (const still of [false, true]) {
+        const world = build()
+        const q = new URLSearchParams('boss=rutsow&people=60')
+        const road = roadside(world, game(world, q), q)
+        const rig = new Rig()
+        road.update(0, 0)
+        road.challenge()
+        road.update(0, 0)
+        const g = road.fight
+        const actor = road.focus
+        assert.ok(g && actor)
+        const { state } = road
+        const { hero } = state
+        const seen = new Set<number>()
+        actor.still = still
+        let frames = 0
+        for (let i = 1; i <= 325; i++) {
+            const t = i / 60
+            if (i === 126 || i === 270 || i === 306) road.command('back')
+            road.update(t, 1 / 60)
+            if (g.tick < 6 || g.tick > 8) continue
+            const warning: boolean = g.tick >= 7
+            seen.add(g.tick)
+            assert.equal(actor.wind, Number(warning))
+            assert.equal(actor.lastTick, g.tick === 8)
+            assert.equal(actor.move, 'charge')
+            if (warning) frames++
+            for (const yaw of [0.31, 0.52, 0.59]) {
+                state.yaw = yaw
+                rig.count = 0
+                rig.pose(state.step, -state.step, state.step, 4, road.phase, t, 0, 0, 0, playerBody)
+                for (const v of views) {
+                    roadCamera(v.view, road)
+                    v.draw(coat, hero, rig, true)
+                }
+                articulate(rig, actor, t, world.land)
+                const joint = (j: number, y: number, z: number) => {
+                    const k = rig.offset + j * 12
+                    return rig.data[k + 5]! * y + rig.data[k + 6]! * z + rig.data[k + 7]!
+                }
+                const ridge = joint(0, 1.161, 0)
+                const loop = joint(18, 0.61, -0.69)
+                assert.ok(warning ? loop > ridge + 0.6 : loop < ridge)
+                if (warning) assert.ok(joint(1, -0.3, 1.7) < 0.82)
+                for (const v of views) {
+                    v.draw(mesh, actor.body, rig, false)
+                    if (warning) v.measure()
+                    else v.clear()
+                }
+            }
+        }
+        assert.deepEqual([...seen], [6, 7, 8])
+        assert.equal(frames, 72)
+    }
+    for (const v of views) {
+        const result = v.report()
+        console.log('Rutsow', v.view.width, mesh.indices.length / 3, result)
+        assert.ok(result.clearance > 12)
+        assert.ok(result.minimum.every((f) => f > 0.68))
+        assert.ok(result.smallest.every((f) => f >= 128))
+    }
+})

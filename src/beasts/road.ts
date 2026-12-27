@@ -1,6 +1,7 @@
 import { distance, exchange, fighter, spendRoll } from '../combat/bout.ts'
 import type { Order, Style, Stroke } from '../combat/bout.ts'
 
+// These three prizes are consecutive in existing satchels. Rutsow’s goes after the hearth roll.
 export const encounters = [
     {
         id: 'ape',
@@ -39,7 +40,23 @@ export const encounters = [
         prize: 'Toll weight',
     },
 ] as const
-export type Site = (typeof encounters)[number]
+export const finishes = ['ruts', 'mended', 'driven', 'led'] as const
+export type Finish = (typeof finishes)[number]
+export const driveGoal = 13
+export const sow = {
+    id: 'rutsow',
+    name: 'Rutsow',
+    kind: 'East road',
+    x: 34,
+    z: 0,
+    height: 2.83,
+    radius: 2.12,
+    hp: 850,
+    note: 'That detour costs me a wheel a week.',
+    prize: 'Cap truffle',
+} as const
+export const sites = [...encounters, sow] as const
+export type Site = (typeof sites)[number]
 export const [gate, bird, shrine] = encounters
 
 // Trained visitors can also borrow the yard’s one-bell mail. The town saves no progression.
@@ -52,6 +69,8 @@ export const kits = [
 ] as const
 export type Kit = (typeof kits)[number]
 export const moves = {
+    dig: { reach: 1, low: 3, spread: 1, speed: 5, planted: true, sure: true },
+    charge: { reach: 7, low: 9, spread: 1, speed: 4, planted: true, sure: true },
     sweep: { reach: 2, low: 7, spread: 5, speed: 4 },
     scoop: { reach: 2, low: 7, spread: 5, speed: 4 },
     pound: { reach: 1, low: 21, spread: 6, speed: 5 },
@@ -67,7 +86,8 @@ export const shelteredSalt = 9
 const light = { ...moves.sweep, low: 1, spread: 4 }
 const sequence: Move[] = ['sweep', 'pound', 'scoop', 'pound']
 
-export function contest(site: Site, kit: Kit, style: Style, seed: number) {
+export function contest(site: Site, kit: Kit, style: Style, seed: number, driveOff = false) {
+    const drive = site === sow && driveOff
     const left = fighter(style, kit.build, 2)
     left.level = kit.level
     const right = fighter('Hoof', 'Round', 5)
@@ -76,17 +96,31 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
     const match = exchange(left, right, seed)
     // Pick a shoulder without advancing the four combat draws. Same rolls keeps the opening.
     let count = seed & 0x20000000 ? 2 : 0
-    let move: Move = site === bird ? 'fan' : site === shrine ? 'toll' : count ? 'scoop' : 'sweep'
+    let move: Move = site === sow ? 'dig' : site === bird ? 'fan' : site === shrine ? 'toll' : count ? 'scoop' : 'sweep'
     let changed = false
     let caught = false
     let cart = true
     let intact = true
     let bowed = false
+    let bank: number | undefined
+    let stops = 0
+    let pushes = 0
+    let pressed = false
     function setStroke() {
+        if (move === 'charge' && bank !== undefined) {
+            if (right.stroke?.bank !== bank) right.stroke = { ...moves.charge, bank }
+            return
+        }
         right.stroke = (move === 'sweep' && !changed) || (move === 'scoop' && changed) ? light : moves[move]
     }
     setStroke()
     function pursuit(): Order {
+        if (site === sow) {
+            // Three ticks nose down, then pull out and make another run.
+            if (match.tick < right.openUntil) return 'wait'
+            if (move === 'dig') return right.tile < 5 ? 'back' : 'wait'
+            return 'wait'
+        }
         if (site === shrine) {
             return 'wait'
         }
@@ -101,7 +135,19 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
         if (site === bird && right.due - match.tick <= 2) return 'wait'
         return distance(left, right) > 1 ? 'close' : 'wait'
     }
+    // The ground marker, warning and run all share this forecast between ticks.
+    let queued: Order | undefined
+    let landing = 0
+    let boot = 0
+    function forecast(order: Order) {
+        if (queued === order) return
+        const after = match.preview(order, pursuit())
+        landing = after.right.tile
+        boot = after.left.tile
+        queued = order
+    }
     function step(order: Order) {
+        queued = undefined
         const incoming = move
         const bell = right.stroke === light
         const beats = right.due - match.tick
@@ -115,9 +161,15 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
         if (payment || kept) {
             right.due++
         }
+        const push = drive && match.tick < right.openUntil && !pressed && order === 'close'
         const result = match.step(order, pursuit())
+        if (push && distance(left, right) === 1 && right.hp) {
+            pressed = true
+            pushes++
+        }
         const { a, b, tick } = result
         // One tile shelters the visitor from the full gust. The salt still lands.
+        const stopped = incoming === 'charge' && b.contact === 'Short'
         const salted = incoming === 'fan' && b.contact === 'Short'
         if (salted) {
             b.damage = shelteredSalt
@@ -150,7 +202,22 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
                     aid = 12
                     right.due += 3
                 }
+                if (stopped) aid = 20
                 right.hp = Math.max(0, right.hp - aid)
+            }
+            if (incoming === 'dig') {
+                // Throw earth as far as the visitor's boots, at least two tiles out.
+                bank = Math.min(left.tile, right.tile - 2)
+                move = 'charge'
+            } else if (incoming === 'charge') {
+                if (stopped) {
+                    stops++
+                    pressed = false
+                    right.openUntil = tick + 3
+                    right.due += 3
+                }
+                bank = undefined
+                move = 'dig'
             }
             count++
             if (site === gate) {
@@ -172,7 +239,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
             right.due += 2
         }
         setStroke()
-        return { ...result, incoming, aid, turn, burst, payment, kept, intervention, bell, salted }
+        return { ...result, incoming, stopped, aid, turn, burst, payment, kept, intervention, bell, salted }
     }
     return {
         site,
@@ -185,6 +252,34 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number) {
         projectedGap(order: Order) {
             const { left, right } = match.preview(order, pursuit())
             return distance(left, right)
+        },
+        chargeEnd(order: Order) {
+            forecast(order)
+            return landing
+        },
+        projectedTile(order: Order) {
+            forecast(order)
+            return boot
+        },
+        get bank() {
+            return bank
+        },
+        get open() {
+            return Math.max(0, right.openUntil - match.tick)
+        },
+        drive,
+        get pushes() {
+            return pushes
+        },
+        get pressed() {
+            return pressed
+        },
+        get driven() {
+            // In Drive off her bar is nerve. She can also tire before the last push.
+            return drive && (pushes >= driveGoal || !right.hp)
+        },
+        get stops() {
+            return stops
         },
         get canAnswer() {
             return match.preview('answer', pursuit()).a.first

@@ -1,3 +1,5 @@
+import { finishes } from '../beasts/road.ts'
+import type { Finish } from '../beasts/road.ts'
 import { beatSec } from '../clock.ts'
 import { bout, builds } from '../combat/bout.ts'
 import type { Bout, Build, Order, Style } from '../combat/bout.ts'
@@ -7,7 +9,7 @@ import { fightBeat } from '../sound/bout.ts'
 import type { Note } from '../sound/mix.ts'
 import { thing } from '../world.ts'
 import type { Thing, World } from '../world.ts'
-import { braid, coins, fibre, fish, logs, roll, wick } from './cargo.ts'
+import { braid, coins, fibre, fish, logs, roll, truffle, wick } from './cargo.ts'
 import {
     basket, dawn, deliver, deliveries, evening, isDelivery, isRun, keeper, lodgings, nextCut, orderFor, runs, supplied,
     supper, transfer,
@@ -48,6 +50,7 @@ export function westRoad(world: World, town: Town) {
     const inn = lodgings()
     const data = {
         inn,
+        east: 'ruts' as Finish, dug: false, baked: false,
         met: false, open: false, roof: false, resting: false, cleared: false, fell: false,
         build: 'Pure' as Build, style: 'Blade' as Style, ground: null as Spot | null,
         purses: needs.map((n): number => n.budget), filled: [false, false],
@@ -619,6 +622,13 @@ export function westRoad(world: World, town: Town) {
                     (action === 'cast' ? inn.stage === 1 || inn.stage === 3 : action === 'boards' ? inn.stage === 2 : inn.stage === 0)) go(action)
                 break
             case 'hew': if (canHew()) go('hew'); break
+            case 'truffle':
+                if (!market() || state.walking || !data.dug || data.baked || !pack.take(truffle)) break
+                pack.add(roll, 1, true)
+                data.baked = true
+                state.sound('ring')
+                tell('Pell · I’ll bake it under the loaf to catch the drips. Take a warm roll.')
+                break
             case 'baker': if (data.open && inn.stage === 1 && !pack.shoulder) go('baker'); break
             case 'order':
                 if (buyer !== 2 || !market() || !data.open || inn.stage !== 1 || (bag[roll] ?? 0) >= 2) break
@@ -704,14 +714,16 @@ export function westRoad(world: World, town: Town) {
         const s = JSON.parse(json) as ReturnType<typeof snapshot>
         if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
             !Array.isArray(s.bag) || !Array.isArray(s.loose) || s.loose.length !== s.bag.length ||
-            (s.bag.length !== bag.length && s.bag.length !== roll) ||
+            (s.bag.length !== bag.length && s.bag.length !== truffle && s.bag.length !== roll) ||
+            (s.data.east !== undefined && !finishes.includes(s.data.east)) ||
             !Array.isArray(s.data.purses) || !Array.isArray(s.data.filled) ||
             typeof s.time !== 'number' || ![s.time, s.yaw, s.pitch, s.distance].every(Number.isFinite) ||
             !s.loose.every((n) => Number.isSafeInteger(n) && n >= 0) ||
             !s.bag.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n >= (s.loose[i] ?? 0))) return
         if (s.stride !== undefined && (!Number.isInteger(s.stride) || s.stride < 0 || s.stride > 60)) return
-        // Lamp-only visits predate the Hearth roll and keeper.
-        if (s.bag.length === roll) {
+        // Older visits predate the roll, then the truffle. Never renumber the cargo.
+        const oldLength = s.bag.length
+        while (s.bag.length < bag.length) {
             s.bag.push(0)
             s.loose.push(0)
         }
@@ -719,8 +731,9 @@ export function westRoad(world: World, town: Town) {
             const { stage, chest, nightRate } = s.data.inn
             if (!Number.isFinite(nightRate) || nightRate < 0 || nightRate > 1) return
             if (!Number.isInteger(stage) || stage < 0 || stage > 3 || (!s.data.open && stage > 0) ||
-                !Array.isArray(chest) || chest.length !== bag.length ||
+                !Array.isArray(chest) || chest.length !== oldLength ||
                 !chest.every((n) => Number.isSafeInteger(n) && n >= 0)) return
+            while (chest.length < bag.length) chest.push(0)
             Object.assign(inn, s.data.inn)
         }
         Object.assign(data, s.data, { inn })

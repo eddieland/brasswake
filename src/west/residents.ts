@@ -4,7 +4,7 @@ import type { Town } from '../life.ts'
 import { lampPose } from '../motion.ts'
 import { clamp } from '../mesh.ts'
 import type { Land } from '../land.ts'
-import { braid, logs, wick } from './cargo.ts'
+import { braid, logs, truffle, wick } from './cargo.ts'
 import { evening, keeper } from './lodge.ts'
 import type { Lodgings } from './lodge.ts'
 import { floor, foot } from './places.ts'
@@ -72,7 +72,7 @@ export function neighbors(state: Town['state'], land: Land) {
             nell.angle = 0.975
         }
         if (pell) {
-            pell.line = calling ? 'Nell, still no light?' : data.filled[1] ? 'bread’s in' : 'keep it dry'
+            pell.line = state.bag[truffle] ? 'A truffle for my oven?' : calling ? 'Nell, still no light?' : data.filled[1] ? 'bread’s in' : 'keep it dry'
             if (calling) {
                 const turn = Math.cos(time * 1.56)
                 pell.angle = -1.08 + turn * 0.19

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { figure, tools } from './actors.ts'
 import { roadside } from './beasts/field.ts'
 import { Action, articulate, coats, landPlayer, skins } from './beasts/pose.ts'
-import { encounters } from './beasts/road.ts'
+import { sites } from './beasts/road.ts'
 import { playerBody } from './bodies.ts'
 import { blade, bowGrip, held, rodGrip } from './combat/grip.ts'
 import { Landing } from './fall.ts'
@@ -119,7 +119,7 @@ test('shortest and tallest residents fall in robe and mail on the yard, north sl
 
 test('each road foe clears the paving from the killing blow through rest, including across the crest', () => {
     const results = sweep()
-    for (const site of encounters) {
+    for (const site of sites) {
         for (const z of site.id === 'ape' ? [site.z, -28, -26] : [site.z]) {
             const x = site.x
             const actor = new Action(site, thing(x, land.height(x, z), z, 0, 0, '', '', ''))

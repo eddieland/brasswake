@@ -1,3 +1,4 @@
+import { sow } from './road.ts'
 import { clamp } from '../mesh.ts'
 import type { View } from '../renderer.ts'
 import type { Road } from './field.ts'
@@ -44,6 +45,16 @@ export function roadCamera(v: View, road: Road) {
     if (!a) return
     const o = a.body
     const { hero, pitch, yaw, distance } = road.state
+    if (a.site === sow && (road.focus || (road.seen && !road.state.walking))) {
+        const fight = !!road.fight
+        const angle = road.focus ? clamp(yaw, 0.31, 0.59) : 0.52
+        const h = fight ? 1.08 : 0.47
+        v.orbit(sow.x - 2.08, o.y + h, 0, angle, fight ? 0.3 : 0.24, 15)
+        v.f =
+            Math.min(v.width * 1.4, v.height * (fight ? 1.36 : 1.47)) *
+            (road.focus ? clamp(7.5 / distance, 0.81, 1) : 1)
+        return
+    }
     if (!road.focus) {
         // Free walkers can stop beside a site without having used the sign or map.
         if (road.destination ? a.site.id === 'ape' : !road.seen || road.state.walking) return

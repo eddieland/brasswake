@@ -3,13 +3,17 @@ import { test } from 'node:test'
 
 import type { Order } from '../combat/bout.ts'
 import { game } from '../life.ts'
+import { index } from '../land.ts'
+import { bagSize } from '../bag/carry.ts'
+import { logs, roll, truffle } from '../west/cargo.ts'
+import { carter, hollow } from './east.ts'
 import { Rig } from '../motion.ts'
 import { build } from '../world.ts'
 import { ape, cart, fisher, outline, toll } from './carving.ts'
 import { roadNotes, roadside } from './field.ts'
 import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { articulate } from './pose.ts'
-import { bird, contest, gate, kits, shrine } from './road.ts'
+import { bird, contest, gate, kits, shrine, sow } from './road.ts'
 
 function session(query: string) {
     const world = build()
@@ -26,16 +30,16 @@ function session(query: string) {
     return { world, road, advance }
 }
 
-test('Walk from the market past all three sites and leave without spending anything', () => {
+test('Walk from the market past all four sites and leave without spending anything', () => {
     const { road, advance } = session('skip')
     const bag = [...road.state.bag]
     assert.equal(road.kit, kits[0])
     for (const a of road.actors) {
         road.use(a.body)
-        advance(125)
+        advance(a.site === sow ? 350 : 125)
         assert.equal(road.seen, a)
-        assert.equal(road.state.hero.x, a.site.x)
-        assert.equal(road.state.hero.z, a.site.z + (a.site === gate ? 5 : 4))
+        assert.equal(road.state.hero.x, a.site === sow ? 29 : a.site.x)
+        assert.equal(road.state.hero.z, a.site === sow ? 0 : a.site.z + (a.site === gate ? 5 : 4))
         assert.equal(road.fight, undefined)
         road.dismiss()
         advance(1)
@@ -448,4 +452,125 @@ test('Road captions name the current tell and respect the displayed order', () =
     assert.ok(roadNotes(g).some((n) => n.caption === 'Bread toll · next tick'))
     assert.ok(roadNotes(g).some((n) => n.id === 'bread' && n.caption === 'Eat · pay one roll'))
     assert.ok(!roadNotes(g).some((n) => n.id === 'charge' || n.id === 'ready'))
+})
+
+test('A wheel a week, then a clear road, one truffle and a warm roll from Pell', () => {
+    const { road, advance, world } = session('boss=rutsow')
+    const { state, east, west } = road
+    const pig = road.actors.find((a) => a.site === sow)
+    const driver = state.people[carter]
+    assert.ok(pig && driver)
+    assert.equal(driver.target.name, 'Hobb')
+    assert.match(driver.activity, /wheel a week/)
+    assert.ok(Math.abs(east.cart.z) > 3)
+    assert.equal(world.land.blocked[index(sow.x, sow.z)], 1)
+    const habits = new Set<string>()
+    for (let i = 0; i < 36; i++) {
+        habits.add(pig.body.note.split(' ')[0] ?? '')
+        advance(10)
+    }
+    assert.deepEqual([...habits], ['Rooting', 'Eating', 'Wallowing', 'Sleeping'])
+    road.trail()
+    assert.ok(road.caps)
+    assert.equal(west.data.east, 'ruts')
+    road.trail()
+    advance(180)
+    assert.equal(west.data.east, 'led')
+    assert.ok(!road.fight && world.objects.includes(east.hole))
+    assert.equal(pig.body.z, hollow.z)
+    assert.ok(Math.abs(east.cart.z) < 1)
+    assert.equal(world.land.blocked[index(sow.x, sow.z)], 0)
+    assert.ok(state.pack.add(logs, bagSize - state.pack.places()))
+    road.use(east.hole)
+    assert.ok(!west.data.dug)
+    state.pack.take(logs)
+    road.use(east.hole)
+    east.search()
+    assert.equal(state.bag[truffle], 1)
+    assert.ok(!world.objects.includes(east.hole))
+    west.act('truffle')
+    assert.ok(!west.data.baked)
+    road.returnToPell()
+    advance(185)
+    assert.ok(west.market())
+    west.act('truffle')
+    west.act('truffle')
+    assert.equal(state.bag[roll], 1)
+    assert.equal(state.bag[truffle], 0)
+    assert.ok(west.data.baked)
+    assert.match(state.line, /Pell/)
+})
+
+for (const drive of [true, false]) {
+    test(
+        drive
+            ? 'A Close in each opening drives her alive to the hollow'
+            : 'Fighting to the end leaves new boards and the prize',
+        () => {
+            const { road, advance, world } = session('boss=rutsow')
+            const { data } = road.west
+            const pig = road.seen
+            assert.ok(pig && pig.site === sow)
+            road.challenge(drive)
+            advance(1)
+            const g = road.fight
+            assert.ok(g)
+            while (!road.result && g.tick < 300) {
+                const cue = guidance(g)
+                if (cue) road.command(cue.order)
+                advance(6)
+            }
+            assert.equal(g.driven, drive)
+            assert.equal(data.east, drive ? 'driven' : 'mended')
+            assert.equal(road.state.bag[truffle], drive ? 0 : 1)
+            road.retry()
+            assert.equal(road.fight, g)
+            advance(80)
+            assert.ok(!road.fight)
+            assert.equal(world.objects.includes(pig.body), drive)
+            assert.equal(world.objects.includes(road.east.hole), drive)
+            if (drive) assert.equal(pig.body.z, hollow.z)
+            road.challenge()
+            advance(1)
+            assert.ok(!road.fight)
+            road.walkOn()
+            advance(80)
+            assert.equal(road.state.hero.x, 42)
+            assert.ok(!road.seen)
+        },
+    )
+}
+
+test('Falling in the ruts explains the last order and keeps loose freight, the loan and the retry separate', () => {
+    const { road, advance } = session('boss=rutsow')
+    road.state.pack.add(logs, 2)
+    const cargo = [...road.state.bag]
+    road.challenge()
+    advance(55)
+    const hp = road.fight?.right.hp
+    advance(48)
+    road.command('back')
+    advance(6)
+    assert.match(road.result, /Charge · 12/)
+    assert.match(road.lesson, /one more step Back/)
+    assert.deepEqual(road.state.bag, cargo)
+    assert.equal(road.west.data.east, 'ruts')
+    road.retry()
+    advance(55)
+    assert.equal(road.fight?.right.hp, hp)
+    road.leaveFight()
+    assert.equal(road.state.hero.x, 29)
+    assert.deepEqual(road.state.bag, cargo)
+})
+
+test('A silent traveller sees the same commitment as the warning captions', () => {
+    const g = contest(sow, kits[0], 'Blade', 7)
+    for (let n = 1; n <= 8; n++) {
+        const r = g.step(n === 4 || n === 8 ? 'back' : 'wait')
+        const notes = roadNotes(g, r)
+        if (n === 2 || n === 7)
+            assert.ok(notes.some((note) => note.caption === (n === 2 ? 'Turn a sod' : 'Charge') + ' · 2 ticks'))
+        if (n === 3 || n === 8)
+            assert.ok(notes.some((note) => note.caption === (n === 3 ? 'Turn a sod' : 'Charge') + ' · next tick'))
+    }
 })
