@@ -134,7 +134,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         if (e.isPrimary) {
             unlock()
         }
-        canvas.setPointerCapture(e.pointerId)
+        if (e.isTrusted) canvas.setPointerCapture(e.pointerId)
         fingers.set(e.pointerId, e)
         originX = e.clientX
         originY = e.clientY
@@ -235,6 +235,6 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             1.38,
         )
     }
-    return { ui, update }
+    return { ui, update, pick }
 }
 export type Input = ReturnType<typeof controls>['ui']

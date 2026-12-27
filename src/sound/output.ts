@@ -32,8 +32,20 @@ export function describe(events: Note[]) {
         .join('  /  ')
 }
 
+export interface Track {
+    now: number
+    advance(t: number): void
+    send(events: Note[], lead: number): void
+    clear(): void
+}
+
 export class Output {
-    levels = settings()
+    levels
+    private track: Track | undefined
+    constructor(track?: Track) {
+        this.track = track
+        this.levels = track ? { ...defaults, captions: true } : settings()
+    }
     muted = false
     awake = false
     failed = false
@@ -54,7 +66,7 @@ export class Output {
         return !this.audio
     }
     get now() {
-        return this.audio?.currentTime ?? 0
+        return this.track?.now ?? this.audio?.currentTime ?? 0
     }
 
     private post(message: Message) {
@@ -85,7 +97,7 @@ export class Output {
     }
     wake = () => {
         this.awake = true
-        if (this.muted || this.failed || (!this.levels.music && !this.levels.effects)) {
+        if (this.track || this.muted || this.failed || (!this.levels.music && !this.levels.effects)) {
             return
         }
         try {
@@ -102,6 +114,7 @@ export class Output {
         }
     }
     save() {
+        if (this.track) return
         const { music, effects, captions } = this.levels
         try {
             localStorage.setItem(key, [effects, music, captions ? 'yes' : 'no'].join(','))
@@ -111,6 +124,7 @@ export class Output {
         this.post({ levels: this.levels })
     }
     silence() {
+        this.track?.clear()
         this.post('clear')
     }
     clear() {
@@ -126,6 +140,7 @@ export class Output {
     // Bellwick advances captions before issuing this frame's cues. Standalone
     // sound and combat pages still use a timer when they have no frame clock.
     updateCaptions(t: number) {
+        this.track?.advance(t)
         this.captionTime = t
         if (t >= this.captionUntil) this.hideCaption()
     }
@@ -165,6 +180,7 @@ export class Output {
         if (!this.awake || events.length === 0) {
             return
         }
+        if (!this.muted) this.track?.send(events, lead)
         const at = this.now + lead
         const strikes: Strike[] = []
         let priority = 0
