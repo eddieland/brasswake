@@ -118,6 +118,14 @@ body {
 #town .bw-toast:empty {
     display: none;
 }
+@media (max-width: 999px) {
+    body:has(#town .bw-panel:not([hidden]) #atlas) {
+        --caption-top: 84px;
+    }
+    body.bw-large:has(#town .bw-panel:not([hidden]) #atlas) {
+        --caption-top: 102px;
+    }
+}
 #town .bw-panel:has(#atlas) > .bw-button:not(.exit) {
     margin: 0 auto 8px;
 }

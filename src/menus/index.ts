@@ -92,7 +92,7 @@ export function toast() {
 }
 
 // Use the top layer so the tip can escape a scrolling pocket or dialog.
-export function tooltip(target: HTMLButtonElement, text: string) {
+export function tooltip(target: HTMLButtonElement, text: string, holdOnly = false) {
     if (!target.hasAttribute('aria-label')) {
         target.setAttribute('aria-label', target.textContent)
     }
@@ -112,9 +112,11 @@ export function tooltip(target: HTMLButtonElement, text: string) {
         const r = target.getBoundingClientRect()
         const { width, height } = tip.getBoundingClientRect()
         const x = r.left + (r.width - width) / 2
-        const heading = target.closest('.bw-panel')?.querySelector('h2')
+        const pane = target.closest('.bw-panel')
+        const heading = pane?.querySelector('h2')
+        const outside = pane && target.classList.contains('bw-slot') ? pane.getBoundingClientRect().top - height - 8 : 0
         const above = r.top - height - 8
-        const y = above >= (heading?.getBoundingClientRect().bottom ?? 8) ? above : r.bottom + 8
+        const y = outside >= 8 ? outside : above >= (heading?.getBoundingClientRect().bottom ?? 8) ? above : r.bottom + 8
         tip.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`
         tip.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`
     }
@@ -125,13 +127,13 @@ export function tooltip(target: HTMLButtonElement, text: string) {
         }
     }
     target.addEventListener('pointerenter', (e) => {
-        if (e.pointerType !== 'touch') {
+        if (!holdOnly && e.pointerType !== 'touch') {
             show()
         }
     })
     target.addEventListener('focus', () => {
         // Closing a touch menu can restore focus without asking for another tooltip.
-        if (target.matches(':focus-visible')) {
+        if (!holdOnly && target.matches(':focus-visible')) {
             show()
         }
     })

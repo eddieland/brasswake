@@ -158,14 +158,21 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
         if (west.atPulley) {
             view.orbit(4.54, 1.62, -3, -0.86, 0.14, 2.63)
             view.f = Math.min(view.width * 0.91, view.height * 0.86)
-        } else if ((west.way === 'fork' || west.way === 'lodge') && hero.x > -24) {
+        } else if (west.way === 'cast' && hero.x < foot + 9) {
+            // Leave Mira's door sideways before swinging round behind the traveller.
+            const out = clamp((hero.x - foot) / 9)
+            view.orbit(hero.x, hero.y + 1.7, hero.z, 1.04 * out, 0.66 - 0.34 * out, 7.1)
+        } else if ((west.way === 'fork' || west.way === 'lodge') &&
+            hero.x > -24 && hero.x < 10 && Math.abs(hero.z) < 5) {
+            // Only use this view on the lane. Coming back from the shrine
+            // the normal camera needs to clear the mountain first.
             const through = clamp((-hero.x - 10) / 5)
             // From Pell's oven the path skirts the red awning on its south side.
             // Look straight down the lane until the traveller is past the stalls.
             const market = clamp(hero.z / 2) * clamp((-hero.x - 2) / 4) * (1 - through)
             view.orbit(hero.x, hero.y + 1.12, hero.z, -1.94 + through * 0.34 + market * 0.42,
                 0.5 - through * 0.27 + market * 0.27, 6.3 + through * 1.6)
-        } else if (west.way === 'fork' && !portrait) {
+        } else if (west.way === 'fork' && hero.x <= -24 && !portrait) {
             const u = clamp((-hero.x - 24) / 2.7)
             view.orbit(hero.x - 2.7 * u, hero.y + 1.12 - 0.66 * u, hero.z,
                 -1.6 + 0.56 * u, 0.23 - 0.123 * u, 7.9 + 0.8 * u)

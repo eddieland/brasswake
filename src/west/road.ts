@@ -43,7 +43,8 @@ export function westRoad(world: World, town: Town) {
     const pool = world.pools.find((o) => o.x === -5)
     const chest = thing(foot - 2.2, height, -3.69, 0.76, 1, 'Mira’s chest', 'Open', 'Dry as a bone.')
     const jig = thing(-9, 0, -1, 1.46, 1.4, 'Binding jig', 'Bind at', 'Two logs. One strip of bark for the knots.')
-    const lodge = thing(foot - 1.3, height, 0, 2.9, 5.6, 'West lodge', 'Visit', 'The landing is a storey up.')
+    // Include the lean-to ridge. A tap above the lamp used to pick an oak behind it.
+    const lodge = thing(foot - 1.3, height, 0, 2.9, floor + 3.47, 'West lodge', 'Visit', 'The landing is a storey up.')
     const latch = thing(shell, land.height(shell, 0), 0, 1.1, 2.45, 'Fen latch', 'Watch', 'It hears every loose rung.')
     const load = thing(0, 0, 0, 1.9, 0.64, 'Ladder', 'Shoulder', 'Bound with a double turn.')
     world.objects.push(jig, lodge, latch)

@@ -125,6 +125,19 @@
     font-style: italic;
     margin: 2px 0 5px;
 }
+/* A late order should land on the outcome, never on Walk on or World map. */
+#road .offer.result:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    width: min(530px, 97%);
+}
+#road .offer.result p {
+    order: 1;
+    display: grid;
+    align-items: center;
+    min-height: 60px;
+    margin: 6px 0 0;
+}
 #road aside {
     margin: 4px 0 7px;
     font-size: 14px;
@@ -141,6 +154,9 @@
 }
 #road .scores div {
     flex: 1;
+}
+#road .scores .health:nth-child(2) {
+    flex: 1.4;
 }
 #road .leave-fight {
     flex: 0 0 auto;

@@ -75,12 +75,14 @@ export function roadCamera(v: View, road: Road) {
         const dx = o.x - hero.x
         const heading = Math.atan2(dx, -dz)
         const gap = Math.hypot(dx, dz)
+        // Looking south from the dunes, a low orbit cuts through the ridge.
+        const ridge = a.site === well ? clamp(dz / 4) : 0
         v.orbit(
             hero.x + dx * 0.39,
             (hero.y + o.y) * 0.5 + 2.32,
             hero.z + dz * 0.39,
             heading - 0.13,
-            0.11,
+            0.11 + ridge * 0.8,
             12 + gap * 0.42,
         )
         v.f = Math.min(v.width * 1.18, v.height * 0.75)

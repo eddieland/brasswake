@@ -8,7 +8,7 @@ import { button } from '../menus/index.ts'
 import type { Icon } from '../menus/index.ts'
 import { braid, bush, fibre, logs, truffle, wick } from './cargo.ts'
 import { foot } from './places.ts'
-import { needs, offer } from './residents.ts'
+import { needs, offer, plain, twisted } from './residents.ts'
 
 const jobs = {
     coppice: 'Cutting firewood', cast: 'Fishing the south bank', boards: 'Cutting bar timber', hew: 'Shaping the oak bar',
@@ -16,7 +16,7 @@ const jobs = {
     hang: 'Fitting the bar', balance: 'Hanging the bell',
     cut: 'Cutting the oak', bind: 'Lashing the rungs', raise: 'Raising the ladder',
     climb: 'Up the rungs', down: 'Down the rungs', gather: 'Cutting blue wick',
-    listen: 'Two bells · Low, then high', ride: 'On the cart rope',
+    listen: 'Your bells ring low, then high', ride: 'On the cart rope',
 }
 const walks = {
     coppice: 'Blasted oak', cast: 'South bridge', boards: 'Crook oak', hew: 'Binding jig', baker: 'Pell’s oven',
@@ -207,9 +207,9 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             option('rest', data.resting ? 'Stand up' : 'By the stove')
             if (!fuel || !bag[braid]) option('down', 'Climb down')
             if (fuel && !data.resting) {
-                if (bag[braid]) return ['Braided wick', data.filled[0] ? 'Ready for Mira’s peat.' : 'Mira can burn it. Nell pays fourteen coins for it.']
+                if (bag[braid]) return ['Braided wick', data.filled[0] ? 'Ready for Mira’s peat.' : 'Mira can burn it. Nell pays ' + twisted.price + 'c.']
                 if (bag[wick]) return ['Plain wick', data.filled[0] ? 'Too loose for peat. Twist on the double ring.' :
-                    'Too loose for peat. Nell pays 9c.']
+                    'Too loose for peat. Nell pays ' + plain.price + 'c.']
                 return ['Wick for Mira', 'Twist on the double ring.']
             }
             if (fuel) return ['By the stove', 'Cold bricks. An empty grate.']
@@ -265,7 +265,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 if (data.inn.stage === 1 && buyer === 1) option('baker', 'Buy rolls', 'roll')
                 if (bid || buyer === 1) option('lodge', 'Back to Mira', 'map')
                 if (!data.filled[1 - buyer]) option('next', buyer ? 'Talk to Nell' : 'Talk to Pell')
-                const line = buyer === 0 && bid ? 'My lad got home by your light. I’ll take that wick.' : needs[buyer]?.line
+                const line = buyer === 0 && bid ? 'My lad got home by your light. One wick will do.' : needs[buyer]?.line
                 return [needs[buyer]?.name, line]
             }
             option('lodge', 'West lodge', 'ladder')

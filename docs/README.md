@@ -41,6 +41,7 @@
 | Question                                | Notes                                                                                                                               |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | What should the first minute feel like? | [Flight and walk](FIRST-MINUTE.md) · [World measurements](MEASUREMENTS.md)                                                          |
+| What did a stranger do next?            | [The first half hour](FIRST-HALF-HOUR.md) · Five visits, the changes and what still gets in the way                                  |
 | How did the island get its ferry?       | [Three sketches](ISLAND.md) · [Paper trials](ISLAND-PAPER.md) · [The missed ferry](REASON.md) · [Six crossings](ISLAND-PLAY.md)     |
 | Why spend a bell or leave a space free? | [Combat](COMBAT.md) · [Skills](SKILLS.md) · [The bag](BAG.md) · [Worth](WORTH.md)                                                   |
 | What lies beyond the north gate?       | [The north road](BEASTS.md) · [Sievewing and Ninth Toll in pictures, play and trials](NORTH.md)                                    |

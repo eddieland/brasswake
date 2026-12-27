@@ -11,7 +11,7 @@ import { braid, bush, coins, fibre, itemNames, roll, trophyStart, truffle, wick 
 import { foot, shell } from './west/places.ts'
 import { plain, twisted } from './west/residents.ts'
 import { gate } from './menus/gate.ts'
-import { button, cues, panel, slot, icon } from './menus/index.ts'
+import { button, cues, panel, slot, tooltip, icon } from './menus/index.ts'
 import type { Icon } from './menus/index.ts'
 import { guardPress, identify, label, sizeKey, still } from './menus/roll.ts'
 import { TAU, clamp } from './mesh.ts'
@@ -83,7 +83,7 @@ items[braid] = 'sheaf'
 items[coins] = 'coins'
 items[roll] = 'roll'
 descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder.'
-descriptions[fibre] = 'For binding rungs at the jig.'
+descriptions[fibre] = 'For rungs or an oak bar at the jig.'
 descriptions[wick] = 'A plain wick for the night carts.'
 descriptions[braid] = 'A longer burn. Good for lighting peat.'
 descriptions[bush] = 'The rigger in Bellwick needs this for the town well.'
@@ -99,6 +99,7 @@ export function hud(
     song: ReturnType<typeof music>,
     counts: { triangles: number; calls: number; passes: number; bytes: number },
     quality: Quality,
+    drawActions: () => void,
 ) {
     guardPress()
     const c = pen(ink)
@@ -214,14 +215,17 @@ export function hud(
     const tools = [
         button('Bag', 'bag'),
         button('Map', 'map'),
-        button('Horn', 'horn'),
+        button('To horn', 'horn'),
         button('Sound', 'sound'),
         button('', 'settings'),
     ]
-    const names = ['Satchel', 'World map', 'Muster horn', 'Sound', 'Display settings']
+    const names = ['Satchel', 'World map', 'Walk to the muster horn', 'Sound', 'Display settings']
     for (const [i, key] of tools.entries()) {
         key.id = `tool-${i}`
         key.setAttribute('aria-label', names[i] ?? '')
+        // A deliberate hold can still ask what a key does. Don't cover an
+        // invitation with a tip just because the mouse is resting here.
+        tooltip(key, names[i] ?? '', true)
         if (i === 4) sign.append(key)
         else dock.append(key)
         key.addEventListener('click', () => {
@@ -242,6 +246,7 @@ export function hud(
             }
             ui.menu = false
             refresh()
+            drawActions()
         })
     }
     const toast = document.createElement('div')
@@ -262,6 +267,7 @@ export function hud(
     const bag = panel('Satchel', grid, shoulder, eat, discard)
     const purse = bag.querySelector('h2')!
     bag.id = 'satchel'
+    bag.tabIndex = -1
     const sheet = document.createElement('button')
     sheet.id = 'atlas'
     sheet.setAttribute('aria-label', 'Walk on map')
@@ -384,6 +390,9 @@ export function hud(
         ui.open = -1
         ui.menu = false
         refresh()
+        // Restore the offer with the drawer's last paint. Even on a slow
+        // frame a press where the offer was must never land on the street.
+        drawActions()
         tools[active]?.focus({ preventScroll: true })
     }
     root.addEventListener('keydown', (event) => {
@@ -414,10 +423,7 @@ export function hud(
             return
         }
         open = current
-        if (open === 1) {
-            atlasPanel.scrollTop = 0
-            showRoute()
-        }
+        if (open === 1) showRoute()
         for (const [i, pane] of panels.entries()) {
             if (!pane) {
                 continue
@@ -456,16 +462,26 @@ export function hud(
             choose.append(actions)
         }
         if (open !== -1) {
-            panels[open]?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+            // Focusing the first slot can open its tip over the second row.
+            const focus = open === 0 ? bag : panels[open]?.querySelector<HTMLButtonElement>('button')
+            focus?.focus({ preventScroll: true })
+            // A hidden drawer has no scroll box. Reopen at its heading and exit.
+            if (open === 1) atlasPanel.scrollTop = 0
         }
     }
     function drawer(t: number, day: number) {
         refresh()
         const hour = (12 + Math.floor((t + state.shift) / 7.5)) % 24
         const minute = Math.floor((t + state.shift) * 8) % 60
-        const sky = state.weather ? (state.area === 1 ? 'Snow' : 'Rain') : day < 0.25 ? 'Night' : 'Clear'
+        // Mira's first night can hold the same minute for hundreds of ticks.
+        // Keep the weather and name the light until the clock runs freely.
+        const watch = westData.inn.nightRate
+        const time = watch ? hour === 18 ? 'Dusk' : hour === 5 ? 'Dawn' : 'Night' :
+            `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+        const sky = state.weather ? (state.area === 1 ? 'Snow' : 'Rain') : !watch && day < 0.25 ? 'Night' : 'Clear'
         const zone = play.west.data.roof || play.west.outside() || play.west.tending || play.west.fitting ? 'West lodge' : places[state.area]?.name ?? ''
-        const stamp = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} · ${state.pack.stride ? state.pack.stride + ' steps' : sky}`
+        const { stride } = state.pack
+        const stamp = `${time} · ${stride === 1 ? '1 step' : stride ? stride + ' steps' : sky}`
         if (when.textContent !== stamp || place.textContent !== zone) {
             place.textContent = zone
             sign.querySelector(':scope > svg')?.remove()
@@ -538,7 +554,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 k.setAttribute('aria-pressed', String(quality.manual === i - 1))
             }
         }
-        const line = play.destination
+        const line = play.destination && open !== 0
             ? open === -1 ? `Walking to ${play.destination.name} · ${play.destination.kind}` : ''
             : t < state.end ? state.line : ''
         if (toast.textContent !== line) {

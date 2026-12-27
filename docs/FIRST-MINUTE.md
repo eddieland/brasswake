@@ -1,7 +1,8 @@
 # Brasswake · a minute in Bellwick
 
-Each cell reads left to right, one cell per second. After landing this follows one possible walk. The camera gives up
-control for good at 20, or immediately on Skip. No dialogue blocks the walk.
+This was the original twenty-second approach, one cell per second, followed by one possible walk.
+After [the first visits](FIRST-HALF-HOUR.md), the camera lands in nine seconds, or immediately on Skip
+or with reduced motion. No dialogue blocks the walk.
 
 | Seconds | First                    | Second                     | Third                          | Fourth                             | Fifth                      |
 | ------- | ------------------------ | -------------------------- | ------------------------------ | ---------------------------------- | -------------------------- |

@@ -8,9 +8,17 @@ import './roll.css'
 export function guardPress() {
     const control = (e: Event) => e.target instanceof Element ? e.target.closest('button, a') : null
     let pressed: Element | null = null
+    let lastButton: { x: number; y: number } | undefined
+    let clear: number | undefined
     document.addEventListener('pointerdown', (e) => {
         if (!e.isPrimary) return
         pressed = control(e)
+        // The second tap of a double tap can find bare ground after the card
+        // shrinks. Only protect the spot just vacated by the button.
+        if (!pressed && e.target instanceof HTMLCanvasElement && lastButton &&
+            Math.hypot(e.clientX - lastButton.x, e.clientY - lastButton.y) < 12) {
+            e.stopImmediatePropagation()
+        }
         // Chromium can snap a tap on a panel's margin to a nearby sale or exit.
         if (pressed && e.pointerType === 'touch' && !pressed.contains(document.elementFromPoint(e.clientX, e.clientY))) {
             pressed = null
@@ -23,6 +31,12 @@ export function guardPress() {
         if (released && released !== pressed) {
             e.preventDefault()
             e.stopImmediatePropagation()
+        }
+        clearTimeout(clear)
+        lastButton = undefined
+        if (released && released === pressed) {
+            lastButton = { x: e.clientX, y: e.clientY }
+            clear = window.setTimeout(() => { lastButton = undefined }, 350)
         }
     }, true)
 }

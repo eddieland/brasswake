@@ -48,15 +48,16 @@ export function keeperTalk(game: Game, option: Option) {
             const loaves = supplied('bread', inn, pack)
             if (pot) option('chowder', 'Cook four bream', 'fish')
             if (loaves) option('bread', 'Give two rolls', 'roll')
-            if (!pot && !loaves) {
-                const bid = !data.filled[0] && offer(0, bag)
-                const short = (bag[coins] ?? 0) < basket
-                if (short && bid) option('talk', 'Take ' + bid.label + ' to Nell · ' + bid.price + 'c', 'talk')
-                river()
-                if (!short || !bid) option('baker', 'Pell’s rolls · ' + basket + 'c', 'roll')
+            if (pot || loaves) {
+                roof()
+                return [name, 'Set supper out. I’ll light the window so they know.']
             }
+            const bid = (bag[coins] ?? 0) < basket && !data.filled[0] && offer(0, bag)
+            if (bid) option('talk', 'Take ' + bid.label + ' to Nell · ' + bid.price + 'c', 'talk')
+            river()
+            if (!bid) option('baker', 'Pell’s two rolls · ' + basket + 'c', 'roll')
             roof()
-            return [name, pot || loaves ? 'Set supper out. I’ll light the window so they know.' :
+            return [name, bid ? 'That wick would pay for two rolls from Pell. Or four bream for the pot?' :
                 'Feel that warmth! Four bream for the pot, or two rolls from Pell?']
         }
         if (inn.stage === 2) {
@@ -73,7 +74,7 @@ export function keeperTalk(game: Game, option: Option) {
             if (!bell && !data.ground) option('hunt', 'Fight Brinehand · North', 'bell')
             roof()
             return [name, bell ? 'That bell would pull the door shut. Can you part with it?' :
-                'Supper’s on, thanks to you. An oak bar or Brinehand’s Salt bell would keep this door shut.']
+                'Supper’s on. Wind keeps catching the door. An oak bar or Brinehand’s Salt bell?']
         }
         const hungry = evening(state.time + state.shift) && !inn.served
         option('chest', 'Chest', 'bag')
@@ -140,8 +141,8 @@ export function keeperTalk(game: Game, option: Option) {
         if (west.market()) {
             const ask = data.filled.findIndex((v) => !v)
             const buying = inn.stage === 1 && money >= basket
-            if (buying) option('baker', 'Pell’s rolls · ' + basket + 'c', 'roll')
-            if (ask >= 0 && (!buying || !ask || offer(ask, bag))) option('talk', 'Talk to ' + (ask ? 'Pell' : 'Nell'), 'talk')
+            if (buying) option('baker', 'Pell’s two rolls · ' + basket + 'c', 'roll')
+            if (ask >= 0 && (!buying || ask === 0 || offer(ask, bag))) option('talk', 'Talk to ' + (ask ? 'Pell' : 'Nell'), 'talk')
             if (inn.stage === 1) river()
             lodge()
             return []

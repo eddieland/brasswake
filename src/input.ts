@@ -33,7 +33,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
     const { land } = w
     let nearest = Infinity
     function consider(o: Thing, x: number, y: number) {
-        if (o.until > state.time && o.verb === 'Chop') {
+        if (o.verb === 'Chop' && (o.until > state.time || v.hidesTree(o.x, o.z))) {
             return
         }
         v.project(o.x, o.y + o.h * 0.48, o.z)
@@ -107,7 +107,9 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         ui.cx = x
         ui.cy = y
         ui.cross = state.time
-        if (ui.hover && ui.hover.verb !== 'Look at') {
+        // “Look at” has its own reply. The ground ray may end on the
+        // other side of the valley when it passes over a wall or a well.
+        if (ui.hover) {
             play.use(ui.hover)
         } else {
             play.walk(ui.gx, ui.gz)
@@ -237,6 +239,11 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
             1.38,
         )
     }
-    return { ui, update, pick }
+    // A stationary mouse can cross the whole town as the camera turns.
+    // A held menu, on the other hand, belongs to the original press.
+    function hover() {
+        if (ui.mx >= 0 && !fingers.size && !ui.menu && ui.open < 0 && !state.flight) pick(ui.mx, ui.my)
+    }
+    return { ui, update, pick, hover }
 }
 export type Input = ReturnType<typeof controls>['ui']

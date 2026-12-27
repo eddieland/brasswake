@@ -86,8 +86,9 @@ three extra ticks and loses 12 health. Save both rolls for the first two tolls. 
 The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. **Retry · same dice** immediately
 replays the same dice. Otherwise the player gets up after [2.5 seconds of visible game time](NORTH.md#slow-frames-and-hidden-tabs). **Leave fight** or Escape
 puts the loaned gear down and returns control during a bout. Press an order again to clear it. The fight clock pauses while the tab is hidden and keeps the order already queued.
-A fresh fight refills the loaned kit.
-Nobody takes items out of the town satchel. Trophies stack there for this page session. A double fall pays nothing.
+A fresh fight refills the loaned kit. Northern trophies are loose in the satchel until the traveller
+returns to Bellwick. Falling on the north road costs loose finds and shoulder freight. Goods already
+secured in town stay in the bag. A double fall pays nothing.
 
 ## What changed the result
 

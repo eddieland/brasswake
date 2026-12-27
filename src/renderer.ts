@@ -23,6 +23,7 @@ export class View {
     sx = 0
     sy = 0
     depth = 0
+    treeDepth = 0
     orbit(x: number, y: number, z: number, yaw: number, pitch: number, r: number) {
         this.co = Math.cos(yaw)
         this.si = Math.sin(yaw)
@@ -49,6 +50,9 @@ export class View {
         return (
             along > -r && along < depth * this.cp - 0.9 && Math.abs((x - this.x) * this.co + (z - this.z) * this.si) < r
         )
+    }
+    hidesTree(x: number, z: number) {
+        return this.obstructs(x, z, 2.45, this.treeDepth)
     }
     project(x: number, y: number, z: number) {
         const dx = x - this.x

@@ -1,7 +1,7 @@
 import { beatSec as tickSec } from '../clock.ts'
 import { readyRolls } from '../combat/bout.ts'
 import type { Order, Style } from '../combat/bout.ts'
-import { bush, trophyStart } from '../west/cargo.ts'
+import { bush, itemNames, trophyStart } from '../west/cargo.ts'
 import type { Game } from '../life.ts'
 import { clamp } from '../mesh.ts'
 import { impact } from '../motion.ts'
@@ -300,6 +300,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             pulley.note = 'A little brass wheel from Ochre Reach. The bucket rises without a hitch.'
             state.sound('pulley')
         }
+        if (o.verb === 'Look at') {
+            play.use(o)
+            return
+        }
         if (o === east.hole) {
             if (play.west.near(o.x, o.z, 3)) east.search()
             else inspect(pig, false)
@@ -363,12 +367,18 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             const slot = trophyStart + sites.indexOf(site)
             const space = state.pack.add(slot)
             result = `Won · ${site.prize}`
-            lesson = space ? 'The trophy is in your satchel.' : 'No free place for the trophy.'
+            lesson = space ? 'Loose in your satchel until Bellwick.' : 'No free place for the trophy.'
             state.sound('horn')
         } else {
             result = `${(right.hp ? 'Fell to ' : 'Both fell · ') + names[last]} · ${hit}`
-            if (site !== sow) state.pack.fall()
             lesson = why
+            if (site !== sow) {
+                const { loose, shoulder } = state.pack
+                const lost = loose.flatMap((count, i) => count ? [itemNames[i]] : [])
+                if (shoulder) lost.push(data.open ? 'Oak bar' : 'Ladder')
+                if (lost.length) lesson += lost.length === 1 ? ' Lost · ' + lost[0] : ' Loose cargo lost.'
+                state.pack.fall()
+            }
         }
     }
     function leave() {
@@ -582,7 +592,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             if (a === dismissed && gap >= 7) {
                 dismissed = undefined
             }
-            if (!focus && !approach && !dismissed && gap < nearest) {
+            // A walk home past another site shouldn't replace the controls
+            // with a fight offer. Stopping nearby still brings it up.
+            if (!focus && !approach && !dismissed && !state.walking && gap < nearest) {
                 seen = a
                 nearest = gap
             }

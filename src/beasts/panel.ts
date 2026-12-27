@@ -345,7 +345,7 @@ export function panel(
             const water = site === well && flow !== 'dry'
             const key = site === well ? [flow, wellStage, state.pack.full(), state.bag[bush]].join() : here
                 ? [east, dug, baked, habit, carried, road.caps, state.walking, state.pack.full()].join()
-                : ''
+                : String(state.pack.full())
             if (
                 lastEast === key &&
                 sites[prizeIndex] === site &&
@@ -358,6 +358,7 @@ export function panel(
             lastEast = key
             lastKit = road.kit.name
             lastResult = road.result
+            card.classList.toggle('result', !!road.result)
             label(title, road.result || site.name)
             label(kind, site.kind)
             label(line, road.lesson || site.note)
@@ -376,13 +377,14 @@ export function panel(
                 prizeIndex = index
             }
             label(onward, road.nextSite ? `Walk on · ${road.nextSite.kind} →` : 'Road’s end · Crownfrost')
-            label(prize, here ? site.prize : `Win · ${site.prize}`)
+            const room = site === well || !state.pack.full()
+            label(prize, here ? site.prize : (room ? 'Win · ' : 'No room · ') + site.prize)
             const { build, level } = road.kit
             const loan = fighter(road.style, build, 2)
             loan.level = level
             label(
                 risk,
-                `${here ? 'Loan' : 'Free'} · ${loan.hp} HP · ${loan.bells} bell${loan.bells === 1 ? '' : 's'} · Hit ${baseDamage(loan)}–${maxDamage(loan)}`,
+                `Loan · ${loan.hp} HP · ${loan.bells} bell${loan.bells === 1 ? '' : 's'} · Hit ${baseDamage(loan)}–${maxDamage(loan)}`,
             )
             label(gear, level === 1 ? 'Starter kit' : `Lv ${level} ${build === 'Half' ? 'mail' : 'light'}`)
             if (lastStyle !== road.style) {
@@ -456,7 +458,7 @@ export function panel(
                 c,
                 view.width < 520 ? '“Ring when the brass swings!”' : 'Wall watch · “Ring when the brass swings!”',
                 view.width / 2,
-                view.height < 500 ? 116 : 95,
+                view.height < 500 || view.width < 520 ? 116 : 95,
                 '#ffe19a',
                 14,
             )

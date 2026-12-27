@@ -86,9 +86,13 @@ const town = wardrobe(gpu, state.people)
 const { hero } = state
 state.sound = song.sound
 const input = controls(canvas, view, world, play, song.unlock)
-const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality)
+const paint = hud(ink, view, world, play, input.ui, song, gpu.counts, quality, drawActions)
 const notices = panel(ink, view, play, input.ui, song.unlock, () => song.out.clear())
 const westMenu = westPanel(play, input.ui, song.unlock)
+function drawActions(draw = false) {
+    notices(draw)
+    westMenu(Boolean(play.fight || play.seen || play.destination))
+}
 const clock = new FrameClock()
 if (!desk) document.addEventListener('visibilitychange', () => {
     clock.pause()
@@ -362,6 +366,11 @@ function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: st
     view.f = Math.min(view.width * 1.52, view.height * 0.89)
     beasts.camera()
     west.camera()
+    // On the steep return from the shrine, near boughs reach past the
+    // trunk. The picker and the renderer must hide the same trees.
+    const branches = play.west.toLodge() && hero.z < -5 ? 2.1 / view.cp : 0
+    view.treeDepth = play.audience ? 24 : distance + branches
+    if (draw && !play.seen && !play.destination) input.hover()
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (desk) chips.size = dust.size = sparks.size = 0
@@ -372,8 +381,7 @@ function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: st
         scene(t, day, phase, distance, false)
     }
     paint(t, elapsedMs, day, arrival, words)
-    notices(draw)
-    westMenu(Boolean(play.fight || play.seen || play.destination))
+    drawActions(draw)
 }
 
 function placeTree(b: Batch, o: Thing, t: number) {
@@ -441,7 +449,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (
             !b ||
             !gpu.visible(o.x, o.y + 2.3, o.z, 3.4) ||
-            (!depth && view.obstructs(o.x, o.z, 2.45, play.audience ? 24 : distance))
+            (!depth && view.hidesTree(o.x, o.z))
         ) {
             continue
         }
