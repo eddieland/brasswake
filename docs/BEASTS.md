@@ -1,9 +1,9 @@
 # The north road
 
-Run `npm run dev` and open `/`. In Bellwick the **North gate · Giant ape** sign starts the walk through the arch.
+Run `npm run dev` and open `/`. In Bellwick the **North road · Giant ape** sign starts the walk through the arch.
 You can also walk there yourself. The map lists all three stops. Approaching Brinehand brings up his story, the salt
 bell you can win and a choice. **Fight** borrows a kit and automatically swings when ready. Tap the kit or weapon to
-change it first. **Walk on** continues to Sievewing, then Ninth Toll, then Crownfrost. The × closes the offer.
+change it first. **Walk on** continues to Sievewing, then Ninth Toll at the end of the road in Crownfrost. The × closes the offer.
 Choose **World map**, then **Bellwick**, to walk back to the market.
 
 One fresh playtester tried the horn and headed west to Brambleholt looking for the ape. The sign, map stops and Walk on came
@@ -15,16 +15,16 @@ returned via the map and struck without movement keys.
 [Market before](road/before.jpg) · [Eight builds](road/after.jpg) · [Sign from the market](road/street-final.jpg) ·
 [The gate and the crowd](road/gate-1440-high.jpg)
 
-Direct starts for testing use the 5 h kit. Walking from the market starts with the beginner's kit.
+Direct starts for testing use level 15 light gear (the 5 h pure row). Walking from the market starts with the beginner's kit.
 
 | Test start        | Who lives there                 | Win         | Why here                                     |
 | ----------------- | ------------------------------- | ----------- | -------------------------------------------- |
 | `/?boss=ape`      | Brinehand, a 5.7 m ape          | Salt bell   | The salt bell sounds like his missing troop. |
-| `/?boss=2`        | Sievewing, a salt fisher        | Sieve plume | She fans the drifts for salt flies.          |
-| `/?boss=3`        | Ninth Toll, a stone road shrine | Toll weight | The old road still collects its bread toll.  |
+| `/?boss=2`        | Sievewing, a 6.1 m salt fisher  | Sieve plume | She still feeds the empty nest.              |
+| `/?boss=3`        | Ninth Toll, a 6.4 m road shrine | Toll weight | He takes bread for eight sealed mouths.      |
 
 The cart, oak and residents are in the town scene. Each tick lasts 600 ms. The yard resolver runs the road and
-the tests. The default Pure has two bells and 30 health. Choosing the yard's Half
+the tests. The default light kit (Pure) has two bells and 30 health. Choosing the yard’s mail (Half)
 kit gives one bell, 10 Defense and 35 health. Both have two hearth rolls and the usual Blade, Bow, Spark, Answer, Eat,
 Flare, Back and Close. Press to queue. Press the queued order again to cancel it. A swing comes automatically. Answer
 still risks a guaranteed return from a survivor.
@@ -49,14 +49,43 @@ Stand by the salt cart. Close at the start with Bow or Spark to keep him there. 
 misses at the cart (his tile 4), the cart flips, six gulls scatter and a shower of salt buys three ticks and 7 damage.
 That works once. Back too soon and he can follow. Close again to make room for another retreat.
 
-Sievewing hops back before fanning salt across every tile except the nearest one. Close under her wings, then watch for
-the beak. Ninth Toll reaches the entire road. The shrine raises its clapper into view two ticks before the toll.
-A ring closes around the weight and turns from gold to white on the last tick. Eat while hurt on the exact tick of
-a toll and the shrine accepts the roll in payment. Eating early spends bread without settling the toll.
+A fall to Two fists with no room left now advises closing earlier to make space. The live warning and the lesson
+both check the wall. The combat numbers, cart, archers, wrist switch and all twenty win counts are unchanged.
 
-The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. Same rolls immediately
-replays the same dice. Otherwise the player gets up at the site after 2.5 seconds. **Leave fight** or Escape
-puts the loaned gear down and returns control during a bout. The fight clock pauses while the tab is hidden.
+## Sievewing and Ninth Toll
+
+See [the first ten observations, studies, pictures, playtests and win tables](NORTH.md).
+
+Sievewing has 105 health. The number after the arrow forecasts the gap after both steps, including automatic movement.
+She advances before committing to a stab or a hook. She plants her feet for the last two ticks of those attacks.
+At the wall she leaves just enough room to hold the hook’s safe gap. A blade will stay there until the hook lands.
+
+| Read the body | On contact | Try this |
+| --- | ---: | --- |
+| Salt wind, both wings spread | 18–23 in the open, 9 at one apart | Close early and follow the hop into shelter. |
+| Needle bill, head low between folded wings | 19–24 | Get three or more apart. From one, Back on both ticks. |
+| Hook step, one foot lifted and wings high | 17–21 | Hold exactly two apart, between claw and wing. |
+
+A short bill catches the drying rack once. The red cloth falls across the pans and she bends into it.
+It costs her 12 health and buys three ticks. The nest stays up.
+
+Ninth Toll has 91 health. His voice reaches every tile. Watch for the clapper to swing out and the halo to close.
+The last tick turns the rim white. The hands tell you which clock to follow.
+
+| Read the body | On contact | Try this |
+| --- | ---: | --- |
+| Bread toll, low open palms and bell left | 20–24 | Wait, then Eat exactly on the toll. He takes a roll even at full health. |
+| Knell, one hand and bell to the right | 8–11 | Answer with the borrowed weapon in reach when you can survive the return. |
+| Vow, both hands above the hood and bell still | 20–24 | Close on the first warning, then leave the last tick empty. |
+
+The first Answer that connects on Knell drops the beam if both survive the exchange. The keeper reels for
+three extra ticks and loses 12 health. Save both rolls for the first two tolls. Use Flare when the warnings leave a free tick.
+
+## After the fight
+
+The end shows the last blow or prize and the cost in rolls, shafts, chips and weapon wear. **Retry · same dice** immediately
+replays the same dice. Otherwise the player gets up after [2.5 seconds of visible game time](NORTH.md#slow-frames-and-hidden-tabs). **Leave fight** or Escape
+puts the loaned gear down and returns control during a bout. Press an order again to clear it. The fight clock pauses while the tab is hidden and keeps the order already queued.
 A fresh fight refills the loaned kit.
 Nobody takes items out of the town satchel. Trophies stack there for this page session. A double fall pays nothing.
 
@@ -95,7 +124,8 @@ seeds.
 
 The rig solves elbows from the planted knuckles, with separate hips, ribs, face and hinged jaw. A blended forearm joint
 carries the brass. The close, middle and distant ape use 1,633, 289 and 52 triangles. The middle mesh also casts the
-near shadow. Sievewing uses 456, the shrine 388, the cart 270 and each of six instanced gulls 33. All share the existing
+near shadow. Sievewing uses 761 triangles close and 379 at distance, the keeper 940 and 388.
+The cart uses 270 and each of six instanced gulls 33. All share the existing
 hard facets, light and rig palette. Landscape sectors now use bounds measured from all their vertices once at load time
 so flat terrain can be culled sooner.
 
@@ -112,11 +142,11 @@ or the wrist exchange.
 
 Run `node --test src/beasts/camera.test.ts`. The test advances the road at 60 Hz. The first fight tips the cart, changes
 wrists and ends in a win. The second queues Back repeatedly, hits the wall and ends in defeat. Both run through the
-fall and result display. Each size covers 1,266 winning frames and 617 losing frames, including 546 against the wall.
+fall and result display. Each size covers 1,265 winning frames and 617 losing frames, including 546 against the wall.
 
 The test projects the rigged player coat, both upper arms including the shoulders, and both fists. It checks every
 vertex against the sides of the viewport and reserves 124 px above and 155 px below for the interface. No part left
-this region in any of the 3,766 views. Minimum spare margin was 16.7 px at 1440 × 900 and 39.8 px at 390 × 844.
+this region in any of the 3,764 views. Minimum spare margin was 16.7 px at 1440 × 900 and 39.8 px at 390 × 844.
 
 A second test within the sweep rasterizes both figures on a four-pixel grid. Each percentage is the smallest fraction
 of that part's projected silhouette still visible after depth testing against both figures. The two shoulders are
@@ -136,6 +166,8 @@ The smallest visible patch was 41 samples on desktop and 24 on the phone layout.
 The linked captures show the lit scene with its interface.
 
 ## Rendering samples
+
+The samples below describe the original gate. See [the new road measurements](NORTH.md#rendering) for this branch.
 
 The [gate view](road/gate-1440-high.jpg) includes Brinehand, the castle-bearing beast and the crowd. These samples
 used a production build in Chromium with WebGL 2, SwiftShader, pixel ratio 1 and 1,200 residents. Start at

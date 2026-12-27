@@ -258,9 +258,9 @@ export function hud(
         trail.append(stop)
     }
     const route = document.createElement('p')
-    route.textContent = 'North gate · Walk the salt road. Bellwick returns to the market.'
+    route.textContent = 'North road · Walk the salt road. Bellwick returns to the market.'
     const atlasPanel = panel('World map', sheet, route, trail, legend)
-    const gateSign = button('North gate · Giant ape', 'bell')
+    const gateSign = button('North road · Giant ape', 'bell')
     gateSign.id = 'north-gate'
     gateSign.addEventListener('click', () => {
         const first = play.actors[0]
@@ -506,12 +506,14 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         return false
     }
-    function draw(t: number, dt: number, day: number) {
+    function draw(t: number, elapsedMs: number, day: number) {
         if (w !== v.width || h !== v.height) {
             size()
         }
         c.clearRect(0, 0, w, h)
-        avg += (dt * 1000 - avg) * 0.06
+        if (elapsedMs > 0) avg += (elapsedMs - avg) * 0.06
+        root.hidden = Boolean(play.fight)
+        if (play.fight) return
         if (state.weather) {
             c.fillStyle = '#c8edff75'
             for (let i = 0; i < w * 0.35; i++) {
@@ -526,8 +528,6 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 }
             }
         }
-        root.hidden = Boolean(play.fight)
-        if (play.fight) return
         gateSign.hidden = state.flight || state.walking || ui.menu || ui.open !== -1 ||
             state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
             v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160
@@ -536,13 +536,13 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
             gateSign.style.top = `${Math.max(w < 600 ? 174 : 92, Math.round(v.sy))}px`
         }
         sign.hidden = state.flight
-        dock.hidden = state.flight || (Boolean(play.seen) && ui.open === -1)
+        dock.hidden = state.flight || Boolean(play.destination) || (Boolean(play.seen) && ui.open === -1)
         intro.hidden = !state.flight || t > 6.5
         skip.hidden = !state.flight
         if (state.flight) {
             return
         }
-        if (!play.focus) speech(t)
+        if (!play.audience) speech(t)
         drawer(t, day)
         mapView()
         const elapsed = t - ui.cross
@@ -554,7 +554,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 c.fillRect(ui.cx + i * 3 * n - 2, ui.cy - i * 3 * n - 2, 4, 4)
             }
         }
-        if (!ui.menu && ui.mx >= 0 && ui.open === -1) {
+        if (!ui.menu && ui.mx >= 0 && ui.open === -1 && !play.seen && !play.destination) {
             const hint = ui.hot || (ui.hover ? `${ui.hover.verb} ${ui.hover.name}` : ui.ground)
             label(c, hint, ui.mx, ui.my - 30, '#ffe39f')
         }

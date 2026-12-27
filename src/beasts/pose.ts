@@ -11,7 +11,7 @@ import type { Road } from './field.ts'
 import { bird, gate } from './road.ts'
 import type { Move, Site } from './road.ts'
 
-export const skins = { ape: new Landing(ape(true)), 2: new Landing(fisher()), 3: new Landing(toll()) }
+export const skins = { ape: new Landing(ape(true)), 2: new Landing(fisher(true)), 3: new Landing(toll(true)) }
 export const coats = { Pure: new Landing(sleeve(2)), Half: new Landing(sleeve(1)) }
 
 export function landPlayer(r: Rig, road: Road, land: Land) {
@@ -34,6 +34,7 @@ export class Action {
     wrists = new Float32Array(6)
     active = false
     fellAt: number | undefined
+    snag = 0
     stride = 0
     glance = 0
     turn = 0
@@ -44,6 +45,9 @@ export class Action {
         this.site = site
         this.body = target
         this.chest = { ...target }
+    }
+    fallProgress(t: number) {
+        return this.fellAt === undefined ? 0 : clamp((t - this.fellAt) * 1.18)
     }
     site: Site
     body: Thing
@@ -191,6 +195,128 @@ function gorilla(r: Rig, a: Action, t: number, land: Land) {
     r.blend(16, 11, 5, a.transfer)
 }
 
+// Turn a local silhouette in the picture plane, about a planted shoulder or wrist.
+function roll(r: Rig, j: number, x: number, y: number, z: number, angle: number, pitch = 0) {
+    joint(r, j, x, y, z, pitch)
+    const d = r.data,
+        i = r.offset + j * 12
+    const c = Math.cos(angle),
+        s = Math.sin(angle)
+    d[i] = c
+    d[i + 4] = s
+    d[i + 1] = -s * Math.cos(pitch)
+    d[i + 2] = s * Math.sin(pitch)
+    d[i + 5] = c * Math.cos(pitch)
+    d[i + 6] = -c * Math.sin(pitch)
+}
+
+function fish(r: Rig, a: Action, t: number, land: Land) {
+    const idle = a.active ? 0 : 1
+    const probe = idle * pulse(t % 10, 4, 6.3) + a.snag
+    const preen = idle * pulse(t % 10, 7, 9.8)
+    const fan = a.move === 'fan' ? a.wind : 0
+    const fold = a.move === 'bill' ? a.wind : 0
+    const hook = a.move === 'hook' ? a.wind : 0
+    const jab = a.move === 'bill' ? a.hit : 0
+    const kick = a.move === 'hook' ? a.hit : 0
+    const spring = 0.52 * Math.abs(a.stride)
+    const sway = 0.13 * Math.sin(2.1 * t) - 0.5 * hook + 0.4 * probe - 1.13 * a.snag
+    const y = 2.61 + 0.09 * Math.sin(t * 3) + 0.42 * fan - 0.61 * fold - 0.46 * jab + spring - 0.2 * a.recoil
+    const z = 0.37 * jab - 0.36 * a.recoil
+    const head = y + 2.06 - 1.26 * fold - 1.24 * jab - 1.71 * probe - 0.65 * preen
+    const x = sway + 0.61 * fold - 0.39 * preen + 0.2 * Math.sin(t * 1.7)
+    const bill = z + 0.89 + 0.44 * fold + 0.91 * jab + 0.9 * probe
+    const bend = y + 0.94 - 0.44 * jab - 0.76 * probe
+    const back = z + 0.12 + 1.1 * jab
+    joint(r, 0, sway, y, z, 0.16 * jab, -0.13 * fold)
+    r.segment(1, 0, 0, 0, 1, sway, y + 0.11, z + 0.66, sway, bend, back)
+    r.segment(7, 0, 0, 0, 1, sway, bend, back, x, head, bill)
+    const nod = 0.16 + 0.12 * a.glance + 0.07 * Math.sin(3 * t) + 0.78 * probe + 0.66 * fold + 0.36 * preen - 0.19 * jab
+    const look = 0.53 + 0.26 * Math.sin(t * 2) + 0.4 * a.turn - 0.92 * hook - 1.8 * preen
+    joint(r, 2, x, head, bill, nod, look * (1 - jab) * (1 - a.snag) - 0.95 * a.snag)
+    for (let s = -1; s <= 1; s += 2) {
+        const j = s < 0 ? 8 : 11
+        const lift = s > 0 ? hook : 0
+        const rake = s > 0 ? kick : 0
+        const step = clamp(a.stride * s)
+        const toe = s * 0.61 + lift * 0.79
+        const reach = 0.18 * s + lift * 0.83 + rake * 1.91 + step * 0.45
+        const floor = land.height(a.body.x + toe, a.body.z + reach) - a.body.y
+        const ankle = floor + 0.1 + lift * 1.36 + step * 0.45 + rake * 0.49 + spring
+        const knee = y * 0.46 + ankle * 0.54
+        r.segment(j, 0, 0, 0, 1, sway + 0.47 * s, y - 0.47, z, toe, knee, reach - 0.43)
+        r.segment(j + 1, 0, 0, 0, 1, toe, knee, reach - 0.43, toe, ankle, reach)
+        joint(r, j + 2, toe, ankle, reach, -0.76 * lift, 0.31 * s + lift * 0.74)
+        const tilt = -0.62 + 0.11 * Math.sin(t * 2.6 + s * 0.2) + 0.83 * fan - 0.54 * fold + 1.51 * hook - 0.63 * a.hit
+        const stretch = idle * 0.25 * (0.5 + 0.5 * Math.sin(t * 2.6)) + (s < 0 ? preen * 0.69 : 0)
+        roll(r, s < 0 ? 5 : 6, sway + 0.6 * s, y + 0.14, z, s * (tilt + stretch), 0.1)
+    }
+}
+
+function collect(r: Rig, a: Action, t: number) {
+    const w = a.wind,
+        h = a.hit
+    const ask = a.move === 'toll' ? w : 0
+    const strike = a.move === 'knell' ? w : 0
+    const arch = a.move === 'vow' ? w : 0
+    const count = a.active ? 0 : pulse(t % 9, 2, 6)
+    const lean = 0.14 * Math.sin(t * 1.33) + 0.33 * strike - 0.44 * a.snag
+    const y = 3.85 + 0.09 * Math.sin(t * 2.4) - 0.33 * h - 0.22 * a.recoil - 0.26 * ask - 0.28 * a.snag
+    joint(r, 0, lean, y, 0, 0.09 * ask)
+    joint(
+        r,
+        3,
+        lean,
+        y + 1.15,
+        0.43,
+        0.1 + 0.16 * a.glance + 0.26 * ask + 0.36 * a.snag + 0.32 * h - 0.47 * arch + 0.13 * Math.sin(t * 2),
+        a.turn + 0.34 * Math.sin(t * 1.4) - 0.58 * count,
+    )
+    for (let s = -1; s <= 1; s += 2) {
+        const j = s < 0 ? 4 : 8
+        joint(r, j, 0, 0, 0)
+        const high = s > 0 ? strike : 0
+        const low = s < 0 ? strike : 0
+        const weigh = s < 0 ? count * (0.85 + 0.15 * Math.sin(5 * t)) : 0
+        const x = s * (2.52 + 0.39 * ask - 1.36 * arch - 0.48 * h - 0.52 * weigh) + lean
+        const hand =
+            y -
+            1.21 +
+            0.19 * s * Math.cos(t * 2.4) +
+            1.21 * weigh -
+            0.7 * ask +
+            2.95 * high -
+            1.19 * low +
+            3.15 * arch -
+            0.69 * h
+        const z = 1.16 + 1.14 * ask - 1.16 * arch + 0.81 * weigh + 1.31 * h
+        const elbow = s * (2.66 + 0.33 * high + 0.31 * arch - 0.44 * ask)
+        const bend = y - 1.77 + 2.41 * (arch + high) + 0.47 * weigh
+        r.segment(j + 1, 0, 0, 0, 1, lean + s * 1.53, y - 0.12, 0.14, elbow, bend, 0.34)
+        r.segment(j + 2, 0, 0, 0, 1, elbow, bend, 0.34, x, hand, z)
+        roll(
+            r,
+            j + 3,
+            x,
+            hand,
+            z,
+            s * (-0.42 + 1.37 * arch + 0.89 * high - 0.85 * h + 0.64 * weigh),
+            0.97 * ask - 0.53 * high,
+        )
+    }
+    const sway = 1 - Math.max(w, h)
+    const swing = Math.sin(1.7 * t) * 0.18 * sway - 0.61 * ask - 0.48 * strike + 0.51 * h
+    const weight = swing + 0.24 * (Math.sin(3.4 * t) * sway - ask - strike + h)
+    const yaw = -0.87 + 2.06 * strike
+    const pivot = y - 0.15
+    joint(r, 1, lean, pivot, 0.53, swing, yaw)
+    joint(r, 2, lean, pivot, 0.53, weight, yaw)
+    const reach = -clapperLength * Math.sin(weight)
+    a.clapperX = lean + reach * Math.sin(yaw)
+    a.clapperY = pivot - clapperLength * Math.cos(weight)
+    a.clapperZ = 0.53 + reach * Math.cos(yaw)
+}
+
 export function articulate(r: Rig, a: Action, time: number, land: Land) {
     let t = time
     const row = r.count++
@@ -200,47 +326,12 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
     if (a.site === gate) {
         gorilla(r, a, t, land)
     } else if (a.site === bird) {
-        const lift = a.move === 'fan' ? a.wind : 0
-        const jab = a.move === 'bill' ? a.hit : 0
-        const y = 1.72 + 0.07 * Math.sin(t * 4) + 0.36 * lift
-        const z = 0.69 + 1.52 * jab
-        const head = y + 1.24 - 1.68 * jab
-        joint(r, 0, 0, y, 0)
-        r.segment(1, 0, 0, 0, 1, 0, y, 0.44, 0, head, z)
-        joint(r, 2, 0, head, z, 0.38 * jab, Math.sin(t * 2) * 0.26)
-        for (let s = -1; s <= 1; s += 2) {
-            r.segment(s < 0 ? 3 : 4, 0, 0, 0, 1, 0.31 * s, y, 0, 0.34 * s, 0, 0)
-            r.segment(
-                s < 0 ? 5 : 6,
-                0,
-                0,
-                0,
-                1,
-                0.54 * s,
-                y,
-                0.09,
-                s * (1.23 + 1.07 * lift),
-                y - 0.34 + lift * 1.74,
-                0.27 + a.hit,
-            )
-        }
+        fish(r, a, t, land)
     } else {
-        joint(r, 0, 0, 0, 0)
-        // Draw the weight out towards the visitor. Hold it clear of the
-        // stone until the downswing, then let it strike the opposite lip.
-        const sway = 1 - Math.max(a.wind, a.hit)
-        const swing = Math.sin(1.7 * t) * 0.09 * sway - 0.65 * a.wind + 0.58 * a.hit
-        const clapper = swing + 0.23 * (Math.sin(3.4 * t) * sway - a.wind + a.hit)
-        const yaw = -0.64, pivot = 3.27
-        joint(r, 1, 0, pivot, 0, swing, yaw)
-        joint(r, 2, 0, pivot, 0, clapper, yaw)
-        const reach = -clapperLength * Math.sin(clapper)
-        a.clapperX = reach * Math.sin(yaw)
-        a.clapperY = pivot - clapperLength * Math.cos(clapper)
-        a.clapperZ = reach * Math.cos(yaw)
+        collect(r, a, t)
     }
     if (a.fellAt !== undefined) {
-        skins[a.site.id].fall(r, clamp((time - a.fellAt) * 1.18), undefined, land, a.body)
+        skins[a.site.id].fall(r, a.fallProgress(time), undefined, land, a.body)
     }
 }
 

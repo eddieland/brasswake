@@ -36,3 +36,47 @@ export function gateCamera(view: View, road: Road) {
     const fit = Math.min(vertical, ground, across)
     view.f = Math.max(0.24 * view.height, fit) * clamp(7.1 / s.distance, 0.78, 1)
 }
+
+// Frame the landings from below the brow, with room for the longest wingtip,
+// the overhead vow, and a player lying downhill. Follow the gap, never the tell.
+export function roadCamera(v: View, road: Road) {
+    const a = road.audience
+    if (!a) return
+    const o = a.body
+    const { hero, pitch, yaw, distance } = road.state
+    if (!road.focus) {
+        // Free walkers can stop beside a site without having used the sign or map.
+        if (road.destination ? a.site.id === 'ape' : !road.seen || road.state.walking) return
+        const dz = o.z - hero.z
+        const dx = o.x - hero.x
+        const heading = Math.atan2(dx, -dz)
+        const gap = Math.hypot(dx, dz)
+        v.orbit(
+            hero.x + dx * 0.39,
+            (hero.y + o.y) * 0.5 + 2.32,
+            hero.z + dz * 0.39,
+            heading - 0.13,
+            0.11,
+            12 + gap * 0.42,
+        )
+        v.f = Math.min(v.width * 1.18, v.height * 0.75)
+        return
+    }
+    const front = (hero.z - o.z) / 2
+    const tilt = clamp(pitch, 0.09, 0.21)
+    const angle = clamp(yaw, -0.29, 0.26)
+    const h = road.fight ? 3.02 : 2.14
+    const d = 15
+    v.orbit(o.x, (hero.y + o.y) * 0.5 + h, o.z + front, angle, tilt, d)
+    const half = v.height / 2
+    const up = half - (v.height < 580 ? 65 : 126)
+    const down = half - (v.height < 580 ? (road.fight ? 98 : 42) : road.fight ? 159 : 238)
+    const top = front - 2.1
+    const bottom = front + 0.55 + road.down * 1.75
+    const peak = 7.35 - h
+    const upper = (up * (d + top * v.cp - peak * v.sp)) / (peak * v.cp + top * v.sp)
+    const lower = (down * (d - bottom * v.cp + h * v.sp)) / ((h + 0.07) * v.cp + bottom * v.sp)
+    const span = a.site.id === '2' ? 4.72 : 3.92
+    const across = ((v.width / 2 - 12) * (d + front - 1.85)) / (span + Math.abs(v.si) * front)
+    v.f = Math.min(upper, lower, across) * clamp(7.5 / distance, 0.8, 1)
+}

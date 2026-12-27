@@ -42,6 +42,8 @@ export interface Stroke {
     spread: number
     speed: number
     minimum?: number
+    blindSpot?: number
+    planted?: boolean
 }
 export const readyRolls = 2
 export const rollHealth = 8
@@ -136,24 +138,30 @@ export function timer(a: Fighter, b: Fighter, beat: number): Order {
     return 'wait'
 }
 
+export function spendRoll(a: Fighter, beat: number) {
+    a.food--
+    a.hp = Math.min(a.max, a.hp + rollHealth)
+    a.due = Math.max(beat, a.due) + 1
+}
+
 function prepare(a: Fighter, order: Order, beat: number) {
     if (order === 'eat' && a.food && a.hp < a.max) {
-        a.food--
-        a.hp = Math.min(a.max, a.hp + rollHealth)
-        a.due = Math.max(beat, a.due) + 1
+        spendRoll(a, beat)
     } else if (order === 'flare' && a.charge === flareCharge) {
         a.armed = true
     } else if (order === 'Blade' || order === 'Spark' || order === 'Bow') {
         a.weapon = order
     }
 }
-function movement(a: Fighter, gap: number, order: Order) {
+function movement(a: Fighter, b: Fighter, gap: number, order: Order) {
     if (order === 'back') {
         return -1
     }
     if (order === 'close') {
         return 1
     }
+    // Explicit steps still work when planted or standing in a safe gap.
+    if (a.stroke?.planted || gap === b.stroke?.blindSpot) return 0
     return gap > stroke(a).reach ? 1 : 0
 }
 export type Contact = 'Parry' | 'Dodge' | 'Clang' | 'Hit' | 'Short' | 'Hush' | ''
@@ -165,7 +173,8 @@ function swing(a: Fighter, b: Fighter, beat: number, order: Order, gap: number) 
         a.bells--
         a.muted = true
     }
-    const inside = distance(a, b) <= reach && distance(a, b) >= (a.stroke?.minimum ?? 0)
+    const span = distance(a, b)
+    const inside = span <= reach && span >= (a.stroke?.minimum ?? 0) && span !== a.stroke?.blindSpot
     const attempt = ready && (gap <= reach || inside || Boolean(a.stroke))
     return { attempt, ringing, inside, first: false, flare: false, damage: 0, contact: '' as Contact }
 }
@@ -228,8 +237,8 @@ function declare(left: Fighter, right: Fighter, one: Order, two: Order, beat: nu
     prepare(left, one, beat)
     prepare(right, two, beat)
     const gap = distance(left, right)
-    const l = movement(left, gap, one)
-    const r = movement(right, gap, two)
+    const l = movement(left, right, gap, one)
+    const r = movement(right, left, gap, two)
     // A pursuing boot can take a stone vacated on the very same tick.
     const concede = gap === 2 && l === 1 && r === 1 && yielded
     left.tile = clamp(left.tile + (concede ? 0 : l), 0, Math.min(6, right.tile - 1 + Number(r < 0)))

@@ -29,6 +29,13 @@ export function region(x: number, z: number) {
     }
     return x > 0 ? 2 : 5
 }
+// Two level landings west of Cairnback. The track turns twice below them.
+export function saltRoad(z: number) {
+    return -7 * clamp((-z - 28) / 7) - 3 * clamp((-z - 43) / 4)
+}
+export function landing(x: number, z: number) {
+    return z <= -30 && z >= -58 && Math.abs(x - saltRoad(z)) < 6
+}
 function road(x: number, z: number) {
     const a = Math.abs(x)
     const b = Math.abs(z)
@@ -71,10 +78,23 @@ export class Land {
                 const crown = 5.12 * clamp((-z - 19) / 6) * clamp((z + 36) / 6) * clamp((8 - Math.abs(x)) / 5)
                 this.floor[i] = Math.max(crown, this.floor[i] ?? 0)
             }
+            // A shoulder beside the salt cart leads west from the gate.
+            if (x < -3 && x >= -11 && z < -21 && z >= -33) {
+                const shoulder = Math.min(clamp((x + 11) / 3), clamp((-z - 21) / 4))
+                this.floor[i] = Math.max(this.floor[i] ?? 0, 4.9 * shoulder)
+            }
+            const verge = Math.abs(x - saltRoad(z))
+            const bed = clamp((-z - 29) / 5) * clamp((z + 62) / 5) * clamp((9 - verge) / 4)
+            if (bed > 0) {
+                const level = 5.8 + 2.1 * clamp((-z - 44) / 3)
+                this.floor[i] = (this.floor[i] ?? 0) * (1 - bed) + level * bed
+            }
             this.blocked[i] = Number((stream && !bridge) || r >= 69)
             this.wet[i] = Number(stream && !bridge)
             const base = path ? (r < 17 ? 0xb49a70 : v === 1 ? 0x8e8e89 : 0xa48455) : (pigments[v] ?? 0)
-            const c = stream ? (bridge ? 0x88542c : water) : h > 6 && v === 1 ? 0xe8ece9 : base
+            const track = landing(x, z) && verge < 2.4
+            const ground = stream ? (bridge ? 0x88542c : water) : h > 6 && v === 1 ? 0xe8ece9 : base
+            const c = track ? (z > -46 ? 0x81979c : 0xa98c75) : ground
             this.color[i] = shade(c, stream ? 1 : 0.86 + roll() * 0.29 + hills * (path ? 0.05 : 0.115))
         }
         const m = this.paving

@@ -5,11 +5,12 @@ import { clamp } from '../mesh.ts'
 import type { Rig } from '../motion.ts'
 import type { renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
-import { gateCamera } from './camera.ts'
-import { ape, cart, gull, outline } from './carving.ts'
+import { gateCamera, roadCamera } from './camera.ts'
+import { ape, cart, fisher, gull, outline, toll } from './carving.ts'
 import type { Road } from './field.ts'
 import { articulate, coats, flight, landPlayer, skins } from './pose.ts'
-import { bird, gate } from './road.ts'
+import { beam, pans, rack, table } from './landings.ts'
+import { bird, gate, shrine } from './road.ts'
 
 export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, road: Road) {
     const close = gpu.upload(skins.ape.mesh, 1)
@@ -17,6 +18,12 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     const far = gpu.upload(outline(), 1)
     const wing = gpu.upload(skins[2].mesh, 1)
     const frame = gpu.upload(skins[3].mesh, 1)
+    const wingsFar = gpu.upload(fisher(), 1)
+    const frameFar = gpu.upload(toll(), 1)
+    const places = [
+        { site: bird, base: gpu.upload(pans(), 1), hinge: gpu.upload(rack(), 1), x: -3.46, z: 2.15 },
+        { site: shrine, base: gpu.upload(table(), 1), hinge: gpu.upload(beam(), 1), x: 3.64, z: -0.48 },
+    ]
     const wagon = gpu.upload(cart(), 1)
     const flock = gpu.upload(gull(), 6)
     const bow = gpu.upload(bowGrip.mesh, 3)
@@ -27,32 +34,15 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     function camera() {
         const a = road.focus
         v.f = Math.min(v.width * 1.52, v.height * 0.89)
-        if (!a) return
-        const s = road.state
-        const o = a.body
-        const narrow = v.width < v.height
-        if (a.site === gate) {
-            gateCamera(v, road)
-            return
-        }
-        const size = 0.79
-        const z = (hero.z + o.z) * 0.5
-        const d = Math.min(s.distance, 6.7)
-        const pitch = s.pitch
-        v.f = (Math.min(v.width * 0.91, v.height * (road.fight ? 0.49 : 0.56)) * d) / s.distance / size
-        if (narrow) {
-            v.f *= road.fight ? 0.66 : 0.86
-        }
-        const h = size * (road.fight ? 2.78 : 2.13)
-        const shake = clamp(1 - road.burst * 2) * 0.114 * Math.sin(road.burst * 44)
-        v.orbit(o.x, (hero.y + o.y) * 0.5 + h + shake, z, s.yaw, pitch, d)
+        if (a?.site === gate) gateCamera(v, road)
+        else roadCamera(v, road)
     }
     function animate(r: Rig, t: number) {
         landPlayer(r, road, world.land)
         for (const a of road.actors) {
             const o = a.body
             a.row = 0
-            if (Math.hypot(o.x - v.x, o.z - v.z) > (a.site === gate ? 55 : 23)) {
+            if (Math.hypot(o.x - v.x, o.z - v.z) > (a.site === gate ? 55 : 48)) {
                 continue
             }
             articulate(r, a, t, world.land)
@@ -94,31 +84,57 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             const { body: o, site } = a
             // From further up the lane an earlier opponent can stand between the
             // visitor and the lens. Leave the actor in the shadow pass.
-            if (!depth && road.focus && a !== road.focus && o.z > hero.z) continue
+            if (!depth && road.audience && a !== road.audience && (road.audience.site !== gate || site !== bird))
+                continue
             if (!a.row || !gpu.visible(o.x, o.y + 2.8, o.z, 5.6)) {
                 continue
             }
             const d = Math.hypot(o.x - v.x, o.z - v.z)
-            if ((depth && d > 31) || (site !== gate && d > 23)) {
+            if ((depth && d > 31) || (site !== gate && d > 48)) {
                 continue
             }
             const px = (o.h * v.f) / d
             const mesh =
                 site === bird
-                    ? wing
+                    ? depth || px < 156
+                        ? wingsFar
+                        : wing
                     : site === gate
                       ? px < 61
                           ? far
                           : depth || (px < 179 && !a.active && road.focus !== a)
                             ? middle
                             : close
-                      : frame
+                      : depth || px < 156
+                        ? frameFar
+                        : frame
             pose(mesh, o.x, o.y, o.z, 0, 0, 0, 0, 0, a.row, 0, 0, 3)
             gpu.draw(mesh, 1)
         }
+        for (const { site, base, hinge, x, z } of places) {
+            if (road.audience && road.audience.site !== site && !(road.audience.site === gate && site === bird))
+                continue
+            const y = world.land.height(site.x, site.z)
+            if (Math.abs(hero.z - site.z) > 28 || !gpu.visible(site.x, y + 3, site.z, 8)) continue
+            base.size = 1
+            base.data[0] = site.x
+            base.data[1] = y
+            base.data[2] = site.z
+            base.data[4] = base.data[6] = 1
+            gpu.draw(base, 2)
+            const u = road.propFall(site)
+            hinge.size = 1
+            hinge.data[0] = site.x + x
+            hinge.data[1] = y + 0.28
+            hinge.data[2] = site.z + z
+            hinge.data[3] = site === bird ? 0.76 : 0.13
+            hinge.data[4] = hinge.data[6] = 1
+            hinge.data[5] = (site === bird ? 1 : -1) * (u * u * 1.5 + 0.06)
+            gpu.draw(hinge, 2)
+        }
         const w = road.wagon
         if (gpu.visible(w.x, w.y, w.z, 2) && Math.abs(hero.z - w.z) < 17) {
-            const u = road.fight?.cart === false ? clamp(road.burst * 2) : 0
+            const u = road.propFall(gate)
             wagon.size = 1
             wagon.data[0] = w.x - 0.87 * u
             wagon.data[1] = w.y + Math.sin(Math.PI * u) * 0.63 + 0.57 * u

@@ -1,5 +1,6 @@
 import type { View } from '../renderer.ts'
 import type { Road } from './field.ts'
+import { bird, gate } from './road.ts'
 import type { Contest } from './road.ts'
 
 export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Contest) {
@@ -9,14 +10,15 @@ export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Con
     const { hero } = road.state
     const n = g.right.due - g.tick
     const wind = (2 - n + road.fraction) * 0.5
-    if (wind > 0 && !road.result && g.move === 'toll') {
+    if (wind > 0 && !road.result && (g.move === 'toll' || g.move === 'knell')) {
         // The halo closes around the weight during the two warning ticks.
         if (v.project(o.x + actor.clapperX, o.y + actor.clapperY, o.z + actor.clapperZ)) {
-            const radius = Math.max(12, (0.59 - 0.24 * wind) * v.f / v.depth)
+            const radius = Math.max(12, ((0.59 - 0.24 * wind) * v.f) / v.depth)
             c.beginPath()
             c.arc(v.sx, v.sy, radius, 0, 2 * Math.PI)
             for (let i = 0; i < 8; i++) {
-                const x = Math.cos(i * Math.PI / 4), y = Math.sin(i * Math.PI / 4)
+                const x = Math.cos((i * Math.PI) / 4),
+                    y = Math.sin((i * Math.PI) / 4)
                 c.moveTo(v.sx + x * (radius + 3), v.sy + y * (radius + 3))
                 c.lineTo(v.sx + x * (radius + 9), v.sy + y * (radius + 9))
             }
@@ -85,7 +87,19 @@ export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Con
         c.stroke()
     }
     const t = road.burst
-    if (t < 2.1) {
+    if (t < 1.45 && g.site !== gate) {
+        const salt = g.site === bird
+        const x = g.site.x + (salt ? -1.7 : 1.9)
+        for (let i = 0; i < 52; i++) {
+            const u = t * (1 + (i % 5))
+            const y = o.y + 0.72 + (1 + (i % 9)) * t - 8 * t * t
+            if (y < o.y || !v.project(x + u * Math.sin(i * 7), y, g.site.z + (salt ? 1.6 : 0) + u * Math.cos(i * 5)))
+                continue
+            c.fillStyle = salt ? '#fffbe5' : i % 2 ? '#f5aa38' : '#b2753a'
+            c.fillRect(v.sx, v.sy, 3 + (i % 5), 4 + (i % 4))
+        }
+    }
+    if (t < 2.1 && g.site === gate) {
         const w = road.wagon
         for (let i = 0; i < 68; i++) {
             const u = t * (1 + (i % 7) * 0.69)
