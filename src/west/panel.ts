@@ -200,6 +200,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             if (!fuel || !bag[braid]) option('down', 'Climb down')
             if (fuel && !data.resting) {
                 if (bag[braid]) return ['Braided wick', data.filled[0] ? 'Ready for Mira’s peat.' : 'Mira can burn it. Nell pays fourteen coins for it.']
+                if (bag[wick]) return ['A plain wick', 'Too loose for Mira’s peat. Twist the next while both rings are lit.']
                 return ['Wick for Mira', data.filled[0] ? 'Twist on the double ring.' : 'Twist on the double ring. Nell will buy a plain wick.']
             }
             if (fuel) return ['By the stove', 'Cold bricks. An empty grate.']
