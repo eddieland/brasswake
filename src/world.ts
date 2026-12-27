@@ -1,4 +1,4 @@
-import { bench } from './west/timber.ts'
+import { bench, lampStand } from './west/timber.ts'
 import { caps, foot, posts, westBed } from './west/places.ts'
 import { Land, east, index, landing, places, region, river, south } from './land.ts'
 import { gate, tower, wall } from './masonry.ts'
@@ -67,6 +67,9 @@ export function build() {
     }
     bench(m)
     square(m)
+    lampStand(m)
+    const lantern = add(-1, 3, 0.43, 2, 'Cart lantern', 'Inspect', 'A blackened wick.')
+    land.fence(-1, 3, 0, 0)
     const horn = add(-4, -2, 1.35, 2.37, 'Muster horn', 'Blow', 'The town has one volume.')
     land.fence(-4, -2, 1, 0.6)
     for (const s of [-1, 1]) {
@@ -342,7 +345,9 @@ export function build() {
     land.fence(foot - 4, 0, 2, 3)
     land.fence(-9, -1, 1, 0)
     const lane = index(-5, 7)
-    const saved = land.blocked.slice(lane, lane + 3)
+    // Leave the lamplighter a working space on the edge of the market.
+    const saved = land.blocked.slice()
+    land.fence(0, 4, 3, 3)
     land.blocked.fill(1, lane, lane + 3)
     land.flood(index(0, 0))
     const routes: number[][] = []
@@ -356,7 +361,7 @@ export function build() {
             jobs.push(station)
         }
     }
-    land.blocked.set(saved, lane)
+    land.blocked.set(saved)
     return {
         land,
         lamps,
@@ -368,6 +373,7 @@ export function build() {
         trees,
         giant,
         horn,
+        lantern,
         ladder,
         fires,
         pools,

@@ -17,7 +17,7 @@ type Spot = [number, number]
 type Way = 'tree' | 'jig' | 'fork' | 'lodge' | 'trail' | 'echo' | 'home' | 'load' | 'market'
 const destinations: Record<Exclude<Way, 'load'>, Spot> = {
     tree: [-5, 5], jig: [-9, 0], fork: [fork, 0], lodge: [foot, 0], trail: [foot, 0], echo: [foot, 0],
-    market: [-1, 2], home: [-1, 2],
+    market: [0, 3], home: [-1, 2],
 }
 export function westRoad(world: World, town: Town) {
     const { state, tell } = town
@@ -52,6 +52,7 @@ export function westRoad(world: World, town: Town) {
     let enemyHit = -100
     let battle = (_notes: Note[]) => {}
     const near = (x: number, z: number, r = 1.1) => Math.hypot(hero.x - x, hero.z - z) <= r
+    const greeting = () => !data.met && near(0, 4, 1.5) && state.count > 1
     const market = () => Math.hypot(hero.x + 1, hero.z - 2) <= 8
     const atFork = () => !data.cleared && !data.open && near(fork, 0, 1.5)
     const ready = () => (bag[logs] ?? 0) >= 2 && Boolean(bag[fibre])
@@ -151,7 +152,8 @@ export function westRoad(world: World, town: Town) {
         if ((to === 'fork' || to === 'lodge') && hero.x > -15) via.push([-15, 0])
         if (to === 'tree') camera(-1.85, 0.47, 7.5)
         else if (to === 'jig') camera(-2.48, 0.72, 6.5)
-        else if (to === 'market' || to === 'home') camera(to === 'market' ? -0.24 : 1.28, 0.27, 9)
+        else if (to === 'market') camera(0.11, 0.14, 6.2)
+        else if (to === 'home') camera(1.28, 0.27, 9)
         else camera(-1.28, 0.22, 9.4)
         buyer = -1
         way = to
@@ -175,7 +177,7 @@ export function westRoad(world: World, town: Town) {
             case 'market':
                 data.met = true
                 buyer = data.open ? data.filled.findIndex((done) => !done) : 0
-                state.angle = buyer === 1 ? 1.89 : -2.4
+                state.angle = buyer === 1 ? 1.89 : -1.8
                 break
             case 'home':
                 camera(0, 0.2, 10)
@@ -380,7 +382,11 @@ export function westRoad(world: World, town: Town) {
     }
     function use(o: Thing) {
         if (fight || data.roof || work) return
-        const i = state.people.findIndex((p) => p.target === o)
+        const i = o === world.lantern ? 0 : state.people.findIndex((p) => p.target === o)
+        if (i === 0 && !data.met) {
+            go('market')
+            return
+        }
         if (i === 0 || i === 1) {
             if (market()) {
                 data.met = true
@@ -421,7 +427,7 @@ export function westRoad(world: World, town: Town) {
                 workTick(work)
             }
         }
-        residents(data, lit)
+        residents(data, lit, greeting())
     }
     function act(action: string) {
         if (fight) {
@@ -463,7 +469,7 @@ export function westRoad(world: World, town: Town) {
             case 'sell': pay(buyer); break
             case 'next':
                 buyer = buyer === 1 ? 0 : 1
-                state.angle = buyer ? 1.89 : -2.4
+                state.angle = buyer ? 1.89 : -1.8
                 break
             case 'rest':
                 if (data.roof) {
@@ -529,7 +535,7 @@ export function westRoad(world: World, town: Town) {
         }
     }
     return {
-        act, update, walk, use, data, latch, groundLoad: load, near, market, atFork, ready, save: () => JSON.stringify(snapshot()), restore, turn,
+        act, update, walk, use, data, latch, groundLoad: load, near, greeting, market, atFork, ready, save: () => JSON.stringify(snapshot()), restore, turn,
         setAudio(fn: typeof battle) { battle = fn },
         get buyer() { return buyer },
         get way() { return way },

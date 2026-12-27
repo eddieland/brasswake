@@ -25,13 +25,15 @@ export function ladder(carry = false) {
     }
     for (let i = 0; i < 11; i++) m.box(0, 0.33 + i * 0.374, 0, 0.096, 0.094, 1.045, 0xeebc72)
     if (carry) {
+        // A folded leather pad sits under the lower rail at the balance point.
+        m.surface = fabric.leather
+        m.box(0, 2.04, -0.515, 0.188, 0.32, 0.077, tar)
         const v = m.vertices
         for (let i = 0; i < v.length; i += 9) {
-            const d = (v[i + 1] ?? 0) - 2
-            v[i] = -0.31 + (v[i] ?? 0) - d * 0.085
-            v[i + 1] = 1.98 + (v[i + 2] ?? 0) + d * 0.11
+            const d = (v[i + 1] ?? 0) - 2.2
+            v[i + 1] = (v[i + 2] ?? 0) + 0.43
             v[i + 2] = -d
-            v[i + 8] = fabric.plank + 36 * 32
+            v[i + 8] = (v[i + 8] ?? 0) + 36 * 32
         }
     }
     return m
@@ -162,6 +164,39 @@ export function pulley() {
     m.tube([0, 2.19, -0.072], [0, 2.19, 0.072], 0.165, 0.165, gold, 8)
     for (const s of [-1, 1]) m.tube([0, 2.2, s * 0.09], [0.17, 1.97, s * 0.09], 0.038, 0.038, iron)
     m.box(0.17, 1.94, 0, 0.089, 0.095, 0.81, oak)
+    return m
+}
+
+// A cut-off cask for testing the cart lights, with a rag hung out to dry.
+export function lampStand(m: Mesh) {
+    m.at(-1, 0, 3)
+    m.surface = fabric.plank
+    m.tube([0, 0, 0], [0, 0.72, 0], 0.33, 0.375, oak, 10)
+    for (const y of [0.1, 0.56]) m.tube([0, y, 0], [0, y + 0.07, 0], 0.381, 0.386, iron, 10)
+    m.tube([0, 0.69, 0], [0, 0.77, 0], 0.44, 0.44, deal, 10)
+    m.surface = fabric.linen
+    m.box(0, 0.77, 0, 0.45, 0.024, 0.86, linen)
+    m.box(0, 0.31, 0.42, 0.42, 0.48, 0.035, linen, 1.08)
+    m.box(0, 0.37, 0.42, 0.44, 0.055, 0.043, oxide)
+    m.at()
+}
+
+export function handLamp() {
+    const m = new Mesh()
+    m.surface = fabric.metal
+    const enamel = 0x163952
+    m.tube([0, 0, 0], [0, 0.09, 0], 0.228, 0.195, gold, 8)
+    m.tube([0, 0.09, 0], [0, 0.49, 0], 0.166, 0.206, enamel, 8)
+    for (const s of [-1, 1]) {
+        for (const k of [-1, 1]) {
+            m.tube([s * 0.128, 0.08, k * 0.128], [s * 0.16, 0.51, k * 0.16], 0.023, 0.025, gold, 5)
+        }
+        m.tube([s * 0.19, 0.51, 0], [s * 0.113, 0.82, 0], 0.022, 0.022, iron, 5)
+    }
+    m.tube([-0.13, 0.82, 0], [0.13, 0.82, 0], 0.035, 0.035, oak, 6)
+    m.tube([0, 0.48, 0], [0, 0.53, 0], 0.291, 0.291, gold, 8)
+    m.tube([0, 0.53, 0], [0, 0.665, 0], 0.29, 0.082, patina, 8)
+    m.tube([0, 0.65, 0], [0, 0.70, 0], 0.099, 0.11, gold, 8)
     return m
 }
 

@@ -1,12 +1,13 @@
 import { fenLatch, pincer } from '../combat/quarry.ts'
 import type { Game } from '../life.ts'
 import type { Lights } from '../lights.ts'
+import { still } from '../menus/roll.ts'
 import { clamp, Mesh } from '../mesh.ts'
 import type { Batch, renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
 import { mushroom } from '../wild.ts'
-import { caps, floor, foot, liftAngle, posts } from './places.ts'
-import { cartLamp, firelight, house, ladder, hoist, provisions, pulley } from './timber.ts'
+import { caps, floor, foot, liftAngle, posts, shell } from './places.ts'
+import { cartLamp, handLamp, firelight, house, ladder, hoist, provisions, pulley } from './timber.ts'
 
 function put(b: Batch, x: number, y: number, z: number, tilt: number, size = 1, yaw = 0) {
     const i = b.size++ * 12
@@ -32,7 +33,8 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     const rope = gpu.upload(hoist(base))
     const trolley = gpu.upload(pulley(), 1)
     const bread = gpu.upload(provisions(base))
-    const lamps = gpu.upload(cartLamp(), posts.length)
+    const lantern = gpu.upload(handLamp(), 1)
+    const lamps = gpu.upload(cartLamp(), posts.length + 1)
     const turns = posts.map((x) => ({ x, y: world.land.height(x, -3) + 0.93 }))
     const rungs = gpu.upload(ladder(), 1)
     const load = gpu.upload(ladder(true), 1)
@@ -41,6 +43,7 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     function light(pools: Lights, t: number, day: number) {
         if (!data.open) return
         if (data.filled[0]) {
+            pools.add(view, -1, 1.08, 3, 1.5 * (1 - day))
             for (const { x, y } of turns) pools.add(view, x, y, -3.52, 1.65 * (1 - day))
         }
         const flare = 1 + 1.5 * Math.exp(-2.15 * west.lit) + 0.04 * Math.sin(t * 11)
@@ -51,6 +54,11 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     function draw(depth: boolean, player: Batch) {
         const t = state.time
         cabin()
+        if (view.visible(-1, 1, 3, 1.2)) {
+            put(lantern, -1, 0.795 + (state.people[0]?.left ?? 0), 3, 0)
+            gpu.draw(lantern, 2)
+            if (data.filled[0] && !depth) put(lamps, -1, 1.08, 3, 0, 1.15)
+        }
         // A cap between the lens and the shoulder can fill the entire phone screen.
         // Like the gate towers, it still casts a shadow when it leaves the camera pass.
         const distance = Math.hypot(view.x - state.hero.x, view.z - state.hero.z) / view.cp
@@ -64,7 +72,6 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
             gpu.draw(rope)
             if (data.filled[0] && !depth) {
                 for (const { x, y } of turns) put(lamps, x, y, -3.52, 0)
-                gpu.draw(lamps, 2)
             }
             if (data.filled[1] && state.hero.x < -35) gpu.draw(bread)
             if (west.work === 'ride' && west.progress < 0.88) {
@@ -73,6 +80,7 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
                 gpu.draw(trolley, 2)
             }
         }
+        gpu.draw(lamps, 2)
         if (data.open || west.work === 'raise') {
             if (view.visible(foot, base + 2, 0, 6)) {
                 if (!depth && data.open) gpu.draw(lights)
@@ -125,8 +133,17 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
             const approach = clamp((-hero.x - 40) / 4)
             const road = clamp((4 - Math.abs(hero.z)) / 4) * clamp((-hero.x - 38) / 3)
             const yaw = -1.57 + bend * u + (0.286 - bend) * road
-            view.orbit(hero.x, hero.y + 1.38 + approach * 0.53, hero.z, yaw,
-                0.22 - approach * 0.11, 6.6 + u * 2.5)
+            // On the straight we can see the hands in profile and the latch across
+            // the road. Ease back behind the shoulder before the turn to the lodge.
+            const pass = state.pack.shoulder && !still.matches ? clamp((7 - Math.abs(hero.x - shell)) / 5.8) : 0
+            const side = pass * pass * (3 - 2 * pass)
+            const angle = west.way === 'trail' ? -3.45 : -0.08
+            const range = 6.6 + u * 2.5
+            // Fit both tips on a phone. The wider orbit also has to clear the ore bank.
+            const across = Math.max(4.75, 5.3 * view.f / view.width)
+            const lower = 0.14 * clamp((6.8 - across) / 2.05)
+            view.orbit(hero.x, hero.y + 1.38 + approach * 0.53, hero.z, yaw + (angle - yaw) * side,
+                0.22 - approach * 0.11 - lower * side, range + (across - range) * side)
         } else if (west.fight) {
             view.orbit((hero.x + latch.x) * 0.5, hero.y + 0.7, 0, -0.48, 0.21, view.width < 600 ? 12.6 : 8.4)
         } else if (west.work === 'raise' || (data.open && west.lit < 4 && west.near(foot, 0) && !west.work)) {

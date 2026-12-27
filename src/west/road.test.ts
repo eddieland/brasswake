@@ -238,3 +238,33 @@ test('The traveler returns tomorrow to find one grounded load. The horn does not
     assert.deepEqual(next.west.data.purses, [5, 6])
     assert.deepEqual(next.west.data.filled, [true, false])
 })
+
+test('Nell and the lantern both bring the walker to the same conversation', () => {
+    for (const lamp of [false, true]) {
+        const { state, frames, road, world, west, settle } = visit()
+        const nell = state.people[0]
+        assert.ok(nell && west.greeting())
+        const low = nell.left
+        frames(19)
+        assert.ok(nell.left > low + 0.3)
+        road.use(lamp ? world.lantern : nell.target)
+        settle()
+        assert.ok(west.data.met && !west.greeting())
+        assert.equal(west.buyer, 0)
+        assert.ok(west.near(nell.target.x, nell.target.z, 1.8))
+    }
+})
+
+test('The first loaded steps sound on the slower beat as soon as the carrier leaves the jig', () => {
+    const { state, choose, west, frames } = visit()
+    choose('talk', 'tree', 'jig')
+    let steps = 0
+    state.sound = (name) => {
+        if (name === 'step') steps++
+    }
+    west.act('lodge')
+    frames(1)
+    steps = 0
+    frames(24)
+    assert.equal(steps, 4)
+})

@@ -11,8 +11,10 @@
 - Bellwick remembers this browser’s bag, journey, unfinished work, orders and installed ladder. Time away earns no
   progress. Crossing back into Bellwick secures loose finds. A fall costs loose finds and shoulder freight. A ladder
   set down on the road stays there.
-- Carry the ladder along the [west road](west-road.jpg) one step per tick with one hand free. A Pure can follow the
-  two echoes past the latch. Once the [ladder stands](west-lodge.jpg), the roof and cart rope are open for good.
+- In Bellwick, tapping [Nell or her lantern](nell.jpg) starts the same conversation.
+- Carry the ladder along the [west road](west-road.jpg) one step per tick. The front hand can leave the rail to fight.
+  A Pure can follow the two echoes past the latch. Once the [ladder stands](west-lodge.jpg), the roof and cart rope
+  are open for good.
 - The new watch needs fuel and the night carts need light. Pell pays six for two local logs. Nell pays nine for
   a roof wick or her whole fourteen for one twisted on the double ring. Each household takes one delivery.
 - Take the north gate to meet Brinehand, Sievewing and Ninth Toll. Each offers a loaned kit and a trophy. The road

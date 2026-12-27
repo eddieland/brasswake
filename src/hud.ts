@@ -493,26 +493,28 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
     function speech(t: number) {
         let n = 0
         const max = w < 600 ? 2 : 3
+        const greeting = play.west.greeting()
+        const end = play.west.buyer >= 0 ? 0 : greeting ? 2 : state.count
         v.project(hero.x, hero.y + 1.54, hero.z)
         const center = v.sy,
             clearance = v.f / v.depth
-        for (let i = 0; i < state.count; i++) {
+        for (let i = greeting ? 1 : 0; i < end; i++) {
             const p = state.people[i]
             if (!p) {
                 continue
             }
             const a = p.target
-            const hover = p.speech > t
+            const hover = p.speech > t || greeting
             const turn = Math.floor(t / 3.6)
             if (!hover && (n >= max || (i + turn * 7) % 11 !== 1)) {
                 continue
             }
-            if (!v.project(a.x, a.y + (p.hat === 1 ? 2.59 : 2.29), a.z) || v.depth > 26 || v.depth < 2) {
+            if (!v.project(a.x, a.y + (p.hat === 1 ? 2.59 : greeting ? 2.49 : 2.29), a.z) || v.depth > 26 || v.depth < 2) {
                 continue
             }
             const x = v.sx,
                 y = v.sy
-            if (x < p.line.length * 6 || x > w - p.line.length * 6 || y < top + 102 || y > bottom - 23) {
+            if ((!greeting && (x < p.line.length * 6 || x > w - p.line.length * 6)) || y < top + 102 || y > bottom - 23) {
                 continue
             }
             if (
@@ -532,7 +534,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 said[n] = p.line
                 xs[n] = x
                 ys[n++] = y
-                label(c, p.line, x, y)
+                label(c, p.line, x, y, undefined, greeting)
             }
         }
         state.hits.draw(c, v, t)
@@ -577,7 +579,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
                 }
             }
         }
-        gateSign.hidden = state.flight || (play.west.data.met && !play.west.data.open) || state.walking || ui.menu || ui.open !== -1 ||
+        gateSign.hidden = state.flight || play.west.greeting() || (play.west.data.met && !play.west.data.open) || state.walking || ui.menu || ui.open !== -1 ||
             state.area !== 0 || hero.z < -15 || Math.abs(hero.x) > 10 || !v.project(0, 7.7, -19) ||
             v.sx < 115 || v.sx > w - 115 || v.sy < 64 || v.sy > h - 160
         if (!gateSign.hidden) {

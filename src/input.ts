@@ -114,7 +114,7 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         }
     }
     function zoom(delta: number) {
-        state.distance = clamp(state.distance * delta, 4.7, 44)
+        state.distance = clamp(state.distance * delta, state.pack.shoulder ? 3.7 : 4.7, 44)
     }
     function separation() {
         const [a, b] = fingers.values()

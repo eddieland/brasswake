@@ -66,7 +66,7 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
             key.setAttribute('aria-label', label)
         }
         key.hidden = false
-        key.classList.toggle('bw-primary', used === 0 && !west.fight && !west.way)
+        key.classList.toggle('bw-primary', used === 0 && !west.fight && !west.way && (action !== 'talk' || !first))
         if (west.fight) {
             const pressed = String(west.order === action)
             if (key.getAttribute('aria-pressed') !== pressed) key.setAttribute('aria-pressed', pressed)
@@ -204,7 +204,7 @@ export function westPanel(game: Game, ui: Input, unlock: () => void) {
         }
         if (!data.met || !west.market() && state.hero.x > -8) {
             option('talk', west.market() ? 'Talk to Nell · West road' : 'Nell at the market', 'talk')
-            if (first && !data.met) return ['', 'You’re in the red cape. Tap the ground to walk.']
+            if (first && !data.met) return ['', 'Red cape’s yours. Tap someone to talk.']
             return []
         }
         if (buyer === 1 && !data.open) {

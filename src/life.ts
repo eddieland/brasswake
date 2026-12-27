@@ -163,10 +163,10 @@ export function act(person: Resident, i: number, t: number, call: number, world:
     const n = person.role
     const station = person.job
     if (i === 0 || i === 1) {
-        x = i === 0 ? -2 : 2
-        z = 1
-        person.angle = i === 0 ? 0.68 : -0.68
-        person.activity = i === 0 ? 'Binding' : 'Stacking firewood'
+        x = i === 0 ? -1.53 : 1.48
+        z = i === 0 ? 2.64 : 1.71
+        person.angle = i === 0 ? 0.975 : -1.18
+        person.activity = i === 0 ? 'Checking the wick' : 'Stacking firewood'
     } else if (n >= 0) {
         const row = Math.floor(i / 6)
         if (n === 0 || n === 1) {
@@ -178,8 +178,11 @@ export function act(person: Resident, i: number, t: number, call: number, world:
         } else if (n === 2) {
             walk = 1
             z = Math.abs(((beat + row * 5) % 30) - 15) - 10
-            x = 1 + person.u
-            person.angle = (beat + row * 5) % 30 >= 15 ? 0 : Math.PI
+            // Turn behind Pell and pass the fire on the stall side.
+            const bend = clamp((z + 2.8) / 3)
+            x = 1 + person.u + 3.2 * bend
+            const angle = bend > 0 && bend < 1 ? 0.82 : 0
+            person.angle = angle + ((beat + row * 5) % 30 >= 15 ? 0 : Math.PI)
             person.activity = 'Running errands'
         } else if (n === 3) {
             x = row < 3 ? -5 : 5
@@ -234,7 +237,10 @@ export function act(person: Resident, i: number, t: number, call: number, world:
         const q = path[j + 1] ?? p
         x = east(p) + (east(q) - east(p)) * (d - j)
         z = south(p) + (south(q) - south(p)) * (d - j)
-        const gap = Math.max(Math.abs(x + 4) - 1, Math.abs(z - 7))
+        const gap = Math.min(
+            Math.max(Math.abs(x + 4) - 1, Math.abs(z - 7)),
+            Math.max(Math.abs(x) - 3, Math.abs(z - 4) - 3),
+        )
         const scatter = Math.min(clamp((17 - d) * 0.61, 1.38, 6.3), 2 * Math.max(0, gap - 0.86))
         x += person.u * scatter
         z += person.v * scatter
@@ -315,9 +321,9 @@ function town(world: World, query: URLSearchParams) {
         hero,
         time: 0,
         angle: Math.PI - spawn.yaw,
-        yaw: spawn.yaw,
-        pitch: spawn.id === 'town' ? 0.175 : spawn.id === 'frost' ? 0 : 0.345,
-        distance: spawn.id === 'town' ? 11.8 : spawn.id === 'frost' ? 17 : 14,
+        yaw: spawn.id === 'town' ? 0.11 : spawn.yaw,
+        pitch: spawn.id === 'town' ? 0.14 : spawn.id === 'frost' ? 0 : 0.345,
+        distance: spawn.id === 'town' ? 6.2 : spawn.id === 'frost' ? 17 : 14,
         altitude: 0,
         flight: !(query.has('skip') || query.has('region')),
         count: clamp(Number(query.get('people') || 1200) || 1, 1, limit),
@@ -489,7 +495,8 @@ function town(world: World, query: URLSearchParams) {
             walk(o.x, o.z, o)
         }
     }
-    // Stationary figures reserve a tile in identity order. Runners may pass through on the tick.
+    // Leave Nell and Pell at their work. The rest of town settles around the
+    // lamplighter's space in identity order. Runners may pass through on the tick.
     const occupied = new Uint8Array(land.blocked.length)
     const offsets: number[] = []
     for (let i = 0; i <= 28; i++) {
@@ -568,19 +575,20 @@ function town(world: World, query: URLSearchParams) {
             state.tool = 0
         }
         state.walking = route.length > 0
-        if (Math.floor(beat * cadence) > state.lastStep) {
+        if (Math.floor(beat * cadence) !== state.lastStep) {
             state.lastStep = Math.floor(beat * cadence)
             if (state.walking) {
                 state.sound('step')
             }
         }
-        state.step = state.walking ? (pack.shoulder ? 0.54 : 0.73) * Math.sin(beat * Math.PI * cadence) : 0
+        state.step = state.walking ? (pack.shoulder ? 0.445 : 0.73) * Math.sin(beat * Math.PI * cadence) : 0
         const area = region(hero.x, hero.z)
         if (area === 0 && state.area !== 0) pack.loose.fill(0)
         state.area = area
         hero.y = land.height(hero.x, hero.z) + state.altitude
         occupied.set(land.blocked)
         occupied[index(hero.x, hero.z)] = 1
+        for (let z = 1; z <= 7; z++) occupied.fill(1, index(-2, z), index(4, z))
         for (let i = 0; i < state.count; i++) {
             const person = state.people[i]
             if (!person) {
@@ -588,7 +596,7 @@ function town(world: World, query: URLSearchParams) {
             }
             act(person, i, t, state.call, world)
             const a = person.target
-            if (!person.moving) {
+            if (i >= 2 && !person.moving) {
                 settle(a)
                 a.y = land.height(a.x, a.z)
                 if (person.role < 0 && person.tool) {
