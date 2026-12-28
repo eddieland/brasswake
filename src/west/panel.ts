@@ -240,7 +240,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             option('style', 'Change weapon')
             option('build', data.build + ' · ' + west.bells + (west.bells === 1 ? ' bell' : ' bells'))
             if (pastLatch) return ['Fen latch', 'Your ladder is beyond the latch. Choose a way around.']
-            const bells = west.bells === 2 ? 'Both bells ring on their own to open the shortcut. ' : ''
+            const bells = west.bells === 2 ? 'Choose Follow echoes. Both bells ring for you. ' : ''
             return ['Fen latch', shoulder ? bells + 'Fall in a fight and lose the ladder.' : 'The shell opens on a small claw. Back away from the big one.']
         }
         if (data.ground) {
