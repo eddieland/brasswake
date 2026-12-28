@@ -52,13 +52,15 @@ export function keeperTalk(game: Game, option: Option) {
                 roof()
                 return [name, 'Set supper out. I’ll light the window so they know.']
             }
-            const bid = (bag[coins] ?? 0) < basket && !data.filled[0] && offer(0, bag)
+            const needsWickMoney = (bag[coins] ?? 0) < basket && !data.filled[0]
+            const bid = needsWickMoney && offer(0, bag)
             if (bid) option('talk', 'Take ' + bid.label + ' to Nell · ' + bid.price + 'c', 'talk')
             river()
             if (!bid) option('baker', 'Pell’s two rolls · ' + basket + 'c', 'roll')
             roof()
-            return [name, bid ? 'That wick would pay for two rolls from Pell. Or four bream for the pot?' :
-                'Feel that warmth! Four bream for the pot, or two rolls from Pell?']
+            if (bid) return [name, 'That wick would pay for two rolls from Pell. Or four bream for the pot?']
+            if (needsWickMoney) return [name, 'Nell wants a wick from our roof. Even a plain one pays for Pell’s rolls. Or four bream for the pot?']
+            return [name, 'Feel that warmth! Four bream for the pot, or two rolls from Pell?']
         }
         if (inn.stage === 2) {
             const bell = !data.ground && supplied('balance', inn, pack)

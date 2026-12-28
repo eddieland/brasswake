@@ -210,7 +210,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 if (bag[braid]) return ['Braided wick', data.filled[0] ? 'Ready for Mira’s peat.' : 'Mira can burn it. Nell pays ' + twisted.price + 'c.']
                 if (bag[wick]) return ['Plain wick', data.filled[0] ? 'Too loose for peat. Twist on the double ring.' :
                     'Too loose for peat. Nell pays ' + plain.price + 'c.']
-                return ['Wick for Mira', 'Twist on the double ring.']
+                return ['Wick for Mira', 'On the double ring, press “Twist now”.']
             }
             if (fuel) return ['By the stove', 'Cold bricks. An empty grate.']
             if (data.resting) return ['By the stove', data.filled[1] ? 'Pell’s left two warm loaves for the watch.' : 'Hot bricks. Dry boots. A place out of the rain.']
@@ -240,7 +240,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             option('style', 'Change weapon')
             option('build', data.build + ' · ' + west.bells + (west.bells === 1 ? ' bell' : ' bells'))
             if (pastLatch) return ['Fen latch', 'Your ladder is beyond the latch. Choose a way around.']
-            const bells = west.bells === 2 ? 'Two bells open a shortcut. ' : ''
+            const bells = west.bells === 2 ? 'Both bells ring on their own to open the shortcut. ' : ''
             return ['Fen latch', shoulder ? bells + 'Fall in a fight and lose the ladder.' : 'The shell opens on a small claw. Back away from the big one.']
         }
         if (data.ground) {
