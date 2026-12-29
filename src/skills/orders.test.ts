@@ -104,13 +104,13 @@ test('Same 300 towns for thirty days under four price and spending choices', () 
             'total, top 30, blocked, missed, hungry, road losses', sum(towns.map(r => r.coins)),
             sum(richest.map(r => r.coins)), sum(towns.map(r => r.blocked)), sum(towns.map(r => r.missed)),
             sum(towns.map(r => r.hungry)), sum(towns.map(r => r.failures)))
-        if (trial === 'road' || trial === 'orders') {
+        if (trial !== 'unlit') {
             const names = Object.keys(towns[0]!.book) as (keyof ReturnType<typeof accounts>)[]
             for (const name of names) {
                 console.log(trial, name, sum(towns.map(m => m.book[name].made)), towns.filter(m => !m.book[name].made).length)
             }
         }
-        if (trial !== 'orders') continue
+        if (trial !== 'orders' && trial !== 'fares') continue
         const reports = towns.map(m => m.orders!)
         assert.ok(reports.some(r => r.train.round > 1))
         console.log('Returns posted, claimed, empty, paid', ...(['posted', 'claimed', 'empty', 'paid'] as const)
