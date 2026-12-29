@@ -51,7 +51,7 @@ test('Prepare the actual game before constructing roadside objects', () => {
 
 test('Bad visits and time bounds fail before changing the game', () => {
     for (const bad of [
-        { typo: true }, { seed: -1 }, { seed: 2 ** 32 }, { hour: 24 }, { hour: NaN }, { weather: 'fog' },
+        { quality: 'Top' }, { typo: true }, { seed: -1 }, { seed: 2 ** 32 }, { hour: 24 }, { hour: NaN }, { weather: 'fog' },
         { weather: 'snow' }, { place: [2, -111] }, { place: 'nowhere' }, { place: 'roof' }, { people: 0 },
         { done: ['led', 'driven'] }, { done: ['missing'] }, { bag: { Log: 9 } }, { bag: { Apple: -1 } },
         { bag: { Key: 1 } }, { bag: { 'Cap truffle': 1 } }, { creature: 'sow' }, { stage: 2 },

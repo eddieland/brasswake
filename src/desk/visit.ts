@@ -2,6 +2,7 @@ import { finishes, sites, sow } from '../beasts/road.ts'
 import { well } from '../beasts/well.ts'
 import { index, places, region } from '../land.ts'
 import type { Game } from '../life.ts'
+import { levels } from '../quality.ts'
 import { limit } from '../life.ts'
 import { bush, cargo, itemNames, truffle } from '../west/cargo.ts'
 import { foot, fork } from '../west/places.ts'
@@ -43,7 +44,7 @@ export const schema = {
         done: ['met', 'cleared', 'lamp', 'stove', 'supper', 'lodge', 'nell', 'pell', 'mended', 'led',
             'driven', 'baked', 'water', 'fitted'],
         bag: itemNames.slice(4), creature: [...sites.map(s => s.name), 'Fen latch'], stage: '1, 2 or 3 at the Well',
-        flight: 'boolean', shoulder: 'boolean',
+        flight: 'boolean', shoulder: 'boolean', quality: levels,
     } satisfies Record<keyof Visit, unknown>,
 }
 
@@ -59,6 +60,7 @@ export interface Visit {
     stage?: number
     flight?: boolean
     shoulder?: boolean
+    quality?: string
 }
 
 function requireVisit(condition: unknown, message: string): asserts condition {
@@ -118,6 +120,10 @@ export function plan(spec: Visit) {
     requireVisit(place !== 'roof' || (lamp && !shoulder), 'the roof needs an installed ladder and empty shoulder')
     requireVisit(!shoulder || !lamp || inn === 2, 'a bar can only be carried after supper and before the door')
     const query = new URLSearchParams({ desk: '', people: String(people), visit: JSON.stringify(spec) })
+    if (spec.quality !== undefined) {
+        requireVisit(levels.includes(spec.quality), 'quality must be Low, Medium or High')
+        query.set('quality', spec.quality.toLowerCase())
+    }
     if (!flight) query.set('region', area?.id ?? 'town')
     if (site) query.set('boss', site.id)
     return { query, seed, x, z, hour, weather, pack, shoulder, inn, lamp, cap, flow, east: east[0] ?? 'ruts', has }

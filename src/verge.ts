@@ -1,4 +1,4 @@
-import { index, region } from './land.ts'
+import { ashBed, index, region } from './land.ts'
 import type { Land } from './land.ts'
 import { Mesh, dice, shade } from './mesh.ts'
 import type { Batch, View } from './renderer.ts'
@@ -47,7 +47,7 @@ export function verge(land: Land, view: View, leaves: Batch, rocks: Batch) {
                 z = j + ((seed >> 14) & 255) / 256 - 0.5
             const a = Math.abs(x),
                 b = Math.abs(z)
-            if (a + b < 10.8 || Math.min(a, b) < 1.94) {
+            if (a + b < 10.8 || Math.min(a, b) < 1.94 || ashBed(x, z)) {
                 continue
             }
             const area = region(x, z)

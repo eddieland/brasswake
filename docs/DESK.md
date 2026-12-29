@@ -4,7 +4,7 @@ Open `/?desk` for the flight or `/?desk&skip` for the square. Wait for `window.b
 in a fresh frame and leave the player’s storage alone. Use `look()` for blind play. Only `inspect()` and
 `save()` expose private state. See `brasswake.inspect().schema.visit` for names, items and milestones.
 While paused, `visit`, `load`, `press`, `walk`, `step` and `until` each draw one final frame for browser screenshots.
-Use `/?desk&defer` for batches that only draw on `shot()`. The shell already does this.
+Use `/?desk&defer` to omit these automatic draws. The shell already does this.
 
 ### Five examples
 
@@ -35,6 +35,16 @@ without drawing to recover private state. Use `visit` to change the setup. Stage
 The shell uses installed Chromium (`CHROME` overrides it), Node 26 and Vite. Files land in `desk-out/`
 (`DESK_OUT` overrides it). Open `index.html` after a batch. Compare [ten scenes](desk/ten.jpg).
 Run `npm run check:desk` for the browser tests and `node desk/proof.mjs` for the [Well and Rutsow](desk/README.md).
+
+**Frames.** Pass `quality: 'Low'`, `'Medium'` or `'High'` to `visit` to hold a tier. In either drawing mode,
+`sample({ms:17})` pauses live play, advances the usual clock, draws once and returns the renderer’s counts
+and elapsed CPU time in milliseconds. `calls` and `triangles` include the shadow pass. `shadowCalls`
+and `shadowTriangles` give its share. For real intervals use `resume((frame, interval) => …)`.
+The callback receives the same counters and the unclamped time between animation callbacks in ms.
+CPU time includes updating the desk’s visible words and submitting the frame. It cannot tell when the GPU finishes.
+
+After `npm run build`, run `node desk/cinder.mjs` for the [four readers at Cinder Scar](CINDER.md).
+Run `node desk/cinder-frames.mjs` to count submissions with draws suppressed or add `--live` for rendered intervals.
 
 **Clocks.** The desk advances the mixer silently at 24 kHz with captions. It owns long presses, focus callbacks,
 panel animations and transitions. Wall time still drives live frame requests, browser painting, font loading,

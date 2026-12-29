@@ -24,12 +24,18 @@ async function open() {
         cancelAnimationFrame(animation)
         animation = previous = 0
     }
-    function resume() {
+    function resume(report?: (frame: ReturnType<Session['sample']>, interval: number) => void) {
         if (animation) return
         function run(t: number) {
-            if (previous && !document.hidden) game.frame(Math.min(250, Math.round(t - previous)))
+            const interval = t - previous
+            const live = previous && !document.hidden
             previous = t
             animation = requestAnimationFrame(run)
+            if (live) {
+                const ms = Math.min(250, Math.round(interval))
+                if (report) report(game.sample({ ms }), interval)
+                else game.frame(ms)
+            }
         }
         animation = requestAnimationFrame(run)
     }
@@ -100,6 +106,7 @@ async function open() {
     }
     const desk = {
         pause, resume, visit, load,
+        sample(duration: Parameters<Session['sample']>[0]) { pause(); return game.sample(duration) },
         step(...args: Parameters<Session['step']>) { pause(); command(() => game.step(...args)) },
         until(...args: Parameters<Session['until']>) { pause(); return command(() => game.until(...args)) },
         press(name: string) { command(() => game.press(name)) },

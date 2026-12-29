@@ -5,7 +5,7 @@ import { figure, fragments, pose, tools } from './actors.ts'
 import { playerBody } from './bodies.ts'
 import { roadNotes, roadside } from './beasts/field.ts'
 import { panel } from './beasts/panel.ts'
-import { sow } from './beasts/road.ts'
+import { seam, sow } from './beasts/road.ts'
 import { carter } from './beasts/east.ts'
 import { models } from './beasts/render.ts'
 import { Contacts } from './contact.ts'
@@ -220,6 +220,12 @@ function passing(observer: Thing, yaw: number) {
     const angle = Math.atan2(target.x - observer.x, target.z - observer.z) - yaw
     return Math.sin(angle) * clamp(0.64 + Math.cos(angle)) * clamp((16 - best) * 0.1)
 }
+// The narrow strip below the vents packs passing miners against one another.
+// Keep the six watchers and occasional passers-by in the fight view.
+function ashCrowd(i: number) {
+    return i >= 42 && i % 13 !== 0
+}
+let omit: typeof ashCrowd | undefined
 function animate(t: number, swing: number, dt: number) {
     rig.count = 0
     const scan = t >= nextLook
@@ -272,6 +278,7 @@ function animate(t: number, swing: number, dt: number) {
     beasts.animate(rig, t)
     const radius = rigRadius(quality.level)
     for (let i = 0; i < state.count; i++) {
+        if (omit?.(i)) continue
         const a = state.people[i]
         if (!a) {
             continue
@@ -374,6 +381,8 @@ function present(t: number, dt: number, draw: boolean, elapsedMs = 0, words?: st
     const phase = ((t + state.shift) * Math.PI) / 90
     const day = clamp(0.48 + Math.cos(phase) * 0.78)
     if (desk) chips.size = dust.size = sparks.size = 0
+    const focusSite = play.focus?.site
+    omit = focusSite && seam.some(site => site === focusSite) ? ashCrowd : undefined
     animate(t, Math.sin((t * Math.PI) / beatSec), dt)
     if (draw) {
         gpu.uploadRig(rig)
@@ -410,7 +419,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         gpu.illuminate(lights, state.area === 1 ? 0 : state.weather, level)
     }
     if (!depth && level > 0) {
-        field.update(world, state)
+        field.update(world, state, omit)
         beasts.contacts(field)
         gpu.occlusion(field)
     }
@@ -520,6 +529,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     const focusY = view.sy
     const focusDepth = view.depth
     for (let i = 0; i < state.count; i++) {
+        if (omit?.(i)) continue
         const a = state.people[i]
         if (!a) {
             continue
@@ -613,4 +623,5 @@ if (poseName === 'quiet') {
 
 if (!desk) requestAnimationFrame(frame)
 
+export const counts = gpu.counts
 export { canvas, ink, input, play, present, quality, resize, song, update, view, world }

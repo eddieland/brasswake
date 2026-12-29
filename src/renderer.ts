@@ -301,7 +301,9 @@ export function renderer(canvas: HTMLCanvasElement, view: View) {
             const x = Math.floor(((vertices[a * 9] ?? 0) + 72) / 16)
             const z = Math.floor(((vertices[a * 9 + 2] ?? 0) + 72) / 16)
             const sky = vertices[a * 9 + 6] === 3 || vertices[a * 9 + 6] === 10
-            const bin = bins[x < 0 || x >= 9 || z < 0 || z >= 9 || sky ? 81 : z * 9 + x]
+            // Fold the strip back on itself at the end of a column. Adjacent runs
+            // through the gate share a draw without submitting any hidden sectors.
+            const bin = bins[x < 0 || x >= 9 || z < 0 || z >= 9 || sky ? 81 : x * 9 + (x % 2 ? 8 - z : z)]
             if (bin) {
                 bin.faces.push(a, indices[i + 1] ?? 0, indices[i + 2] ?? 0)
             }

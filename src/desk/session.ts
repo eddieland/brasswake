@@ -159,6 +159,11 @@ export function session(page: Page, initial: Replay) {
     return {
         step(amount: Duration) { advance(milliseconds(amount)) },
         frame(ms: number) { advance(ms, true) },
+        sample(duration: Duration) {
+            const start = performance.now()
+            advance(milliseconds(duration), true)
+            return { ...page.counts, ms: performance.now() - start }
+        },
         look: visible, press: tap, walk: go, until,
         save(): Snapshot { return plain(checkpoint()) },
         inspect() {

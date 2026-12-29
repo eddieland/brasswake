@@ -27,7 +27,7 @@ export class Contacts {
             }
         }
     }
-    update(world: World, state: Game['state']) {
+    update(world: World, state: Game['state'], omit?: (i: number) => boolean) {
         this.x = Math.round(state.hero.x) - 16
         this.z = Math.round(state.hero.z) - 16
         this.pixels.fill(0)
@@ -58,6 +58,7 @@ export class Contacts {
             this.stamp(tree.x, tree.z, 0.2, 0.2, tree.until > state.time ? 0.36 : 0.82, 149)
         }
         for (let i = -1; i < state.count; i++) {
+            if (omit?.(i)) continue
             const person = i < 0 ? state : state.people[i]
             const p = i < 0 ? state.hero : state.people[i]?.target
             if (!person || !p || Math.abs(p.x - this.x - 16) > 16 || Math.abs(p.z - this.z - 16) > 16) {
