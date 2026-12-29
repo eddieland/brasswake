@@ -25,6 +25,8 @@
   with red caps. Pell will trade a roll for what she dug up.
 - North of the sun needles in Ochre Reach, read the low gauge to turn [The Uphill Well](UPHILL-WELL.md) backwards.
   Bring the axle bush to Bellwick for the town well.
+- On the [ash road](CINDER.md), Pinlouse marks your boots and Skeinling teaches the return. Bind Mother Purl
+  on the same stone or break three threads to free her. [Retry stays put](FIGHT-EXITS.md) after a fall.
 - Use the dyer’s roll, the price on Sell and the forecast after the queued move. Keep the cut-cloth figures. Sound
   follows the resolver. A silent player still gets visual tells.
 

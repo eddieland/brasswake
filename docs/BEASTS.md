@@ -1,5 +1,8 @@
 # The north road
 
+For the three stops on the far bank, see [the seam at Cinder Scar](CINDER.md). All road fights share
+[the exit and retry controls](FIGHT-EXITS.md).
+
 Run `npm run dev` and open `/`. In Bellwick the **North road · Giant ape** sign starts the walk through the arch.
 You can also walk there yourself. The map lists all three stops. Approaching Brinehand brings up his story, the salt
 bell you can win and a choice. **Fight** borrows a kit and automatically swings when ready. Tap the kit or weapon to
