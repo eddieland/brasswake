@@ -1,6 +1,6 @@
 import { baseDamage, distance, flareCharge, maxDamage, readyRolls, rollHealth } from '../combat/bout.ts'
 import type { Order } from '../combat/bout.ts'
-import { bird, kits, shelteredSalt } from './road.ts'
+import { bird, kits, purl, shelteredSalt } from './road.ts'
 import type { Contest } from './road.ts'
 
 export function orderAvailable(g: Contest, order: Order) {
@@ -37,11 +37,56 @@ function cue(order: Order, text: string) {
     return { order, text }
 }
 
-export function guidance(g: Contest) {
+// Take the short way back unless the player has stretched a full
+// three stones. Read the same automatic step shown under the score.
+function threadCue(g: Contest, mark: number, bow: boolean) {
+    const { left, right, move } = g
+    const n = right.due - g.tick
+    const next = g.projectedTile('wait')
+    const here = left.tile
+    const span = Math.abs(here - mark)
+    const canSnap = g.site === purl
+    if (move === 'pull') {
+        if (here === mark) return cue('wait', 'Stay on the stitch to bind')
+        if (canSnap && span >= 3) {
+            if (Math.abs(next - mark) >= 3) return cue('wait', 'Stay three away to snap')
+            if (here > 0) return cue('back', 'Back · stay three away to snap')
+            if (bow) return cue('Bow', 'Bow holds the edge for a snap')
+            if (n === 2) return cue('wait', 'Auto steps in · Back next tick')
+            if (n === 1) return cue('wait', 'No room · save the edge for last')
+        }
+        if (span > n) {
+            if (canSnap && mark >= 3) return cue('back', 'Back · stretch three to snap')
+            if (canSnap && mark <= 1) return cue('close', 'Close · stretch three to snap')
+            return cue('wait', 'Too late · turn back after the pin')
+        }
+        return here < mark ? cue('close', 'Close · return to the stitch') : cue('back', 'Back · return to the stitch')
+    }
+    const width = move === 'fork' ? 2 : 1
+    if (n === 2 && width === 1 && next === mark) return cue('wait', 'Wait · leave the mark next tick')
+    if (Math.abs(next - mark) >= width) {
+        return cue('wait', next === here ? 'Clear of the needle' : 'Auto steps clear')
+    }
+    const out = here === mark ? mark <= 2 : here > mark
+    if (width > n + span || (out ? right.tile - 1 - mark : mark) < width) {
+        return cue('wait', 'Fork needs two steps on one side')
+    }
+    if (!out && !here) {
+        return bow ? cue('Bow', 'Bow · stay clear at the edge') : cue('wait', 'No room · save the edge for last')
+    }
+    if (out) return cue('close', width > span + 1 ? 'Close now · Close again next tick' : 'Close · clear the mark')
+    return cue('back', width > span + 1 ? 'Back now · Back again next tick' : 'Back · clear the mark')
+}
+
+export function guidance(g: Contest, bow = true) {
     const { left, right, move } = g
     const n = right.due - g.tick
     const gap = distance(left, right)
     const after = g.site === bird ? g.projectedGap('wait') : 0
+    if (g.thread?.mark !== undefined) return threadCue(g, g.thread.mark, bow)
+    if (g.thread && left.hp <= left.max - rollHealth && orderAvailable(g, 'eat')) {
+        return cue('eat', 'Eat now · recover 8 health')
+    }
     if (move === 'dig') {
         if (g.open && g.drive && !g.pressed) return cue('close', 'Close now · drive her off the road')
         if (n === 1 && g.projectedGap('wait') === 1) return cue('back', 'Back now · clear her tusks')
@@ -117,6 +162,16 @@ export function fallLesson(g: Contest, order: Order, paid: number) {
             ? 'Try the level 40 mail loan at the offer.'
             : `Try ${left.home === 'Blade' ? 'Bow' : 'Blade'} at the offer.`
     switch (move) {
+        case 'pin':
+            return order === 'answer' && g.canAnswer
+                ? 'Answer struck before the needle, but you stayed on the mark.'
+                : 'Step off the mark before the needle lands. Watch your automatic step.'
+        case 'fork':
+            return 'Two needles reach the next stone too. Step twice in the same direction.'
+        case 'pull':
+            return g.site === purl
+                ? 'The thread caught you short. Return to the stitch or stretch three stones away.'
+                : 'Step back onto the stitch before the silk pulls tight.'
         case 'dig':
             return order === 'close'
                 ? 'You stepped into her lifting tusks instead of backing clear.'

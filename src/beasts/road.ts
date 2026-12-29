@@ -1,7 +1,11 @@
+import { seam, sewing } from './thread.ts'
+import type { Needle } from './thread.ts'
 import { mechanism, well } from './well.ts'
 import type { Job, Stage } from './well.ts'
 import { distance, exchange, fighter, spendRoll } from '../combat/bout.ts'
 import type { Order, Style, Stroke } from '../combat/bout.ts'
+
+export { seam, pinlouse, skeinling, purl, threadGoal } from './thread.ts'
 
 // These three prizes are consecutive in existing satchels. Rutsow’s goes after the hearth roll.
 export const encounters = [
@@ -57,7 +61,7 @@ export const sow = {
     note: 'That detour costs me a wheel a week.',
     prize: 'Cap truffle',
 } as const
-export const sites = [...encounters, sow, well] as const
+export const sites = [...encounters, sow, well, ...seam] as const
 export type Site = (typeof sites)[number]
 export const [gate, bird, shrine] = encounters
 
@@ -83,7 +87,7 @@ export const moves = {
     vow: { reach: 7, low: 17, spread: 5, speed: 5 },
     toll: { reach: 7, low: 17, spread: 5, speed: 5 },
 } satisfies Record<string, Stroke>
-export type Move = keyof typeof moves | Job
+export type Move = keyof typeof moves | Job | Needle
 export const shelteredSalt = 9
 const light = { ...moves.sweep, low: 1, spread: 4 }
 type Attack = keyof typeof moves
@@ -98,6 +102,8 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     right.due = 4
     const match = exchange(left, right, seed)
     const wheel = site === well ? mechanism(match, seed, checkpoint) : undefined
+    const tailor = seam.find((s) => s === site)
+    const thread = tailor && sewing(tailor, match, seed)
     // Pick a shoulder without advancing the four combat draws. Same rolls keeps the opening.
     let count = seed & 0x20000000 ? 2 : 0
     let move: Attack = site === sow ? 'dig' : site === bird ? 'fan' : site === shrine ? 'toll' : count ? 'scoop' : 'sweep'
@@ -111,7 +117,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     let pushes = 0
     let pressed = false
     function setStroke() {
-        if (wheel) return
+        if (wheel || thread) return
         if (move === 'charge' && bank !== undefined) {
             if (right.stroke?.bank !== bank) right.stroke = { ...moves.charge, bank }
             return
@@ -120,7 +126,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     }
     setStroke()
     function pursuit(): Order {
-        if (wheel) return 'wait'
+        if (wheel || thread) return 'wait'
         if (site === sow) {
             // Three ticks nose down, then pull out and make another run.
             if (match.tick < right.openUntil) return 'wait'
@@ -154,7 +160,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
     }
     function step(order: Order) {
         queued = undefined
-        const incoming = wheel?.stroke.job ?? move
+        const incoming = thread?.move ?? wheel?.stroke.job ?? move
         const bell = right.stroke === light
         const beats = right.due - match.tick
         const payment = left.food > 0 && order === 'eat' && move === 'toll' && beats === 1
@@ -185,9 +191,10 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
         let burst = false
         let turn = false
         let intervention = false
+        const stitch = thread?.resolve(result)
         if (wheel) {
             wheel.resolve(result)
-        } else if (b.attempt || payment || kept) {
+        } else if (!thread && (b.attempt || payment || kept)) {
             if (payment || kept) {
                 right.due = tick + moves[move].speed
             }
@@ -247,11 +254,12 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
             right.due += 2
         }
         setStroke()
-        return { ...result, incoming, stopped, aid, turn, burst, payment, kept, intervention, bell, salted }
+        return { ...result, incoming, stopped, aid, turn, burst, payment, kept, intervention, bell, salted, stitch }
     }
     return {
         site,
         wheel,
+        thread,
         kit,
         match,
         left,
@@ -297,7 +305,7 @@ export function contest(site: Site, kit: Kit, style: Style, seed: number, driveO
             return match.tick
         },
         get move() {
-            return wheel?.stroke.job ?? move
+            return thread?.move ?? wheel?.stroke.job ?? move
         },
         get changed() {
             return changed

@@ -119,10 +119,14 @@ export function peak(m: Mesh, snow: boolean) {
     const ridge = (j: number, t: number): Point => {
         const a = (j * TAU) / 22 + 0.23 * Math.sin(t * 6 + m.z)
         const r = (1 - t) * (j % 2 ? 8.4 : 14.3) * (1 + Math.sin(a * 3 + m.z + t * 8) * 0.25) + (snow ? 0 : 1.64)
+        // The north face of the vents drops steeply into the ash road.
+        // Even the long basal spurs must stay behind the fight camera.
+        const north = Math.sin(a - Math.atan2(m.sin, m.cos))
+        const radius = !snow && north < 0 ? Math.min(r, (m.z - 53.5) / (-north * m.scale)) : r
         return [
-            Math.cos(a) * r + t * 1.2,
+            Math.cos(a) * radius + t * 1.2,
             -4 + t * 20 + Math.sin(t * Math.PI) * Math.cos(a * 4) * 2.2,
-            Math.sin(a) * r + t,
+            Math.sin(a) * radius + t,
         ]
     }
     for (let j = 0; j < 22; j++) {

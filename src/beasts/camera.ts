@@ -1,5 +1,5 @@
 import { well } from './well.ts'
-import { sow } from './road.ts'
+import { purl, seam, skeinling, sow } from './road.ts'
 import { clamp } from '../mesh.ts'
 import type { View } from '../renderer.ts'
 import type { Road } from './field.ts'
@@ -46,6 +46,18 @@ export function roadCamera(v: View, road: Road) {
     if (!a) return
     const o = a.body
     const { hero, pitch, yaw, distance } = road.state
+    if (seam.some(site => site === a.site) && (road.focus || (road.seen && !road.state.walking))) {
+        // Look along the stitch from one side. A stationary lens keeps the spacing
+        // between stones constant from the first pin through the pull.
+        const big = a.site === purl
+        const fight = !!road.fight
+        const turn = big || a.site === skeinling ? -0.46 : -0.68
+        const h = big ? (fight ? 3.27 : 2.55) : (fight ? 1.42 : 0.74)
+        const d = big ? 14 : 13
+        v.orbit(o.x, o.y + h, o.z + (big ? 1.1 : 2.15), turn, big ? 0.205 : 0.28, d)
+        v.f = Math.min(v.width * (big ? 1.46 : 1.62), v.height * (big ? 0.71 : 1.02))
+        return
+    }
     if (a.site === well && (road.focus || (road.seen && !road.state.walking))) {
         // Frame the low axle and the paving. Even the highest phone crop
         // loses the rim. A blow can move the ground a few pixels at most.

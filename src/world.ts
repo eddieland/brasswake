@@ -1,6 +1,7 @@
+import { ashRoad } from './beasts/ash.ts'
 import { bench, lampStand } from './west/timber.ts'
 import { caps, foot, posts, westBed } from './west/places.ts'
-import { Land, east, index, landing, places, region, river, south } from './land.ts'
+import { Land, ashBed, east, index, landing, places, region, river, south } from './land.ts'
 import { gate, tower, wall } from './masonry.ts'
 import { fabric } from './materials.ts'
 import { Mesh, TAU, dice, iron, oak, timber } from './mesh.ts'
@@ -283,6 +284,7 @@ export function build() {
         }
         const y = land.height(x, z)
         m.at(x, y, z, roll() * TAU)
+        if (ashBed(x, z)) continue // Cinder ore takes no further random draws.
         if (landing(x, z) || westBed(x, z)) {
             // Consume the omitted fir's height so other regions keep the same planting.
             if (i % 8 !== 0) roll()
@@ -306,7 +308,7 @@ export function build() {
         if (land.blocked[index(x, z)] === 1) {
             continue
         }
-        if (landing(x, z) || westBed(x, z)) continue
+        if (landing(x, z) || westBed(x, z) || ashBed(x, z)) continue
         m.at(x, land.height(x, z), z)
         kindling(m)
         fires.push(add(x, z, 0.63, 1.16, 'Kindling', 'Light', 'Someone sorted the sticks by length.'))
@@ -317,6 +319,7 @@ export function build() {
         }
         land.fence(x, z, 1, 1)
     }
+    ashRoad(m, land, lamps)
     // The Pure passes under the shelf of caps. A pair of posts point up the long path.
     m.surface = fabric.plain
     for (const [x, z] of caps) land.fence(x, z, 0.5, 0.5)

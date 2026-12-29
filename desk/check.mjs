@@ -250,6 +250,14 @@ test('Bellwick desk in Chromium', { timeout: 180000 }, async t => {
                 assert.doesNotMatch(await screen(), /ms left this tick|Clock runs/)
                 if (leave === 'Walk on') assert.match(await screen(), /Walking/)
             }
+            // A warning caption must leave the Stay target usable.
+            await call('visit', { creature: 'Mother Purl', people: 52 })
+            await call('press', 'Fight')
+            await call('step', 2)
+            await call('press', 'Leave fight')
+            assert.match(await screen(), /Press · .*Stay/)
+            await call('press', 'Stay')
+            assert.doesNotMatch(await screen(), /Clock runs/)
             await viewport(1440, 900)
             await navigate('/?desk&skip&defer')
             await call('visit', { creature: 'Sievewing', people: 52 })

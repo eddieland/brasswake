@@ -10,7 +10,9 @@ import type { Thing } from '../world.ts'
 import { ape, clapperLength, fisher, toll } from './carving.ts'
 import type { Road } from './field.ts'
 import { root, rutsow } from './rutsow.ts'
-import { bird, gate, sow } from './road.ts'
+import { darn, mother } from './purl.ts'
+import { heave, louse, prick, runner } from './brood.ts'
+import { bird, gate, pinlouse, purl, skeinling, sow } from './road.ts'
 import type { Move, Site } from './road.ts'
 
 export const skins = {
@@ -19,6 +21,9 @@ export const skins = {
     3: new Landing(toll(true)),
     rutsow: new Landing(rutsow()),
     well: { mesh: bucketWheel() },
+    pinlouse: new Landing(louse()),
+    skeinling: new Landing(runner()),
+    purl: new Landing(mother()),
 }
 export const coats = { Pure: new Landing(sleeve(2)), Half: new Landing(sleeve(1)) }
 
@@ -40,6 +45,8 @@ export class Action {
     switchHands = 0
     transfer = 0
     wrists = new Float32Array(6)
+    mark = 4
+    broken = 0
     active = false
     travelling = false
     lastTick = false
@@ -338,7 +345,13 @@ export function articulate(r: Rig, a: Action, time: number, land: Land) {
     a.row = -row - 2
     if (a.fellAt !== undefined) t = Math.min(t, a.fellAt + 0.6)
     if (a.site.id === 'well') return turn(r, a, t)
-    if (a.site === sow) {
+    if (a.site === pinlouse) {
+        prick(r, a, t)
+    } else if (a.site === skeinling) {
+        heave(r, a, t)
+    } else if (a.site === purl) {
+        darn(r, a, t)
+    } else if (a.site === sow) {
         root(r, a, t)
     } else if (a.site === gate) {
         gorilla(r, a, t, land)

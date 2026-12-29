@@ -285,8 +285,8 @@ test('A previous lamp save keeps its ladder, buyer purses, finds and coins', () 
     const old = JSON.parse(a.west.save())
     delete old.data.inn
     delete old.stride
-    old.bag.pop()
-    old.loose.pop()
+    // The lamp visit ended at Coins. Remove every kind introduced since then.
+    old.bag.length = old.loose.length = roll
     const b = visit(JSON.stringify(old))
     assert.deepEqual(b.west.data.filled, [true, false])
     assert.ok(b.west.data.open)

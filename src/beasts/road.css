@@ -403,6 +403,15 @@
 #road nav button:hover:enabled {
     border-color: #ffe7ac;
 }
+body:has(#road.sewing:not([hidden])) {
+    --caption-top: 83px;
+}
+body:has(#road .departure:not([hidden])) {
+    --caption-top: 148px;
+}
+#brass-caption {
+    pointer-events: none;
+}
 #road .range.east {
     left: 50%;
     bottom: calc(100% + 5px);

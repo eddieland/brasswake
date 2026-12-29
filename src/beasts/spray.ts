@@ -1,3 +1,4 @@
+import { stitch } from './stitch.ts'
 import { track } from './track.ts'
 import type { View } from '../renderer.ts'
 import type { Road } from './field.ts'
@@ -9,6 +10,7 @@ export function effects(c: CanvasRenderingContext2D, v: View, road: Road, g: Con
     if (!actor) return
     const o = actor.body
     const { hero } = road.state
+    if (g.thread) stitch(c, v, road, g)
     if (g.move === 'charge') track(c, v, road, g)
     const n = g.right.due - g.tick
     const wind = (2 - n + road.fraction) * 0.5

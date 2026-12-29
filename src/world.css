@@ -226,7 +226,7 @@ body {
     .roll #town header { padding: 8px; gap: 0 6px; }
     #town header > svg { width: 29px; }
     #atlas {
-        width: min(180px, 100%, 21dvh);
+        width: min(148px, 100%, 18dvh);
         margin-bottom: 6px;
     }
     #town .bw-panel:has(#atlas) {
@@ -246,6 +246,16 @@ body {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         margin-bottom: 5px;
         gap: 5px;
+    }
+    #town .bw-panel:has(#atlas) > .road-stops {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    #town .road-stops button { grid-column: span 3; }
+    #town .road-stops .ash-stop {
+        grid-column: span 2;
+        color: var(--thread);
+        font-size: 0.75em;
+        padding-inline: 2px;
     }
     #town .road-stops button,
     #town .regions button {

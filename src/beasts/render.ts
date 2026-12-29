@@ -13,7 +13,9 @@ import type { Road } from './field.ts'
 import { articulate, coats, flight, landPlayer, skins } from './pose.ts'
 import { beam, pans, rack, table } from './landings.ts'
 import { wheelRoad } from './ruts.ts'
-import { bird, gate, shrine, sow } from './road.ts'
+import { louse, runner } from './brood.ts'
+import { mother } from './purl.ts'
+import { bird, gate, pinlouse, purl, shrine, skeinling, sow } from './road.ts'
 
 export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, road: Road) {
     const wheel = gpu.upload(skins.well.mesh, 1)
@@ -27,6 +29,11 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
     const frame = gpu.upload(skins[3].mesh, 1)
     const wingsFar = gpu.upload(fisher(), 1)
     const frameFar = gpu.upload(toll(), 1)
+    const silk = {
+        pinlouse: [gpu.upload(skins.pinlouse.mesh, 1), gpu.upload(louse(false), 1)],
+        skeinling: [gpu.upload(skins.skeinling.mesh, 1), gpu.upload(runner(false), 1)],
+        purl: [gpu.upload(skins.purl.mesh, 1), gpu.upload(mother(false), 1)],
+    } as const
     const places = [
         { site: bird, base: gpu.upload(pans(), 1), hinge: gpu.upload(rack(), 1), x: -3.46, z: 2.15 },
         { site: shrine, base: gpu.upload(table(), 1), hinge: gpu.upload(beam(), 1), x: 3.64, z: -0.48 },
@@ -77,6 +84,12 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             const o = a.body
             if (a.site === sow && !a.row) continue
             field.stamp(o.x, o.z, 0.64, 0.52, 1.34, 116)
+            if (a.site === purl && a.fellAt === undefined) {
+                for (let s = -1; s <= 1; s += 2) {
+                    field.stamp(o.x + s * 1.97, o.z + 0.98, 0.17, 0.26, 0.63, 146)
+                    field.stamp(o.x + s * 0.65, o.z - 0.94, 0.17, 0.26, 0.63, 146)
+                }
+            }
             if (a.site === gate) {
                 for (let s = -1; s <= 1; s += 2) {
                     field.stamp(o.x + s * 0.8, o.z - 0.41, 0.25, 0.31, 0.7, 159)
@@ -107,7 +120,9 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             }
             const px = (o.h * v.f) / d
             const mesh =
-                site === well ? wheel : site === sow
+                site === purl || site === pinlouse || site === skeinling
+                    ? silk[site.id][depth || (px < 115 && !a.active && road.seen !== a) ? 1 : 0]
+                    : site === well ? wheel : site === sow
                     ? pig
                     : site === bird
                       ? depth || px < 156

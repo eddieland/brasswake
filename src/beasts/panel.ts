@@ -11,7 +11,7 @@ import { guidance, orderAvailable, shelter } from './guidance.ts'
 import type { Road } from './field.ts'
 import { trophy } from './prizes.ts'
 import type { Contest } from './road.ts'
-import { bird, driveGoal, gate, shelteredSalt, shrine, sites, sow } from './road.ts'
+import { bird, driveGoal, gate, pinlouse, purl, seam, shelteredSalt, shrine, sites, sow, threadGoal } from './road.ts'
 import { gauge } from './gauge.ts'
 import { reading, stages, well } from './well.ts'
 import { dial } from './wheel.ts'
@@ -217,7 +217,7 @@ export function panel(
         else theirs(g.drive ? 'Nerve' : site.name, b.hp, b.max)
         const done = Boolean(road.result)
         label(again, w ? 'Retry · ' + stages[w.stage] : site === sow ? 'Retry · fresh loan · same dice' : 'Retry · same dice')
-        range.classList.toggle('east', site === sow)
+        range.classList.toggle('east', site === sow || !!g.thread)
         again.hidden = !done || (w && !b.hp) || (site === sow && road.west.data.east !== 'ruts')
         range.hidden = done || site !== bird
         if (!range.hidden) {
@@ -231,6 +231,13 @@ export function panel(
             const lead = g.drive ? `Herded ${g.pushes}/${driveGoal}` : ''
             label(range, [lead, ground].filter(Boolean).join('  ·  '))
             range.hidden = !lead && !ground
+        }
+        if (g.thread && !done) {
+            const mark = g.thread.mark
+            const target = mark === undefined ? '' : ' · Mark ' + (b.tile - mark)
+            const snaps = site === purl ? mark === 2 ? ' · Bind only' : ` · Snaps ${g.thread.broken}/${threadGoal}` : ''
+            label(range, `Gap ${distance(a, b)} → ${g.projectedGap(road.order)}${target}${snaps}`)
+            range.hidden = false
         }
         if (done) return outcome(site)
         keys.hidden = clock.hidden = false
@@ -269,6 +276,12 @@ export function panel(
         } else if (n <= 2) {
             signal = `${names[move]} · ${n === 1 ? 'next tick' : '2 ticks'}`
         }
+        if (g.thread) {
+            const action = g.open ? (site === pinlouse ? 'Belly open' : 'Wrists bound') :
+                g.thread.mark === undefined ? 'Watching your boots' : names[move]
+            const beats = g.open || n
+            signal = `${action} · ${beats} ${beats === 1 ? 'tick' : 'ticks'}`
+        }
         label(warning, signal)
         const due = Math.max(1, a.due - tick)
         const next = road.order === 'wait' ? 'Auto' : labels[orders.indexOf(road.order)]
@@ -286,14 +299,15 @@ export function panel(
         } else if (site === gate) {
             label(prompt, n <= 2 ? hint : timing)
         } else {
-            const cue = guidance(g)
+            const cue = guidance(g, !road.state.pack.shoulder)
             const queued =
                 site === sow && road.order === 'answer'
                     ? 'Answer · strike first · no block'
                     : site === sow && (road.order === 'back' || road.order === 'close')
                       ? `${next} · One step queued · press to clear`
                       : `${next} queued · press again to clear`
-            const explain = site === sow && tick < 2 ? 'Answer strikes first · no block' : timing
+            const explain = site === purl && tick < 2 ? 'Start near an edge for a snap' :
+                site === sow && tick < 2 ? 'Answer strikes first · no block' : timing
             label(prompt, road.order !== 'wait' ? queued : (cue?.text ?? explain))
         }
         for (const { order, b: btn, count } of buttons) {
@@ -302,7 +316,7 @@ export function panel(
             const slack = w && order === 'flare' && move !== 'recoil'
             label(count, num < 0 || slack ? '' : String(num))
             btn.disabled = !orderAvailable(g, order) || (!w && order === 'Bow' && road.state.pack.shoulder)
-            btn.setAttribute('aria-pressed', String(order === a.weapon || (site === sow && order === road.order)))
+            btn.setAttribute('aria-pressed', String(order === a.weapon || ((site === sow || !!g.thread) && order === road.order)))
             btn.dataset['queued'] = String(order === road.order)
         }
     }
@@ -344,6 +358,7 @@ export function panel(
         if (scores.hidden !== !fight) scores.hidden = !fight
         if (deck.hidden !== (!fight && !settled)) deck.hidden = !fight && !settled
         root.classList.toggle('settled', settled)
+        root.classList.toggle('sewing', !!fight?.thread)
         const { site } = seen
         if (fight) {
             lastResult = ''
@@ -385,6 +400,9 @@ export function panel(
             line.hidden = settled && !resolved && !water
             label(line, site.note)
             const tip =
+                site === pinlouse ? 'Step off each mark. Watch for a second jab.' :
+                site === seam[1] ? 'Dodge the pin, then return to the mark for Pull.' :
+                site === purl ? 'Dodge 1 stone for Pin, 2 for Fork. On Pull, return to bind or stretch 3 stones. Three snaps free her.' :
                 site === shrine
                     ? 'Two rolls. Save them for the tolls.'
                     : site === bird
@@ -399,6 +417,8 @@ export function panel(
                 prizeIndex = index
             }
             label(onward, road.nextSite ? `Walk on · ${road.nextSite.kind} →` : 'Road’s end · Crownfrost')
+            if (site === purl) label(onward, 'Walk on · Cinder Scar →')
+            else if (site === pinlouse || site === seam[1]) label(onward, `Walk on · ${road.nextSite?.name} →`)
             const room = site === well || !state.pack.full()
             label(prize, here ? site.prize : (room ? 'Win · ' : 'No room · ') + site.prize)
             const { build, level } = road.kit

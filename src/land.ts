@@ -37,6 +37,10 @@ export function saltRoad(z: number) {
 export function landing(x: number, z: number) {
     return z <= -30 && z >= -58 && Math.abs(x - saltRoad(z)) < 6
 }
+// The ash road runs west along the far bank, below the cinder vents.
+export function ashBed(x: number, z: number) {
+    return x >= -40 && x <= -4 && z >= 36 && z <= 46
+}
 function road(x: number, z: number) {
     const a = Math.abs(x)
     const b = Math.abs(z)
@@ -104,6 +108,10 @@ export class Land {
                 const slope = clamp((-x - 23) / 7) * clamp((x + 65) / 5) * clamp((z + 12) / 3) * clamp((7 - z) / 3)
                 const grade = 1.3 + 2.05 * clamp((-x - 38) / 11) + 0.48 * clamp((-z - 2) / 6)
                 this.floor[i] = (this.floor[i] ?? 0) * (1 - slope) + grade * slope
+            }
+            if (!stream && z > 33 && z < 50 && x > -44 && x < -1) {
+                const ash = clamp((z - 33) / 3) * clamp((50 - z) / 4) * clamp((x + 44) / 4) * clamp((-1 - x) / 3)
+                this.floor[i] = (this.floor[i] ?? 0) * (1 - ash) + 2.18 * ash
             }
             this.blocked[i] = Number((stream && !bridge) || r >= 69)
             this.wet[i] = Number(stream && !bridge)

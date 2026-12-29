@@ -6,8 +6,8 @@ import { east, places, south } from './land.ts'
 import type { Road } from './beasts/field.ts'
 import { trophy } from './beasts/prizes.ts'
 import { well } from './beasts/well.ts'
-import { encounters, sites, sow } from './beasts/road.ts'
-import { braid, bush, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
+import { encounters, seam, sites, sow } from './beasts/road.ts'
+import { braid, bush, coins, fibre, itemNames, roll, seamStart, trophyStart, truffle, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
 import { plain, twisted } from './west/residents.ts'
 import { gate } from './menus/gate.ts'
@@ -301,7 +301,11 @@ export function hud(
     const trail = document.createElement('div')
     trail.className = 'bw-row road-stops'
     for (const a of play.actors) {
-        const stop = button(a.site === well ? well.name : a.site === sow ? 'East road · Rutsow' : a.site.kind)
+        const site = a.site
+        const name = site === well ? well.name : site === sow ? 'East road · Rutsow' :
+            seam.some(s => s === site) ? site.name : site.kind
+        const stop = button(name)
+        if (seam.some(s => s === site)) stop.classList.add('ash-stop')
         stop.addEventListener('click', () => {
             play.use(a.body)
             close()
@@ -514,7 +518,7 @@ export function hud(
             for (let j = 0; j < bagSize; j++) {
                 const i = places[j] ?? -1
                 const n = i === coins ? (state.bag[i] ?? 0) : Number(i >= 0)
-                const prize = i === bush ? well : i === truffle ? sow : encounters[i - trophyStart]
+                const prize = i === bush ? well : i === truffle ? sow : seam[i - seamStart] ?? encounters[i - trophyStart]
                 const title = itemNames[i] ?? prize?.prize ?? 'Empty place'
                 const key = slot(n ? title : 'Empty place', n ? items[i] : undefined, n > 1 ? n : undefined)
                 key.disabled = !n

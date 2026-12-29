@@ -5,7 +5,7 @@ import type { Order } from '../combat/bout.ts'
 import { game } from '../life.ts'
 import { index } from '../land.ts'
 import { bagSize } from '../bag/carry.ts'
-import { logs, roll, trophyStart, truffle } from '../west/cargo.ts'
+import { logs, roll, seamStart, trophyStart, truffle } from '../west/cargo.ts'
 import { carter, hollow } from './east.ts'
 import { Rig } from '../motion.ts'
 import { build } from '../world.ts'
@@ -15,7 +15,7 @@ import { ape, cart, fisher, outline, toll } from './carving.ts'
 import { roadNotes, roadside } from './field.ts'
 import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { articulate } from './pose.ts'
-import { bird, contest, gate, kits, shrine, sow } from './road.ts'
+import { bird, contest, gate, kits, purl, seam, shrine, sow } from './road.ts'
 
 function session(query: string) {
     const world = build()
@@ -32,13 +32,13 @@ function session(query: string) {
     return { world, road, advance }
 }
 
-test('Walk from the market past all five sites and leave without spending anything', () => {
+test('Walk from the market past all the sites and leave without spending anything', () => {
     const { road, advance } = session('skip')
     const bag = [...road.state.bag]
     assert.equal(road.kit, kits[0])
     for (const a of road.actors) {
         road.use(a.body)
-        advance(a.site === sow ? 350 : 125)
+        advance(a.site === sow || a.site.id === 'pinlouse' ? 350 : 125)
         assert.equal(road.seen, a)
         assert.equal(road.state.hero.x, a.site === sow ? 29 : a.site.x)
         assert.equal(road.state.hero.z, a.site === sow ? 0 : a.site.z + (a.site === gate ? 5 : 4))
@@ -48,7 +48,7 @@ test('Walk from the market past all five sites and leave without spending anythi
         assert.equal(road.seen, undefined)
     }
     road.walk(0, 4)
-    advance(215)
+    advance(350)
     assert.equal(road.state.hero.z, 4)
     assert.deepEqual(road.state.bag, bag)
 })
@@ -661,4 +661,72 @@ test('A silent traveller sees the same commitment as the warning captions', () =
         if (n === 3 || n === 8)
             assert.ok(notes.some((note) => note.caption === (n === 3 ? 'Turn a sod' : 'Charge') + ' · next tick'))
     }
+})
+
+test('The seam can be walked, fought and brought home on a single starter loan per fight', () => {
+    const { road, advance } = session('skip')
+    const { pack } = road.state
+    const first = road.actors.find(a => a.site === seam[0])!
+    road.use(first.body)
+    for (const [index, site] of seam.entries()) {
+        advance(200)
+        assert.equal(road.seen?.site, site)
+        assert.equal(road.nextSite, seam[index + 1])
+        road.challenge()
+        advance(1)
+        const g = road.fight!
+        assert.ok(g.thread)
+        assert.equal(g.kit, kits[0])
+        assert.equal(g.left.food, 2)
+        for (let tick = 0; tick < 120 && !road.result; tick++) {
+            const mark = g.thread.mark
+            if (site !== purl) road.command(guidance(g)?.order ?? 'wait')
+            else if (mark === undefined ? g.left.tile >= 2 : mark <= 2) road.command('close')
+            else if (g.left.tile > 0) road.command('back')
+            advance(6)
+        }
+        assert.equal(road.result, (site === purl ? 'Unravelled · ' : 'Won · ') + site.prize)
+        if (site === purl) assert.ok(g.right.hp && g.thread.freed)
+        advance(30)
+        assert.equal(pack.bag[seamStart + index], 1)
+        assert.equal(pack.loose[seamStart + index], 1)
+        assert.equal(pack.places(), 5 + index)
+        road.walkOn()
+    }
+    advance(50)
+    assert.equal(road.seen, undefined)
+    road.walk(0, 4)
+    advance(350)
+    assert.deepEqual(pack.loose.slice(seamStart), [0, 0, 0])
+    pack.fall()
+    assert.deepEqual(pack.bag.slice(seamStart), [1, 1, 1])
+    const restored = session('skip').road
+    restored.west.restore(road.west.save())
+    assert.deepEqual(restored.state.pack.bag, pack.bag)
+})
+
+test('A full satchel and an old mark cannot carry over to the next attempt', () => {
+    const { road, advance } = session('boss=purl')
+    const { pack } = road.state
+    assert.ok(pack.add(logs, bagSize - pack.places(), true))
+    road.challenge()
+    advance(1)
+    const g = road.fight!
+    assert.ok(g.thread)
+    for (let i = 0; i < 120 && !road.result; i++) {
+        road.command(guidance(g)?.order ?? 'wait')
+        advance(6)
+    }
+    assert.equal(road.result, 'Won · Cinder spool')
+    assert.match(road.lesson, /No free place/)
+    assert.equal(pack.places(), bagSize)
+    assert.equal(pack.bag[seamStart + 2], 0)
+    road.retry()
+    assert.equal(road.fight?.thread?.mark, undefined)
+    assert.equal(road.fight?.thread?.bound, 0)
+    advance(12)
+    assert.equal(road.fight?.thread?.mark, 4)
+    road.leaveFight()
+    assert.equal(road.fight, undefined)
+    assert.equal(road.focus, undefined)
 })

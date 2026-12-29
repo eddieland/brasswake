@@ -1,7 +1,7 @@
 import { beatSec as tickSec } from '../clock.ts'
 import { readyRolls } from '../combat/bout.ts'
 import type { Order, Style } from '../combat/bout.ts'
-import { bush, itemNames, trophyStart } from '../west/cargo.ts'
+import { bush, itemNames, seamStart, trophyStart } from '../west/cargo.ts'
 import type { Game } from '../life.ts'
 import { clamp } from '../mesh.ts'
 import { impact } from '../motion.ts'
@@ -14,12 +14,15 @@ import { stages, tileZ, well } from './well.ts'
 import { carter, eastRoad, lamps, tileX } from './east.ts'
 import { fallLesson, guidance, orderAvailable } from './guidance.ts'
 import { Action } from './pose.ts'
-import { bird, contest, gate, kits, shrine, sites, sow } from './road.ts'
+import { bird, contest, gate, kits, purl, seam, shrine, sites, sow, threadGoal } from './road.ts'
 import type { Contest, Kit, Move, Site } from './road.ts'
 
 const start = (s: Site) => (s === sow ? 0 : s.z + (s === gate ? 5 : 4))
 const startX = (s: Site) => (s === sow ? tileX(2) : s.x)
 export const names: Record<Move, string> = {
+    pin: 'Pin',
+    fork: 'Fork',
+    pull: 'Pull',
     roll: 'Roll',
     press: 'Stamp',
     catch: 'Catch',
@@ -176,7 +179,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     let camera: Pick<Game['state'], 'yaw' | 'pitch' | 'distance'> | undefined
     let approach: Action | undefined
     let dismissed: Action | undefined
-    let roadEnd = false
+    let roadEnd = ''
     let committed = false
     let driving = false
     let caps = false
@@ -279,7 +282,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return
         }
         approach = undefined
-        roadEnd = committed = caps = false
+        roadEnd = ''
+        committed = caps = false
         releaseFocus()
         result = lesson = ''
         play.walk(x, z, target)
@@ -316,7 +320,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             releaseFocus()
             result = lesson = ''
             approach = undefined
-            roadEnd = false
+            roadEnd = ''
             play.use(o)
         }
     }
@@ -363,10 +367,10 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 : 'The carts run straight again. Hobb kept a truffle for you.'
             if (!g.driven) east.search()
             state.sound('horn')
-        } else if (left.hp && !right.hp) {
-            const slot = trophyStart + sites.indexOf(site)
+        } else if (left.hp && (!right.hp || g.thread?.freed)) {
+            const slot = g.thread ? seamStart + seam.findIndex(s => s === site) : trophyStart + sites.indexOf(site)
             const space = state.pack.add(slot)
-            result = `Won · ${site.prize}`
+            result = (g.thread?.freed ? 'Unravelled · ' : 'Won · ') + site.prize
             lesson = space ? 'Loose in your satchel until Bellwick.' : 'No free place for the trophy.'
             state.sound('horn')
         } else {
@@ -385,7 +389,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
         if (focus) {
             const a = focus
             a.active = false
-            a.transfer = a.snag = 0
+            a.transfer = a.snag = a.broken = 0
+            a.mark = 4
+            a.lastTick = false
             a.hit = a.wind = a.recoil = a.switchHands = 0
             a.fellAt = undefined
             a.body.x = a.site.x
@@ -429,7 +435,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 strike = g.wheel.lesson
             }
         }
-        if (a === pig) strike = ''
+        if (a === pig || g.thread) strike = ''
         if (r.a.attempt || r.a.first) {
             slashAt = t
             if (!g.wheel) state.hits.add(a.chest, r.a.damage, t)
@@ -473,13 +479,21 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 message = 'Gate archers! +2 ticks'
             }
         }
+        if (g.thread) {
+            if (r.stitch === 'pierced') strike = r.incoming === 'fork' ? 'Fork · move two stones' : 'Pin · step off the mark'
+            if (r.stitch === 'missed') strike = 'Caught in the loop'
+            if (r.stitch === 'clear') strike = 'Needle missed'
+            if (r.stitch === 'bound') strike = 'Wrists bound!'
+            if (r.stitch === 'snapped') strike = `Thread snapped · ${g.thread.broken}/${threadGoal}`
+            if (r.stitch === 'snapped' || r.stitch === 'bound') state.sound(r.stitch === 'snapped' ? 'split' : 'rail')
+        }
         if (r.turn) {
             turnAt = t
         }
         sound?.(g, r, ate > g.left.food)
         if (r.burst || r.turn || r.aid)
             state.sound(r.burst || r.stopped || r.intervention ? 'split' : r.turn ? 'ring' : 'rail')
-        if (!g.left.hp || !g.right.hp || g.driven) {
+        if (!g.left.hp || !g.right.hp || g.driven || g.thread?.freed) {
             const pinned = last === 'pound' && g.left.tile === 0
             finish(
                 g,
@@ -507,7 +521,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
             if (g.site !== gate) fraction = clamp(fraction + dt / tickSec)
         }
-        const u = (a === pig || g.wheel) && a.still ? 1 : clamp(fraction * 2.6)
+        const u = (a === pig || g.wheel || g.thread) && a.still ? 1 : clamp(fraction * 2.6)
         const { site, left, right } = g
         const axis = a === pig ? 'x' : 'z'
         const next = g.wheel ? tileZ(left.tile) : a === pig ? tileX(left.tile) : start(site) + 2 - left.tile
@@ -558,6 +572,19 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             if (a.wind || a.still) a.hit = a.recoil = 0
         }
         a.chest.x = a.body.x - (a === pig ? 1 : 0)
+        if (g.thread) {
+            // Keep the needle over the stone that was marked, even when the player moves away.
+            const striking = !a.still && since < 0.42
+            if (!striking && g.thread.mark !== undefined) a.mark = 6 - g.thread.mark
+            a.broken = g.thread.broken
+            a.snag = Number(g.open > 0)
+            a.lastTick = right.due - g.tick === 1
+            if (ended < 0 && !striking && g.thread.mark !== undefined && remain <= 2) {
+                a.move = g.move
+                a.wind = a.still ? 1 : clamp(0.68 + (2 - remain) * 0.92) * clamp(remain * 5)
+            }
+            if (a.still) a.hit = a.recoil = 0
+        }
         if (!g.intact) {
             // The rack or beam lands just after the stroke that released it.
             const age = t - burstAt
@@ -567,8 +594,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     function update(t: number, dt: number) {
         play.update(t, dt)
         if (roadEnd && !state.walking) {
-            play.tell('End of the north road · Map for Bellwick')
-            roadEnd = false
+            play.tell(roadEnd + ' · Map for Bellwick')
+            roadEnd = ''
         }
         if (approach && !state.walking) {
             const a = approach
@@ -686,7 +713,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             return approach?.site
         },
         get nextSite() {
-            return seen && seen.site !== shrine ? actors[actors.indexOf(seen) + 1]?.site : undefined
+            return seen && seen.site !== shrine && seen !== mill.actor && seen.site !== purl ? actors[actors.indexOf(seen) + 1]?.site : undefined
         },
         walkOn() {
             if (!seen) return
@@ -702,13 +729,19 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
                 walk(sow.x + 8, 0)
                 return
             }
+            if (seen.site === purl) {
+                dismissed = seen
+                walk(purl.x - 5, purl.z + 3)
+                roadEnd = 'End of the ash road'
+                return
+            }
             const next = seen.site === shrine ? undefined : actors[actors.indexOf(seen) + 1]
             if (next) {
                 inspect(next, false)
             } else {
                 dismissed = seen
                 walk(shrine.x - 5, shrine.z - 1)
-                roadEnd = true
+                roadEnd = 'End of the north road'
             }
         },
         challenge(drive = false) {

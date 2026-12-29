@@ -171,8 +171,8 @@ test('An older lodge and satchel keep their positions and contents on the new ro
     assert.equal(next.west.data.east, 'ruts')
 })
 
-test('Visits before the roll, truffle or bush still open and keep their saved freight', () => {
-    for (const length of [roll, truffle, bush]) {
+test('Visits before the roll, truffle, bush or ash road still open and keep their saved freight', () => {
+    for (const length of [roll, truffle, bush, bush + 1]) {
         const old = visit()
         old.state.pack.add(logs, 2)
         old.west.data.inn.chest[logs] = 4

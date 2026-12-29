@@ -13,7 +13,7 @@ import type { Thing } from '../world.ts'
 import { gateCamera, roadCamera } from './camera.ts'
 import { ape } from './carving.ts'
 import { roadside } from './field.ts'
-import { bird, shrine } from './road.ts'
+import { bird, pinlouse, purl, seam, shrine } from './road.ts'
 import { articulate, landPlayer, skins } from './pose.ts'
 
 const orders = new Map<number, Order>([
@@ -36,7 +36,7 @@ function coverage(width: number, height: number, anchors = fists, wholeBody = fa
     const depth = new Float32Array(n)
     const front = new Uint8Array(n)
     const mask = new Uint8Array(n)
-    const pixels = new Float32Array(Math.max(fur.vertices.length, coat.vertices.length) / 3)
+    const pixels = new Float32Array(Math.max(fur.vertices.length, coat.vertices.length, skins.purl.mesh.vertices.length) / 3)
     const minimum = Array<number>(1 + anchors.length).fill(1)
     const smallest = Array<number>(1 + anchors.length).fill(Infinity)
     let clearance = Infinity
@@ -328,3 +328,67 @@ test('Both charge warnings keep a raised curl and lowered snout in the frame, ev
         assert.ok(result.smallest.every((f) => f >= 128))
     }
 })
+
+for (const site of seam) {
+    test(site.name + ' keeps the raised needle, face, traveller and all five stones visible', () => {
+        const rig = new Rig()
+        const joints = site === pinlouse ? [1, 6] : [1, 6, 9]
+        const views = [coverage(390, 844, joints, true), coverage(1440, 900, joints, true)]
+        const tells = new Set<string>()
+        for (const still of [false, true]) {
+            const world = build()
+            const q = new URLSearchParams('boss=' + site.id + '&people=60')
+            const road = roadside(world, game(world, q), q)
+            road.update(0, 0)
+            road.challenge()
+            road.update(0, 0)
+            const g = road.fight, a = road.focus
+            assert.ok(g && a && g.thread)
+            a.still = still
+            const { state } = road
+            let tick = -1
+            for (let i = 1; i <= 36 * 18 && !road.result; i++) {
+                if (tick !== g.tick) {
+                    tick = g.tick
+                    // Travel the full length, leave the first footprint, then cross back through it.
+                    const mark = g.thread.mark
+                    if (mark !== undefined) {
+                        if (site === purl) road.command(mark >= 2 ? 'back' : 'close')
+                        else if (g.move === 'pull') road.command('close')
+                        else if (g.right.due - tick === 1) road.command('back')
+                    } else road.command(g.left.tile < 2 ? 'back' : 'close')
+                }
+                const t = i / 60
+                road.update(t, 1 / 60)
+                if (road.result) break
+                rig.count = 0
+                rig.pose(state.step, -state.step, state.step, state.tool, road.phase, t, 0, 0, 0, playerBody)
+                for (const v of views) {
+                    roadCamera(v.view, road)
+                    for (let z = site.z + 2; z <= site.z + 6; z++) {
+                        v.view.project(site.x + 0.89, a.body.y + 0.08, z)
+                        assert.ok(v.view.sx > 9 && v.view.sx < v.view.width - 26)
+                        assert.ok(v.view.sy < v.view.height - 170)
+                    }
+                    v.draw(coat, state.hero, rig, true)
+                }
+                articulate(rig, a, t, world.land)
+                for (const v of views) {
+                    v.draw(skins[site.id].mesh, a.body, rig, false)
+                    if (a.wind > 0.95 && !a.hit) {
+                        tells.add(a.move)
+                        v.measure()
+                    } else v.clear()
+                }
+            }
+        }
+        assert.equal(tells.size, site === purl ? 3 : site === pinlouse ? 1 : 2)
+        for (const v of views) {
+            const report = v.report()
+            console.log(site.name, v.view.width, report)
+            assert.ok(report.clearance > 5)
+            assert.ok(report.minimum.every(fraction => fraction > 0.12))
+            assert.ok(report.smallest.every(area => area >= 128))
+        }
+    })
+}
