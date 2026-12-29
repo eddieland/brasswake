@@ -11,7 +11,7 @@ import { floor, foot } from './places.ts'
 
 export const needs = [
     { name: 'Nell', budget: 14, line: 'My lad got home by your light. Could you cut a wick on the lodge roof?' },
-    { name: 'Pell', budget: 6, line: 'Two more mouths up at the lodge tonight. Can you spare two logs for my oven?' },
+    { name: 'Pell', budget: 6, line: 'I’ll pay 6c for two logs before the lodge opens. The watch needs bread.' },
 ] as const
 
 // Show exactly the exchange the person will accept. A longer burn earns the rest of Nell’s purse.

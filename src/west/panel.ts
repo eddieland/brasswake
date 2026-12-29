@@ -1,3 +1,7 @@
+import { isBatch, recipes } from '../orders/bench.ts'
+import { isStop, stops } from '../orders/street.ts'
+import { clock, exchanges, timeLeft } from '../orders/talk.ts'
+import { clients } from '../orders/train.ts'
 import type { Bout, Order } from '../combat/bout.ts'
 import { forecast } from '../combat/forecast.ts'
 import type { Input } from '../input.ts'
@@ -53,7 +57,9 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         let key = buttons[used]
         // Never turn a button under a held finger into a different action.
         // In particular, a release after the last ring must not leave the roof.
-        if (key?.value !== action) {
+        const name = action + label
+        const price = action === 'plain' || action === 'fine' || action === 'sell'
+        if (key?.value !== action || (price && key.dataset['name'] !== name)) {
             const old = key
             key = button('')
             buttons[used] = key
@@ -91,7 +97,6 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 }
             }
         }
-        const name = action + label
         if (key.dataset['name'] !== name) {
             key.dataset['name'] = name
             key.value = action
@@ -123,6 +128,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         const n = Number(e.key) - 1
         if (n >= 0 && n < used) buttons[n]?.click()
     })
+    const salt = exchanges(game, option)
     const mira = keeperTalk(game, option)
     function content() {
         const { way, fight, work, buyer } = west
@@ -154,11 +160,19 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         if (way) {
             if (shoulder) load()
             option('stop', 'Stop')
+            if (isBatch(way)) return [recipes[way].place, recipes[way].name]
+            if (isStop(way)) return ['Walking to ' + clients[stops.indexOf(way)]!.name]
             if (way === 'market') return [data.filled[0] ? 'Walking to Pell' : 'Walking to Nell']
             if (way === 'load' && data.open) return ['Back to the bar']
             return [walks[way] + (shoulder ? data.open ? '  ·  Bar on shoulder' : '  ·  Ladder on shoulder' : '')]
         }
         if (work) {
+            if (isBatch(work)) {
+                const recipe = recipes[work]
+                option('stop', 'Stop')
+                const shift = west.contact === data.train.current ? ' · ' + timeLeft(data.train) : ''
+                return [recipe.place, recipe.name + ' · ' + clock(recipe.ticks - west.step) + shift]
+            }
             if (isRun(work)) {
                 const { item, count } = orderFor(work, data.inn)
                 if (work === 'cast' && !west.twisted) {
@@ -179,7 +193,8 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 const key = buttons[0]
                 if (key) key.disabled = !ready
             }
-            const note = work === 'raise' ? ['Set the feet', 'Lift', 'Push', 'Brace', 'Tie off', 'Strike the flint'][west.step] :
+            const note = work === 'hew' ? clock(100 - west.step) + ' left' :
+                work === 'raise' ? ['Set the feet', 'Lift', 'Push', 'Brace', 'Tie off', 'Strike the flint'][west.step] :
                 work === 'cut' ? bag[logs] + ' / 2 logs' + (data.open ? '' : '  ·  ' + bag[fibre] + ' / 1 bark fibre') : ''
             return [jobs[work], note]
         }
@@ -191,6 +206,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             }
             return []
         }
+        if (clients[west.contact] && !shoulder) return salt.visit(west.contact)
         if (west.market() && bag[bush] && data.well === 'carried') {
             option('pulley', 'Give the rigger the axle bush', 'echo')
         }
@@ -223,7 +239,10 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         if (west.outside()) return mira.welcome()
         if (data.open) {
             const invitation = mira.road()
-            if (invitation) return invitation
+            if (invitation) {
+                if (west.market() && buyer < 0 && !shoulder && !data.ground) salt.invite()
+                return invitation
+            }
         }
         if (west.near(foot, 0) && shoulder) {
             option('raise', 'Raise the ladder', 'ladder')
@@ -254,17 +273,17 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         }
         if (!west.market() && (state.hero.x > -6 || Math.abs(state.hero.z) > 14)) return []
         if (data.open && west.market() && buyer < 2) {
-            const ask = data.filled.findIndex((v) => !v)
+            const ask = west.nextBuyer()
             if (buyer < 0 && ask >= 0) {
                 option('talk', 'Talk to ' + needs[ask]?.name, 'talk')
-            } else if (buyer >= 0 && !data.filled[buyer]) {
+            } else if (west.buying(buyer)) {
                 const bid = offer(buyer, bag)
                 if (bid) option('sell', 'Sell ' + bid.label + ' · ' + bid.price + 'c')
                 else if (buyer === 1) option('tree', 'Cut logs', 'axe')
                 else option('lodge', 'West lodge', 'ladder')
                 if (data.inn.stage === 1 && buyer === 1) option('baker', 'Buy rolls', 'roll')
                 if (bid || buyer === 1) option('lodge', 'Back to Mira', 'map')
-                if (!data.filled[1 - buyer]) option('next', buyer ? 'Talk to Nell' : 'Talk to Pell')
+                if (west.buying(1 - buyer)) option('next', buyer ? 'Talk to Nell' : 'Talk to Pell')
                 const line = buyer === 0 && bid ? 'My lad got home by your light. One wick will do.' : needs[buyer]?.line
                 return [needs[buyer]?.name, line]
             }
@@ -278,6 +297,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         }
         if (!data.met || !west.market() && state.hero.x > -8) {
             option('talk', west.market() ? 'Talk to Nell · West road' : 'Nell at the market', 'talk')
+            if (west.market()) salt.invite()
             if (first && !data.met) return ['', 'Red cape’s yours.']
             return []
         }
@@ -288,6 +308,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         if (west.ready()) option('jig', 'Bind at the jig', 'ladder')
         else option('tree', 'Cut wood for the ladder', 'axe')
         if (data.fell) return ['Back in Bellwick', 'The latch took your loose load. Your tools are safe.']
+        if (buyer < 0 && west.market()) salt.invite()
         if (buyer === 0) return ['Nell', 'My lad drives the last cart west. Will you light the bend? The lodge lamp needs a ladder.']
         return [west.ready() ? 'Two logs and bark fibre' : 'Two logs and bark fibre for the jig']
     }
@@ -312,6 +333,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
         if (detail.textContent !== line) detail.textContent = line
         bar.hidden = !west.work
         if (west.work) bar.value = west.progress
+        card.classList.toggle('trading', west.contact >= 0 && !west.way && !west.work)
         card.classList.toggle('compact', !heading || !!west.way)
         card.classList.toggle('fighting', Boolean(west.fight))
         card.classList.toggle('speaking', heading.startsWith('Mira  ·'))

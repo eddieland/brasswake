@@ -83,9 +83,10 @@ export function controls(canvas: HTMLCanvasElement, v: View, w: World, play: Gam
         for (const o of w.objects) {
             consider(o, x, y)
         }
+        const handoff = play.west.handoff
         for (let i = 0; i < state.count; i++) {
             const p = state.people[i]
-            if (p) {
+            if (p && !(handoff && play.west.salt.bystander(i, p.target))) {
                 consider(p.target, x, y)
             }
         }

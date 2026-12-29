@@ -1,3 +1,4 @@
+import { mapCall } from './orders/talk.ts'
 import { bagSize } from './bag/carry.ts'
 import { brass, dark, disk } from './art.ts'
 import type { Input } from './input.ts'
@@ -98,7 +99,7 @@ descriptions[wick] = 'A plain wick for the night carts.'
 descriptions[braid] = 'A longer burn. Good for lighting peat.'
 descriptions[bush] = 'The rigger in Bellwick needs this for the town well.'
 descriptions[truffle] = 'Pell wants one for the oven in Bellwick.'
-descriptions[coins] = 'Earned in Bellwick.'
+descriptions[coins] = 'Pell sells bread. Tansy can light the moth parade for 24c.'
 
 export function hud(
     ink: HTMLCanvasElement,
@@ -331,7 +332,14 @@ export function hud(
         play.use(play.west.lodge)
         close()
     }
-    trail.prepend(west)
+    const salt = button('')
+    salt.onclick = () => {
+        const customer = play.west.salt.props[westData.train.current] ?? play.west.salt.props[0]!
+        play.dismiss()
+        play.use(customer)
+        close()
+    }
+    trail.prepend(west, salt)
     const rigger = button('Bellwick · Walk to the rigger')
     rigger.onclick = () => {
         play.returnToRigger()
@@ -346,6 +354,9 @@ export function hud(
         const blocked = westData.roof || !!work
         const toLodge = play.west.toLodge()
         const site = play.destination
+        const label = mapCall(westData.train)
+        if (salt.textContent !== label) salt.textContent = label
+        salt.hidden = blocked || state.pack.shoulder
         rigger.hidden = blocked || !state.bag[bush]
         const message = westData.roof ? 'Climb down or slide home first.' : work ? 'Work in progress' :
             site ? site.name + ' · ' + site.kind : toLodge ? 'West road · Lodge' :

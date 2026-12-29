@@ -594,7 +594,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
             // A walk home past another site shouldn't replace the controls
             // with a fight offer. Stopping nearby still brings it up.
-            if (!focus && !approach && !dismissed && !state.walking && gap < nearest) {
+            if (!focus && !approach && !dismissed && !state.walking && play.west.contact < 0 && gap < nearest) {
                 seen = a
                 nearest = gap
             }
@@ -606,7 +606,7 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
         }
         const nearby =
-            dismissed && Math.hypot(hero.x - dismissed.body.x, hero.z - dismissed.body.z) < 7 ? dismissed : undefined
+            play.west.contact < 0 && dismissed && Math.hypot(hero.x - dismissed.body.x, hero.z - dismissed.body.z) < 7 ? dismissed : undefined
         const stage =
             seen ??
             nearby ??

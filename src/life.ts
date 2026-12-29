@@ -1,3 +1,4 @@
+import { reserveStalls } from './orders/scenery.ts'
 import { cargo } from './west/cargo.ts'
 import { westRoad } from './west/road.ts'
 import { beatSec } from './clock.ts'
@@ -589,6 +590,7 @@ function town(world: World, query: URLSearchParams) {
         state.area = area
         hero.y = land.height(hero.x, hero.z) + state.altitude
         occupied.set(land.blocked)
+        reserveStalls(occupied)
         occupied[index(hero.x, hero.z)] = 1
         for (let z = 1; z <= 7; z++) occupied.fill(1, index(-2, z), index(4, z))
         for (let i = 0; i < state.count; i++) {

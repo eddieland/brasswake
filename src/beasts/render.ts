@@ -96,6 +96,7 @@ export function models(gpu: ReturnType<typeof renderer>, v: View, world: World, 
             const { body: o, site } = a
             // From further up the lane an earlier opponent can stand between the
             // visitor and the lens. Leave the actor in the shadow pass.
+            if (!depth && road.west.handoff && site === gate) continue
             if (!depth && road.audience && a !== road.audience && (road.audience.site !== gate || site !== bird))
                 continue
             if (!a.row || !gpu.visible(o.x, o.y + site.height / 2, o.z, site === well ? 12 : 5.6)) {

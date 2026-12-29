@@ -5,6 +5,12 @@ import { beatSec } from '../clock.ts'
 import { bout, builds } from '../combat/bout.ts'
 import type { Bout, Build, Order, Style } from '../combat/bout.ts'
 import type { Town } from '../life.ts'
+import { finishBatch, isBatch, missing, recipes } from '../orders/bench.ts'
+import type { Batch } from '../orders/bench.ts'
+import { dress, outfit } from '../orders/scenery.ts'
+import { isStop, stands, stops, street } from '../orders/street.ts'
+import type { Stop } from '../orders/street.ts'
+import { clients, light, refuse, sell, stepTrain, train, validTrain } from '../orders/train.ts'
 import { clamp } from '../mesh.ts'
 import { fightBeat } from '../sound/bout.ts'
 import type { Note } from '../sound/mix.ts'
@@ -20,14 +26,16 @@ import { needs, neighbors, offer } from './residents.ts'
 import { floor, foot, fork, liftAngle, ropeHeight, shell } from './places.ts'
 
 const ticks = { cut: 9, bind: 8, raise: 6, climb: 6, down: 6, gather: 6, ride: 10, listen: 3, hew: 100 }
-type Work = keyof typeof ticks | Delivery | Run
+type Work = keyof typeof ticks | Delivery | Run | Batch
 function duration(job: Work) {
+    if (isBatch(job)) return recipes[job].ticks
     if (isRun(job)) return runs[job].interval * (runs[job].count + Number(job === 'boards'))
     return isDelivery(job) ? deliveries[job].ticks : ticks[job]
 }
 type Spot = [number, number]
-type Way = 'tree' | 'jig' | 'fork' | 'lodge' | 'trail' | 'echo' | 'home' | 'load' | 'market' | Run | 'hew' | 'baker'
+type Way = Batch | Stop | 'tree' | 'jig' | 'fork' | 'lodge' | 'trail' | 'echo' | 'home' | 'load' | 'market' | Run | 'hew' | 'baker'
 const destinations: Record<Exclude<Way, 'load'>, Spot> = {
+    ...stands,
     coppice: [-26, -11], cast: [-5, 22], boards: [-5, 5], hew: [-9, 0], baker: [0, 3],
     tree: [-5, 5], jig: [-9, 0], fork: [fork, 0], lodge: [foot, 0], trail: [foot, 0], echo: [foot, 0],
     market: [0, 3], home: [-1, 2],
@@ -49,16 +57,27 @@ export function westRoad(world: World, town: Town) {
     const load = thing(0, 0, 0, 1.9, 0.64, 'Ladder', 'Shoulder', 'Bound with a double turn.')
     world.objects.push(jig, lodge, latch)
     const residents = neighbors(state, land)
+    outfit(state)
+    const salt = street(world, state, jig)
     const inn = lodgings()
     const data = {
-        inn,
+        inn, train: train(),
         wellStage: 0 as Stage, well: 'dry' as 'dry' | 'water' | 'carried' | 'fitted',
         east: 'ruts' as Finish, dug: false, baked: false,
         met: false, open: false, roof: false, resting: false, cleared: false, fell: false,
         build: 'Pure' as Build, style: 'Blade' as Style, ground: null as Spot | null,
         purses: needs.map((n): number => n.budget), filled: [false, false],
     }
+    // Nell, Pell and the oven keep the first three places in old saves.
     let buyer = -1
+    const contact = () => buyer - 3
+    const here = (i: number) => {
+        const stop = stops[i]
+        return !!stop && !state.walking && near(...stands[stop], 0.5)
+    }
+    // Pell needs timber until the lodge opens. Then Mira takes over buying for supper.
+    const buying = (i: number) => data.open && !data.filled[i] && (i === 0 || (i === 1 && inn.stage < 3))
+    const nextBuyer = () => needs.findIndex((_, i) => buying(i))
     let opening = -100
     let drawer: 'put' | 'take' | undefined
     let way: Way | undefined
@@ -123,9 +142,10 @@ export function westRoad(world: World, town: Town) {
         state.sound('lift')
     }
     function stop() {
+        const batch = (work && isBatch(work)) || (way && isBatch(way))
         way = undefined
         work = undefined
-        buyer = -1
+        if (!batch) buyer = -1
         state.tool = 0
         town.walk(hero.x, hero.z)
     }
@@ -141,6 +161,13 @@ export function westRoad(world: World, town: Town) {
         start = state.time
         state.started = start
         twisted = false
+        if (isBatch(task)) {
+            const o = salt.stations[task]
+            state.target = o
+            state.angle = Math.atan2(o.x - hero.x, o.z - hero.z)
+            state.tool = task === 'mine' ? 2 : task === 'chop' || task === 'reap' ? 1 : task === 'barter' ? 0 : 5
+            return
+        }
         if (isRun(task)) {
             state.angle = task === 'coppice' ? Math.PI : 0
             const target = task === 'cast' ? pool : task === 'coppice' ? deadwood : oak
@@ -195,6 +222,10 @@ export function westRoad(world: World, town: Town) {
                 return
             }
         }
+        if (isBatch(to)) {
+            const reason = missing(to, pack)
+            if (reason) return tell(reason)
+        }
         const point = to === 'load' ? data.ground : destinations[to]
         if (!point) return
         const via: Spot[] = []
@@ -211,7 +242,13 @@ export function westRoad(world: World, town: Town) {
         if ((to === 'fork' || to === 'lodge') && hero.x > -15) via.push([-15, 0])
         if (to === 'cast' && hero.x < -19) via.push([-15, 0], [0, 15])
         if (to === 'lodge' && hero.z > 18) via.unshift([0, 15])
-        if (to === 'cast') camera(1.04, 0.32, 7.1)
+        if (isStop(to) || isBatch(to)) {
+            if (to === 'ridge') camera(-1.24, 0.28, 7)
+            else if (to === 'gateBell') camera(-1.12, 0.23, 7)
+            else if (to === 'table') camera(1.35, 0.33, 6.7)
+            else if (to === 'mine') camera(2.34, 0.46, 7)
+            else camera(to === 'bindOak' ? -2.48 : 1.46, 0.52, 7)
+        } else if (to === 'cast') camera(1.04, 0.32, 7.1)
         else if (to === 'coppice') {
             startEvening()
             camera(-0.46, 0.43, 8)
@@ -221,12 +258,27 @@ export function westRoad(world: World, town: Town) {
         else if (to === 'market' || to === 'baker') camera(0.11, 0.14, 6.2)
         else if (to === 'home') camera(1.28, 0.27, 9)
         else camera(-1.28, 0.22, 9.4)
-        buyer = -1
+        if (!isBatch(to)) buyer = -1
         way = to
         town.walk(...point, undefined, via)
     }
     function arrive(to: Way) {
         way = undefined
+        if (isStop(to)) {
+            const i = stops.indexOf(to)
+            if (here(i)) {
+                buyer = 3 + i
+                state.angle = i === 0 ? 1.57 : -1.57
+            }
+            return
+        }
+        if (isBatch(to)) {
+            if (!near(...stands[to], 0.5)) return tell('Couldn’t reach the bench.')
+            const reason = missing(to, pack)
+            if (reason) tell(reason)
+            else begin(to)
+            return
+        }
         switch (to) {
             case 'coppice': case 'boards': case 'cast':
                 if (!at(to) || !bag[runs[to].tool] || pack.shoulder || nextCut(to, bag, inn) === undefined) break
@@ -255,7 +307,7 @@ export function westRoad(world: World, town: Town) {
                 break
             case 'market':
                 data.met = true
-                buyer = data.open ? data.filled.findIndex((done) => !done) : 0
+                buyer = data.open ? nextBuyer() : 0
                 state.angle = buyer === 1 ? 1.89 : -1.8
                 break
             case 'home':
@@ -297,6 +349,19 @@ export function westRoad(world: World, town: Town) {
     // One extra fish on a tight line. The unattended cast still lands its fish.
     const taut = () => work === 'cast' && step % runs.cast.interval >= runs.cast.interval - 5 && !twisted
     function workTick(task: Work) {
+        if (isBatch(task)) {
+            if (step < duration(task)) {
+                if (step % 8 === 1) state.sound(task === 'chop' || task === 'reap' ? 'axe' : 'peg')
+                return
+            }
+            state.tool = 0
+            work = undefined
+            if (near(...stands[task], 0.5) && finishBatch(task, pack)) {
+                if (task === 'chop') salt.stations.chop.until = state.time + 17
+                state.sound('rung')
+            } else tell(missing(task, pack) || 'Work stopped.')
+            return
+        }
         if (isRun(task)) {
             if (task === 'cast' && step % runs.cast.interval === runs.cast.interval - 5) state.sound('echo')
             if (step % runs[task].interval === 0) {
@@ -499,7 +564,7 @@ export function westRoad(world: World, town: Town) {
         }
     }
     function pay(i: number) {
-        if (!data.open || !market() || data.filled[i] || !needs[i]) return
+        if (!market() || !buying(i) || !needs[i]) return
         const bid = offer(i, bag)
         const cash = data.purses[i] ?? 0
         if (!bid || cash < bid.price || !pack.take(bid.item, bid.amount)) return
@@ -527,6 +592,12 @@ export function westRoad(world: World, town: Town) {
     }
     function use(o: Thing) {
         if (fight || data.roof || work) return
+        const stop = salt.stopFor(o)
+        if (stop) {
+            if (pack.shoulder) tell('Set the load down before trading.')
+            else go(stop)
+            return
+        }
         if (o === chest && isOpen()) {
             openChest()
             return
@@ -543,8 +614,9 @@ export function westRoad(world: World, town: Town) {
         if (i === 0 || i === 1) {
             if (market()) {
                 data.met = true
-                buyer = data.filled[i] ? -1 : i
-                if (data.filled[i]) tell(i ? 'Pell has bread in the oven.' : 'Nell · My lad got home by your light.')
+                buyer = !data.open || buying(i) ? i : -1
+                if (buyer < 0 && !data.filled[i]) tell('Pell · Mira buys for the lodge now. My oven’s cold.')
+                else if (data.filled[i]) tell(i ? 'Pell has bread in the oven.' : 'Nell · My lad got home by your light.')
             } else go('market')
         } else if (o === world.horn && (pack.shoulder || hero.x < -20)) {
             tell(pack.shoulder ? 'Set the load down to blow the horn.' : 'The horn only works near the square.')
@@ -556,7 +628,7 @@ export function westRoad(world: World, town: Town) {
         } else if (data.open && inn.stage === 0 && o === deadwood) go('coppice')
         else if (data.open && inn.stage === 2 && !data.ground && o === oak && nextCut('boards', bag, inn) !== undefined) go('boards')
         else if (data.open && inn.stage >= 1 && o === pool && nextCut('cast', bag, inn) !== undefined) go('cast')
-        else if (o === oak && data.met && (!data.open ? !ready() : !data.filled[1] && (bag[logs] ?? 0) < 2)) {
+        else if (o === oak && data.met && (!data.open ? !ready() : buying(1) && (bag[logs] ?? 0) < 2)) {
             go('tree')
         } else {
             if (!['Talk to', 'Look at', 'Dance'].includes(o.verb)) {
@@ -572,6 +644,17 @@ export function westRoad(world: World, town: Town) {
         if (inn.nightRate) {
             state.shift = (state.shift + 180 - dt * (1 - inn.nightRate)) % 180
             if (!evening(t + state.shift)) inn.nightRate = 0
+        }
+        const beats = Math.floor(t / beatSec + 1e-8) - Math.floor(state.time / beatSec + 1e-8)
+        if (beats > 0 && !state.flight) {
+            const train = data.train
+            const before = train.current
+            stepTrain(train, beats)
+            if (train.current !== before && !fight && state.end < t && !work) {
+                if (before === clients.length) tell('The lamps went out. Tansy’s next crew is in.')
+                else if (train.results[before] === 'lost') tell('Rill brought the clapper. The gate bell rings again.')
+                else tell(['Tansy’s crew went home hungry.', 'Orrel tied up the gate bell.', 'Vey left the ridge cold.'][before]!)
+            }
         }
         town.update(t, dt)
         if (data.resting) {
@@ -591,6 +674,7 @@ export function westRoad(world: World, town: Town) {
         if (!outside() || state.walking) drawer = undefined
         if (inn.served && !evening(t + state.shift)) inn.served = false
         residents(data, lit, greeting(), opening, tending() || data.resting)
+        dress(state, land, data.train)
     }
     function act(action: string) {
         if (fight) {
@@ -607,9 +691,41 @@ export function westRoad(world: World, town: Town) {
             state.sound('ring')
         }
         if (work || way || (state.walking && action === 'stop')) {
-            if ((!work || work === 'cut' || work === 'bind' || work === 'hew' || isRun(work)) && action === 'stop') stop()
+            if ((!work || work === 'cut' || work === 'bind' || work === 'hew' || isRun(work) || isBatch(work)) && action === 'stop') stop()
             if (way && action === 'drop') drop()
             return
+        }
+        if (isStop(action)) {
+            if (!pack.shoulder) go(action)
+            return
+        }
+        if (action === 'leaveTrain') {
+            buyer = -1
+            return
+        }
+        const i = contact()
+        if (isBatch(action)) {
+            if (i === data.train.current && clients[i]) go(action)
+            return
+        }
+        if (action === 'lanterns' && i === 0 && here(i) && light(data.train, pack)) {
+            state.sound('lamp')
+            camera(-0.15, 0.22, 7)
+            return
+        }
+        if (i === data.train.current && here(i) && !pack.shoulder) {
+            if (action === 'decline') {
+                refuse(data.train)
+                return
+            }
+            if (action === 'plain' || action === 'fine') {
+                const paid = sell(data.train, pack, action === 'fine')
+                if (paid) {
+                    tell(clients[i]!.name + ' paid ' + paid + ' coins.')
+                    state.sound(i === 2 ? 'lamp' : 'ring')
+                }
+                return
+            }
         }
         if (isDelivery(action)) {
             if (outside() && !data.ground && supplied(action, inn, pack)) begin(action)
@@ -642,7 +758,7 @@ export function westRoad(world: World, town: Town) {
                 break
             case 'baker': if (data.open && inn.stage === 1 && !pack.shoulder) go('baker'); break
             case 'order':
-                if (buyer !== 2 || !market() || !data.open || inn.stage !== 1 || (bag[roll] ?? 0) >= 2) break
+                if (buyer !== 2 || !market() || !data.open || inn.stage !== 1 || supplied('bread', inn, pack)) break
                 if (!pack.buy(2, basket)) tell((bag[coins] ?? 0) < basket ? 'Pell needs nine coins.' : 'Make room for two rolls.')
                 else {
                     buyer = -1
@@ -698,6 +814,7 @@ export function westRoad(world: World, town: Town) {
                 break
             case 'sell': pay(buyer); break
             case 'next':
+                if (!buying(1 - buyer)) break
                 buyer = buyer === 1 ? 0 : 1
                 state.angle = buyer ? 1.89 : -1.8
                 break
@@ -726,6 +843,7 @@ export function westRoad(world: World, town: Town) {
         if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
             !Array.isArray(s.bag) || !Array.isArray(s.loose) || s.loose.length !== s.bag.length ||
             (s.bag.length < roll || s.bag.length > bag.length) ||
+            (s.data.train !== undefined && !validTrain(s.data.train)) ||
             (s.data.wellStage !== undefined && ![0, 1, 2].includes(s.data.wellStage)) ||
             (s.data.well !== undefined && !['dry', 'water', 'carried', 'fitted'].includes(s.data.well)) ||
             (s.data.east !== undefined && !finishes.includes(s.data.east)) ||
@@ -749,7 +867,7 @@ export function westRoad(world: World, town: Town) {
             while (chest.length < bag.length) chest.push(0)
             Object.assign(inn, s.data.inn)
         }
-        Object.assign(data, s.data, { inn })
+        Object.assign(data, s.data, { inn, train: s.data.train ?? train() })
         pack.stride = s.stride ?? 0
         ground(data.ground)
         if (data.open || data.cleared) removeLatch()
@@ -770,7 +888,7 @@ export function westRoad(world: World, town: Town) {
             }
             order = s.duel.order
             start = state.time - turns.length * beatSec
-        } else if (s.work && (Object.hasOwn(ticks, s.work) || isRun(s.work) || isDelivery(s.work))) {
+        } else if (s.work && (Object.hasOwn(ticks, s.work) || isRun(s.work) || isBatch(s.work) || isDelivery(s.work))) {
             begin(s.work)
             step = s.step
             twisted = s.twisted
@@ -799,6 +917,8 @@ export function westRoad(world: World, town: Town) {
         faceHouse()
     }
     return {
+        salt, here, nextBuyer, buying, get contact() { return contact() },
+        get handoff() { return !work && !data.train.oil && here(contact()) },
         act, update, walk, use, data, lodge, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch, toLodge, outside, canHew, wake, taut,
         get drawer() { return drawer },
         get atPulley() {

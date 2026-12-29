@@ -100,6 +100,13 @@ export function light(t: Train, pack: Pack) {
     return true
 }
 
+// The bell and the stove keep their actual fittings even if they arrived after the shift.
+export function highGrade(t: Train, i: number) {
+    const client = clients[i]!
+    return t.results[i] === 'fine' ||
+        (t.results[i] === 'late' && t.purses[i] === client.budget - client.fine.price / 2)
+}
+
 export function validTrain(t: Train) {
     if (!Number.isSafeInteger(t?.round) || t.round < 1 ||
         !Number.isInteger(t.current) || t.current < 0 || t.current > clients.length ||
@@ -109,6 +116,7 @@ export function validTrain(t: Train) {
     const current = clients[t.current]
     if (current ? t.left > current.ticks || t.left <= -grace || t.oil || (race(t) ?? 1) <= 0 : t.left !== 0) return false
     return clients.every((c, i) => {
+        if (!Number.isSafeInteger(t.purses[i])) return false
         const result = t.results[i]
         const paid = c.budget - t.purses[i]!
         if (i >= t.current) return paid === 0 && result === (i === t.current ? 'open' : 'waiting')

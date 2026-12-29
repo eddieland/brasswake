@@ -3,6 +3,7 @@ import type { Road } from '../beasts/field.ts'
 import type { Lights } from '../lights.ts'
 import { still } from '../menus/roll.ts'
 import { clamp, Mesh } from '../mesh.ts'
+import { trainView } from '../orders/scenery.ts'
 import type { Batch, renderer, View } from '../renderer.ts'
 import type { World } from '../world.ts'
 import { mushroom } from '../wild.ts'
@@ -26,6 +27,7 @@ function put(b: Batch, x: number, y: number, z: number, tilt: number, size = 1, 
 export function westView(gpu: ReturnType<typeof renderer>, view: View, world: World, game: Road) {
     const { west, state } = game
     const { data, latch } = west
+    const street = trainView(gpu, view, world.land, state, data.train)
     const base = world.land.height(foot, 0)
     const cabin = gpu.landscape(house(base))
     const cap = new Mesh()
@@ -53,6 +55,7 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     const body = gpu.upload(fenLatch(), 1)
     const claws = gpu.upload(pincer(), 2)
     function light(pools: Lights, t: number, day: number) {
+        street.light(pools, t, day)
         if (!data.open) return
         if (data.filled[0]) {
             pools.add(view, -1, 1.08, 3, 1.5 * (1 - day))
@@ -66,6 +69,7 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
         if (data.inn.stage >= 1) pools.add(view, foot - 4.45, base + floor + 0.65, -1.22, 1.32 + 0.14 * Math.sin(t * 13))
     }
     function draw(depth: boolean, player: Batch) {
+        if (!game.audience) street.draw(depth, still.matches)
         const t = state.time
         cabin()
         if (view.visible(-1, 1, 3, 1.2)) {
@@ -155,7 +159,15 @@ export function westView(gpu: ReturnType<typeof renderer>, view: View, world: Wo
     function camera() {
         const { hero } = state
         const portrait = view.width < 600
-        if (west.atPulley) {
+        if (west.handoff) {
+            // Leave a shoulder of space for the buyer and keep the work above
+            // the choices. Preserve the traveller's orbit and zoom adjustments.
+            const yaw = state.yaw - (west.contact === 1 ? 0.18 : 0)
+            const offset = west.contact ? 0.17 : 0
+            const aim = portrait ? 1.18 : 1.32
+            view.orbit(hero.x + offset * Math.cos(yaw), hero.y + aim, hero.z + offset * Math.sin(yaw),
+                yaw, state.pitch + (portrait ? 0.09 : 0), Math.max(3.5, state.distance - 0.83))
+        } else if (west.atPulley) {
             view.orbit(4.54, 1.62, -3, -0.86, 0.14, 2.63)
             view.f = Math.min(view.width * 0.91, view.height * 0.86)
         } else if (west.way === 'cast' && hero.x < foot + 9) {

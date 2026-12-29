@@ -163,6 +163,7 @@ test('An older lodge and satchel keep their positions and contents on the new ro
     delete snapshot.data.east
     delete snapshot.data.dug
     delete snapshot.data.baked
+    delete snapshot.data.train
     const next = visit()
     next.west.restore(JSON.stringify(snapshot))
     assert.deepEqual(next.west.data.inn.chest, old.west.data.inn.chest)

@@ -33,7 +33,7 @@ export const schema = {
     data: {
         inn: true, wellStage: true, well: true, east: true, dug: true, baked: true, met: true, open: true,
         roof: true, resting: true, cleared: true, fell: true, build: true, style: true, ground: true,
-        purses: true, filled: true,
+        purses: true, filled: true, train: true,
     } satisfies Fields<Save['data']>,
     inn: { stage: true, nightRate: true, bell: true, chest: true, bed: true, served: true } satisfies Fields<Save['data']['inn']>,
     duel: { turns: true, order: true } satisfies Fields<NonNullable<Save['duel']>>,

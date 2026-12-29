@@ -1,3 +1,4 @@
+import { firstClient } from './orders/scenery.ts'
 import { keeper } from './west/lodge.ts'
 import { westView } from './west/render.ts'
 import { beatSec, FrameClock } from './clock.ts'
@@ -515,6 +516,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     view.project(hero.x, hero.y + 1, hero.z)
     const stage = play.audience
     const repair = play.west.atPulley
+    const handoff = play.west.handoff
     const wellView = stage?.site.id === 'well'
     const eastView = stage?.site === sow && (play.focus || (play.seen && !state.walking))
     const focusY = view.sy
@@ -528,6 +530,7 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         if (
             // Keep the camera side of the ring clear, including packs and polearms.
             // Only the carter and occasional distant walkers cross the charge silhouette.
+            (handoff && play.west.salt.bystander(i, o)) ||
             (repair && Math.abs(o.x - 5) < 3 && Math.abs(o.z + 3) < 3) ||
             (wellView && (i % 53 || Math.abs(o.z + 13) < 10)) ||
             (eastView && i !== carter && (i % 29 || Math.abs(o.z) < 12)) ||
@@ -556,7 +559,9 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
         const posed = row < -1
         const meters = Math.sqrt(range)
         const px = pixels / meters
-        const detail = depth ? clamp((px - 125) / 18) : atSill(i) && meters < 18 ? 1 : detailAt(px)
+        const detail = depth ? clamp((px - 125) / 18) :
+            handoff && i >= firstClient && i < firstClient + 8 && meters < 10 ? 2 :
+            atSill(i) && meters < 18 ? 1 : detailAt(px)
         const blend = posed ? clamp(1 - ((atSill(i) ? 20 : a.tool ? 18 : rigRadius(level)) - meters) * 0.5) : 0
         const propFade = Math.floor(blend * 7)
         const distant = !posed || blend > 0

@@ -356,6 +356,16 @@ export function build() {
     // Keep resident routes out of the duel. Restore the tiles for the fencers and the player.
     land.fence(foot - 4, 0, 2, 3)
     land.fence(-9, -1, 1, 0)
+    // Move the two firs behind the stove after planting, retaining the island's seed and jobs.
+    for (const tree of trees) {
+        if (tree.x !== -5 || (tree.z !== -26 && tree.z !== -29)) continue
+        land.blocked[index(tree.x, tree.z)] = 0
+        tree.x = -11
+        tree.y = land.height(tree.x, tree.z)
+        land.fence(tree.x, tree.z, 0, 0)
+    }
+    // Keep paths clear of the shift table, common oven, gate bell and ridge stove.
+    for (const [x, z] of [[4, 6], [4, 8], [-3, -13], [-7, -28]] as const) land.fence(x, z, 0, 0)
     const lane = index(-5, 7)
     // Leave the lamplighter a working space on the edge of the market.
     const saved = land.blocked.slice()

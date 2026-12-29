@@ -1,6 +1,6 @@
 import { bagSize } from '../bag/carry.ts'
 import type { Pack } from './cargo.ts'
-import { braid, coins, fibre, fish, itemNames, logs, roll, trophyStart } from './cargo.ts'
+import { appleRoll, braid, coins, fibre, fish, itemNames, logs, roll, trophyStart } from './cargo.ts'
 
 export const keeper = 44
 export const saltBell = trophyStart
@@ -50,6 +50,7 @@ export const isDelivery = (job: string): job is Delivery => Object.hasOwn(delive
 
 export function supplied(job: Delivery, inn: Lodgings, pack: Pack) {
     const { stage, item, count } = deliveries[job]
+    if (job === 'bread') return inn.stage === stage && !pack.shoulder && (pack.bag[roll] ?? 0) + (pack.bag[appleRoll] ?? 0) >= count
     return inn.stage === stage && (item < 0 ? pack.shoulder : !pack.shoulder && (pack.bag[item] ?? 0) >= count)
 }
 
@@ -57,7 +58,11 @@ export function deliver(job: Delivery, inn: Lodgings, pack: Pack) {
     if (!supplied(job, inn, pack)) return false
     const { item, count } = deliveries[job]
     if (item < 0) pack.shoulder = false
-    else pack.take(item, count)
+    else if (job === 'bread') {
+        const plain = Math.min(count, pack.bag[roll] ?? 0)
+        if (plain) pack.take(roll, plain)
+        if (plain < count) pack.take(appleRoll, count - plain)
+    } else pack.take(item, count)
     if (job === 'balance') inn.bell = true
     inn.stage++
     return true

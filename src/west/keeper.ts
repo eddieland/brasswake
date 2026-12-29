@@ -141,7 +141,7 @@ export function keeperTalk(game: Game, option: Option) {
             return [bag[logs] + ' logs · ' + bag[fibre] + ' bark fibre']
         }
         if (west.market()) {
-            const ask = data.filled.findIndex((v) => !v)
+            const ask = west.nextBuyer()
             const buying = inn.stage === 1 && money >= basket
             if (buying) option('baker', 'Pell’s two rolls · ' + basket + 'c', 'roll')
             if (ask >= 0 && (!buying || ask === 0 || offer(ask, bag))) option('talk', 'Talk to ' + (ask ? 'Pell' : 'Nell'), 'talk')
