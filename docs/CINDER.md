@@ -135,3 +135,48 @@ is accepted.
 The pictures use the desk at pixel ratio 1 with 1,200 residents. The phone view is Low with reduced motion.
 The wide view is High. Day starts at noon, night at midnight. The warnings are 350 ms into their final tick.
 The daytime pictures follow Careful, the fall follows Greedy and the night pictures follow Expert.
+
+## How much of a frame
+
+Run `node desk/cinder-frames.mjs` after building. This covers 7,562 frames per size at 36 frames a tick.
+The return walk accounts for 2,630 frames including the trip out and both stops. The other 4,932 cover
+two small victories and three fights with Mother through damage, unravelling and a fall. Each includes
+four more ticks to see the result. The desk runs the ordinary clock, rigs, culling and both passes in
+Chromium with 1,200 residents at pixel ratio 1. This long count intercepts the WebGL clear and draw calls
+before rasterisation. Each pair below gives the peak total and the peak shadow count, already included
+in the total. The two peaks can fall on different frames.
+
+| View | Pinlouse | Skeinling | Mother Purl | Market, three stops and home |
+| --- | ---: | ---: | ---: | ---: |
+| 390 × 844 Low | 63 / 30 | 53 / 27 | 50 / 25 | 114 / 60 |
+| 1440 × 900 High | 83 / 37 | 78 / 35 | 75 / 31 | 149 / 72 |
+
+Sampling the walk every 100 ms first gave 150 calls. At 60 Hz, three frames through the gate reached
+151. The landscape index now runs up one column of sectors and back down the next. Neighbouring visible
+sectors can share a submission. The same trip now stays within the budget of 150 including shadows.
+The denser test also caught an order resolving one frame late. A 17, 16, 17 ms sequence repeated twelve
+times can leave the tick fraction two machine epsilons short. The resolver now tolerates that roundoff.
+The boundary test still accepts an order with one millisecond left.
+
+On a separate trip starting at 17:00 in rain, the starter Blade took 29 ticks at Pinlouse, 23 at
+Skeinling and 25 to free Mother. The 390 × 844 touch visit used reduced motion and restored a desk
+checkpoint with an order queued after the first snap. All three prizes were in the satchel in Bellwick.
+
+### Rendered time
+
+`node desk/cinder-frames.mjs --live` runs the desk's live clock with every draw enabled. At Mother,
+discard six warmup frames and keep the next 24. The first column of times measures work on the calling
+thread, including the desk's text pass and submitting WebGL commands. The interval is the time between
+consecutive animation callbacks before the simulation's stall cap. Both columns show median / 95th
+percentile in ms, using the nearest rank.
+
+| Chromium 156, SwiftShader | CPU ms | Frame interval ms | Peak calls including shadows |
+| --- | ---: | ---: | ---: |
+| 390 × 844 Low, other checks running | 5.3 / 28.8 | 566.6 / 883.3 | 45 |
+| 390 × 844 Low, repeated alone | 3.7 / 15.1 | 349.9 / 400.0 | 45 |
+| 1440 × 900 High | 4.0 / 25.5 | 2,816.6 / 3,216.5 | 71 |
+
+Software rendering missed the **16.7 ms** target at both sizes. There is no hardware GPU here. A phone
+viewport with touch emulation checks the layout, taps and call count. Sustained frame delivery, touch
+latency and sound latency on a physical device remain unverified. The production browser checks
+reported no console errors.
