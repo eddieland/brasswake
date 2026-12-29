@@ -207,6 +207,26 @@ test('Bellwick desk in Chromium', { timeout: 180000 }, async t => {
                 assert.match(await screen(), /Walking/)
             }
         })
+        await t.test('A finger held over an eight-coin sale cannot accept four. Tap again at the new price', async () => {
+            await viewport(390, 844)
+            await navigate('/?desk&skip&defer')
+            await call('visit', { people: 30, bag: { 'Hearth roll': 2 } })
+            await call('press', 'Tansy')
+            await call('step', 1199)
+            assert.match(await screen(), /Sell 2 rolls · 8c/)
+            const down = () => cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y: 605 }] })
+            const up = () => cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+            await down()
+            await call('step', 1)
+            await up()
+            assert.match(await screen(), /Sell 2 rolls · 4c/)
+            await down()
+            await up()
+            assert.match(await screen(), /Paid 4c/)
+            await call('press', 'Bag')
+            assert.match(await screen(), /Coins, 4/)
+            assert.doesNotMatch(await screen(), /Hearth roll/)
+        })
         // Install before the next visit so we also count its very first frame.
         await cdp('Page.enable')
         const counter = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{

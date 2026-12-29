@@ -7,7 +7,7 @@ import type { Bout, Build, Order, Style } from '../combat/bout.ts'
 import type { Town } from '../life.ts'
 import { finishBatch, isBatch, missing, recipes } from '../orders/bench.ts'
 import type { Batch } from '../orders/bench.ts'
-import { dress, outfit } from '../orders/scenery.ts'
+import { dress, endOfCrew, onDuty, outfit } from '../orders/scenery.ts'
 import { isStop, stands, stops, street } from '../orders/street.ts'
 import type { Stop } from '../orders/street.ts'
 import { clients, light, refuse, sell, stepTrain, train, validTrain } from '../orders/train.ts'
@@ -245,6 +245,7 @@ export function westRoad(world: World, town: Town) {
         if (isStop(to) || isBatch(to)) {
             if (to === 'ridge') camera(-1.24, 0.28, 7)
             else if (to === 'gateBell') camera(-1.12, 0.23, 7)
+            else if (to === 'table' && data.train.oil) camera(-0.15, 0.22, 7)
             else if (to === 'table') camera(1.35, 0.33, 6.7)
             else if (to === 'mine') camera(2.34, 0.46, 7)
             else camera(to === 'bindOak' ? -2.48 : 1.46, 0.52, 7)
@@ -917,8 +918,12 @@ export function westRoad(world: World, town: Town) {
         faceHouse()
     }
     return {
+        get crowdEnd() { return Math.max(state.count, endOfCrew) },
+        resident(i: number) {
+            return i < state.count || onDuty(data.train, i) ? state.people[i] : undefined
+        },
         salt, here, nextBuyer, buying, get contact() { return contact() },
-        get handoff() { return !work && !data.train.oil && here(contact()) },
+        get handoff() { return !work && (!data.train.oil || contact() !== 0) && here(contact()) },
         act, update, walk, use, data, lodge, latch, groundLoad: load, near, greeting, market, atFork, ready, loadBeyondLatch, toLodge, outside, canHew, wake, taut,
         get drawer() { return drawer },
         get atPulley() {

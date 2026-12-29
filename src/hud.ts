@@ -172,8 +172,8 @@ export function hud(
         c.fillRect(-r * 2, -r * 2, r * 4, r * 4)
         c.imageSmoothingEnabled = false
         c.drawImage(map, (-72.5 - hero.x) * f, (-72.5 - hero.z) * f, 145 * f, 145 * f)
-        for (let i = 0; i < state.count; i++) {
-            const p = state.people[i]?.target
+        for (let i = 0, end = play.west.crowdEnd; i < end; i++) {
+            const p = play.west.resident(i)?.target
             if (p && Math.abs(p.x - hero.x) < 24 && Math.abs(p.z - hero.z) < 24) {
                 const x = (p.x - hero.x) * f,
                     y = (p.z - hero.z) * f
@@ -584,7 +584,7 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         }
         const line = play.destination && open !== 0
             ? open === -1 ? `Walking to ${play.destination.name} · ${play.destination.kind}` : ''
-            : t < state.end ? state.line : ''
+            : open !== 1 && t < state.end ? state.line : ''
         if (toast.textContent !== line) {
             toast.textContent = line
         }
@@ -608,12 +608,12 @@ ${levels[quality.level]} · ${counts.passes} passes · ${(counts.bytes / 1048576
         let n = 0
         const max = w < 600 ? 2 : 3
         const greeting = play.west.greeting()
-        const end = play.west.buyer >= 0 ? 0 : greeting ? 2 : state.count
+        const end = play.west.buyer >= 0 ? 0 : greeting ? 2 : play.west.crowdEnd
         v.project(hero.x, hero.y + 1.54, hero.z)
         const center = v.sy,
             clearance = v.f / v.depth
         for (let i = greeting ? 1 : 0; i < end; i++) {
-            const p = state.people[i]
+            const p = play.west.resident(i)
             if (!p) {
                 continue
             }

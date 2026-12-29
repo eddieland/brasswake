@@ -226,7 +226,7 @@ body {
     .roll #town header { padding: 8px; gap: 0 6px; }
     #town header > svg { width: 29px; }
     #atlas {
-        width: min(180px, 100%, 21dvh);
+        width: min(160px, 100%, 18dvh);
         margin-bottom: 6px;
     }
     #town .bw-panel:has(#atlas) {
@@ -352,6 +352,13 @@ body {
 #west strong {
     color: var(--thread);
     font: normal 1.1em 'Bellwick Cut', serif;
+}
+#west.trading strong {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+@media (max-width: 600px) {
+    #west.trading strong { font-size: min(1.1em, 5.6vw); white-space: normal; }
 }
 #west p:not(:empty) { margin: 4px auto; }
 #west div {

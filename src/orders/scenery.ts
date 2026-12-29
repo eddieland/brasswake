@@ -56,6 +56,18 @@ function shut(r: Result | undefined) {
     return r === 'missed' || r === 'refused'
 }
 
+// A thin crowd still has its cast. Include only the people actually working
+// at a stall, coming down the pass or carrying lanterns beyond the slider limit.
+export const endOfCrew = 62
+export function onDuty(train: Train, i: number) {
+    if (i < firstClient) return false
+    if (i < 51) return true
+    if (i === 51) return race(train) !== undefined || train.results[1] === 'lost'
+    if (i < 54) return served(train.results[0])
+    if (i < 56) return served(train.results[2])
+    return i < endOfCrew && train.oil > 0
+}
+
 function stand(p: Resident, land: Land, x: number, z: number, angle: number, activity: string) {
     const o = p.target
     o.x = x
@@ -73,7 +85,7 @@ const good = ['still warm!', 'all clear!', 'thaw your boots here']
 const bad = ['gone home hungry', 'too thick to see', 'snow in the grate']
 
 export function dress(state: Street, land: Land, train: Train) {
-    const { time, people, count } = state
+    const { time, people } = state
     const beat = time / beatSec
     for (let i = 0; i < company.length; i++) {
         const [x, z] = company[i]!
@@ -117,7 +129,7 @@ export function dress(state: Street, land: Land, train: Train) {
     if (!train.oil) return
     // A pair of lanes round the market and the windward shoulder of the ridge.
     // Keep the loop on the saved oil clock and interpolate the walk between ticks.
-    for (let i = 56; i < Math.min(count, 62); i++) {
+    for (let i = 56; i < endOfCrew; i++) {
         const p = people[i]!
         const phase = (burn - train.oil + beat % 1 + 144 - 4 * (i - 56)) % 144
         const north = phase < 72
@@ -372,7 +384,7 @@ export function trainView(gpu: ReturnType<typeof renderer>, view: View, land: La
         pools.add(view, -2.17, 2.27, -12.51, 0.93 - 0.49 * day)
         if (served(train.results[2])) pools.add(view, -5.85, base + 1.05, -28.3, 1.54 - 0.61 * day + 0.08 * Math.cos(11 * t))
         if (!train.oil) return
-        for (let i = 56; i < Math.min(62, state.count); i++) {
+        for (let i = 56; i < endOfCrew; i++) {
             const o = state.people[i]!.target
             pools.add(view, o.x, o.y + 2.6, o.z, 1.73 * (1 - day))
         }
@@ -401,7 +413,7 @@ export function trainView(gpu: ReturnType<typeof renderer>, view: View, land: La
             }
         }
         if (!train.oil) return
-        for (let i = 56; i < Math.min(62, state.count); i++) {
+        for (let i = 56; i < endOfCrew; i++) {
             const p = state.people[i]!
             const o = p.target
             if (p.load !== 9 || !gpu.visible(o.x, o.y + 2.89, o.z, 1.34)) continue

@@ -102,6 +102,10 @@ export function keeperTalk(game: Game, option: Option) {
             return ['Oak bar on the ground']
         }
         if (inn.stage === 1 && west.buyer === 2 && west.market()) {
+            if (supplied('bread', inn, pack)) {
+                lodge()
+                return ['Pell', 'Two rolls already. Mira’s waiting.']
+            }
             if (money >= basket) option('order', 'Buy two rolls · ' + basket + 'c', 'roll')
             else if (!data.filled[0]) option('talk', 'Talk to Nell', 'talk')
             river()

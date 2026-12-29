@@ -21,14 +21,22 @@ export function remember(game: Game, query: URLSearchParams) {
         game.tell('Could not read the last visit.')
     }
     west.wake(trial && !last)
-    // The sky advances even when nobody is playing. It does not claim the save.
-    let saved = west.save(false)
+    // Avoid competing writes on every idle tick. Record a crossed deadline at
+    // once and the exact remaining ticks with any action or when hiding the tab.
+    function stamp() {
+        const s = west.snapshot(false)
+        const { train } = s.data
+        return JSON.stringify({ ...s, data: { ...s.data, train: { ...train, left: train.left > 0, oil: train.oil > 0 } } })
+    }
+    const remaining = () => west.data.train.left + west.data.train.oil
+    let saved = stamp()
+    let left = remaining()
     function write(force = false) {
         const now = Math.floor(state.time / beatSec)
         if (stale || state.flight || (!force && tick === now)) return
         tick = now
-        const progress = west.save(false)
-        if (progress === saved) return
+        const progress = stamp()
+        if (progress === saved && (!force || left === remaining())) return
         try {
             // An older tab must never put an installed ladder back on a shoulder.
             if (localStorage.getItem(key) !== last) {
@@ -40,6 +48,7 @@ export function remember(game: Game, query: URLSearchParams) {
             localStorage.setItem(key, text)
             last = text
             saved = progress
+            left = remaining()
             if (unavailable) game.tell('Visit saved.')
             unavailable = false
         } catch (error) {

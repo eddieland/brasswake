@@ -7,7 +7,7 @@ import { forecast } from '../combat/forecast.ts'
 import type { Input } from '../input.ts'
 import type { Road } from '../beasts/field.ts'
 import { keeperTalk } from './keeper.ts'
-import { isRun, orderFor } from './lodge.ts'
+import { isRun, orderFor, supplied } from './lodge.ts'
 import { button } from '../menus/index.ts'
 import type { Icon } from '../menus/index.ts'
 import { braid, bush, fibre, logs, truffle, wick } from './cargo.ts'
@@ -281,7 +281,9 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 if (bid) option('sell', 'Sell ' + bid.label + ' · ' + bid.price + 'c')
                 else if (buyer === 1) option('tree', 'Cut logs', 'axe')
                 else option('lodge', 'West lodge', 'ladder')
-                if (data.inn.stage === 1 && buyer === 1) option('baker', 'Buy rolls', 'roll')
+                if (data.inn.stage === 1 && buyer === 1 && !supplied('bread', data.inn, pack)) {
+                    option('baker', 'Buy rolls', 'roll')
+                }
                 if (bid || buyer === 1) option('lodge', 'Back to Mira', 'map')
                 if (west.buying(1 - buyer)) option('next', buyer ? 'Talk to Nell' : 'Talk to Pell')
                 const line = buyer === 0 && bid ? 'My lad got home by your light. One wick will do.' : needs[buyer]?.line

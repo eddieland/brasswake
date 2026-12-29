@@ -62,7 +62,7 @@ export function press(name: string) {
 // return that object. Never read an object's note or a resident's next line.
 function nearby(page: Page, name?: string) {
     const { canvas, view, play, input, world } = page
-    const { hero, count, people, flight } = play.state
+    const { hero, flight } = play.state
     if (flight || play.fight || play.west.fight || input.ui.menu || input.ui.open !== -1) return []
     const candidates: { thing: Thing, distance: number }[] = []
     function consider(thing: Thing) {
@@ -73,7 +73,10 @@ function nearby(page: Page, name?: string) {
     for (const thing of world.objects) consider(thing)
     // The encounter camera clears passers-by from the lane even though
     // the crowd still simulates their routes for the rest of town.
-    if (!play.audience) for (let i = 0; i < count; i++) consider(people[i]!.target)
+    if (!play.audience) for (let i = 0, end = play.west.crowdEnd; i < end; i++) {
+        const p = play.west.resident(i)
+        if (p) consider(p.target)
+    }
     candidates.sort((a, b) => a.distance - b.distance)
     const found = []
     const before = { ...input.ui }

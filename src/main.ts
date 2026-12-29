@@ -117,6 +117,7 @@ function instance(b: Batch, x: number, y: number, z: number, a: number, scale: n
     d[i + 6] = value
 }
 // Tilt up over steep banks and curtain walls when the line to the player would go through them.
+const vault = world.objects.find(o => o.name === 'Solar vault')!
 let lift = 0
 function clearance(yaw: number, pitch: number, distance: number, dt: number) {
     const dx = -Math.sin(yaw)
@@ -138,6 +139,12 @@ function clearance(yaw: number, pitch: number, distance: number, dt: number) {
         if ((Math.abs(a - 7) < 1.9 && Math.abs(z - 1) < 1.56) ||
             (Math.abs(a - 8) < 1.9 && Math.abs(z + 5) < 1.56)) {
             y = Math.max(y, 2.85)
+        }
+        // Leaving the Well restores the last road camera. From the lodge its
+        // long boom can end inside the stepped roof of the solar vault.
+        if (Math.abs(x - vault.x) < vault.w && Math.abs(z - vault.z) < vault.w) {
+            const cap = Math.abs(x - vault.x) < 2 && Math.abs(z - vault.z) < 3.5
+            y = Math.max(y, vault.y + (cap ? vault.h : 4.8))
         }
         if (Math.abs(x - world.giant.x) < 4.6 && z > -57 && z < -43) {
             y = 15
@@ -228,8 +235,8 @@ function animate(t: number, swing: number, dt: number) {
     if (scan) {
         nextLook = t + 0.2
         runners.fill(0)
-        for (let i = 0; i < state.count; i++) {
-            const p = state.people[i]
+        for (let i = 0, end = play.west.crowdEnd; i < end; i++) {
+            const p = play.west.resident(i)
             if (p?.moving) {
                 runners[index(p.target.x * 0.4, p.target.z * 0.4)] = i + 1
             }
@@ -272,8 +279,8 @@ function animate(t: number, swing: number, dt: number) {
     }
     beasts.animate(rig, t)
     const radius = rigRadius(quality.level)
-    for (let i = 0; i < state.count; i++) {
-        const a = state.people[i]
+    for (let i = 0, end = play.west.crowdEnd; i < end; i++) {
+        const a = play.west.resident(i)
         if (!a) {
             continue
         }
@@ -521,8 +528,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     const eastView = stage?.site === sow && (play.focus || (play.seen && !state.walking))
     const focusY = view.sy
     const focusDepth = view.depth
-    for (let i = 0; i < state.count; i++) {
-        const a = state.people[i]
+    for (let i = 0, end = play.west.crowdEnd; i < end; i++) {
+        const a = play.west.resident(i)
         if (!a) {
             continue
         }

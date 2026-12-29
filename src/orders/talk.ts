@@ -49,7 +49,7 @@ export function mapCall(t: Train) {
 
 export function timeLeft(t: Train) {
     const runner = race(t)
-    return t.left <= 0 ? 'Late · Half pay for ' + clock(t.left + grace) :
+    return t.left <= 0 ? 'Late · ½ pay · ' + clock(t.left + grace) :
         runner !== undefined ? 'Rill in ' + clock(runner) : clock(t.left) + ' left'
 }
 
@@ -102,11 +102,15 @@ export function exchanges(game: Game, option: Option) {
         const purse = bag[coins] ?? 0
         if (t.current !== i) {
             const end = outcome(t, i)
+            if (t.oil) {
+                if (i === 0) option('gateBell', 'Follow the moths · Gate', 'bell')
+                if (i === 1) option('ridge', 'Up to Vey’s stove', 'map')
+                if (i === 2) option('table', 'Back to the table', 'roll')
+                leave()
+                return ['Moth lanterns · ' + clock(t.oil), i ? end :
+                    'Follow the lights north. The next salt crew comes when the oil runs out.']
+            }
             if (i === 0 && t.current === clients.length) {
-                if (t.oil) {
-                    leave()
-                    return ['Moth lanterns · ' + clock(t.oil), 'Follow the lights north. The next salt crew comes when the oil runs out.']
-                }
                 if (!at) invite()
                 else if (purse >= lampCost) option('lanterns', 'Light the road · ' + lampCost + 'c', 'coins')
                 else if (west.data.open) option('lodge', 'West lodge', 'ladder')
@@ -141,7 +145,7 @@ export function exchanges(game: Game, option: Option) {
         else if (i === 0 && bag[sheaf]) line = 'One sheaf makes five. Add an apple for 12c a pair. Plain pays 8c.'
         else if (i === 2 && bag[casting]) line = 'One casting pays 12c. Bring two for a lined stove and I’ll give you all 20c.'
         else if (i === 1 && race(t) !== undefined) line = 'Fog’s in. Rill’s bringing oak. First clapper gets paid. Oak 8c, star 16c.'
-        return [client.name + ' · ' + t.purses[i] + 'c · ' + timeLeft(t), line]
+        return [client.name + ' · up to ' + fine.price + 'c · ' + timeLeft(t), line]
     }
     return { invite, visit }
 }
