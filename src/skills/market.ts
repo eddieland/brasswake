@@ -1,9 +1,11 @@
+import { shotLimit } from '../bag/carry.ts'
 import { styles } from '../combat/bout.ts'
 import type { Build, Style } from '../combat/bout.ts'
 import { dice } from '../mesh.ts'
 import { capacity, stemTime } from './cut.ts'
 import { loads, profiles, sites } from './loads.ts'
 import type { Hunt, Load } from './loads.ts'
+import { saltTrade } from './orders.ts'
 
 export const goods = ['roll', 'shaft', 'chip', 'mend'] as const
 type Good = (typeof goods)[number]
@@ -26,6 +28,7 @@ const people = {
 export type Life = keyof typeof people
 export const lives = ['pure', 'half', 'round', 'maker', 'fighter', 'short'] satisfies Life[]
 export type Trial = 'thin' | 'road' | 'corner' | 'reserve' | 'dump' | 'away' | 'camp' | 'siege' | 'silent'
+    | 'orders' | 'unlit' | 'fares'
 const road = [
     ['pole', 1],
     ['ladder', 3],
@@ -100,6 +103,10 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
             workers.push(g)
         }
     }
+    const funded = trial === 'orders' || trial === 'unlit'
+    const trade = funded || trial === 'fares' ? saltTrade(life, seed, minutes, trial !== 'unlit') : undefined
+    const dispatch = { posted: 0, claimed: 0, empty: 0, paid: 0 }
+    let hold = 0
     const thin = trial === 'thin'
     const reserve = trial !== 'corner'
     let till = 6000
@@ -210,6 +217,7 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
         }
     }
     function company(tick: number) {
+        let frost = false
         for (let i = 0; i < 27; i++) {
             const main = styles[i % 3] ?? 'Blade'
             const kind = profiles[Math.floor(i / 3) % 3] ?? 'Pure'
@@ -227,6 +235,7 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
             }
             civicWear = bundle.wear
             returns += a.win
+            if (a.win && (tick + i) % 5 === 4) frost = true
             const freight = 24 + 36 * a.win
             ledger.freight += freight
             till += freight
@@ -235,6 +244,13 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
         const bill = Math.floor(Math.max(0, till - 6000) / 3)
         till -= bill
         ledger.imports += bill
+        // One return for this visitor from the first successful resident load in frost.
+        // Ring-fence the price for the whole shift, including a second try after a loss.
+        if (funded && !road[stage] && frost && till >= 90) {
+            dispatch.posted++
+            hold = 90
+            till -= hold
+        }
     }
     function shock(day: number, tick: number) {
         if (trial === 'dump' && day === 8 && tick === 0) {
@@ -269,8 +285,18 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
     }
     function outing() {
         time += minutes
+        if (trade) {
+            const turn = trade.visit(coins, travel > 0)
+            coins = turn.purse
+            if (turn.worked) return
+        }
         if (travel) {
             travel--
+            return
+        }
+        const repeat = funded && !road[stage]
+        if (repeat && !hold) {
+            dispatch.empty++
             return
         }
         const make = life === 'maker'
@@ -327,6 +353,14 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
         const site = Math.min(4, Math.floor(stage / 2))
         const shelter = trial === 'camp' || detour
         const hunt = sites[site] ?? 'Kiln ram'
+        // As in Worth, reserve the largest kit for a funded departure. Only bill actual use.
+        if (repeat && !check({
+            roll: 4, shaft: 1 + (style === 'Bow' ? shotLimit : 0),
+            chip: 1 + (style === 'Spark' ? shotLimit : 0) + (shelter ? 2 : 0), mend: Number(wear >= 46),
+        })) {
+            blocked++
+            return
+        }
         // A second line to the same landing: secure the tow rope under the roost instead.
         const a = draw(shelter ? 'Malt rook' : hunt, build, style, luck())
         const danger = trial === 'siege'
@@ -358,7 +392,23 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
         }
         // Underwrite a broke carrier in kind. No change, resale or cash prize on relief.
         const charge = 4 + (route['weapon'] === undefined ? 3 : 0) + (make ? 40 : 0)
-        if (price + charge > coins) {
+        if (repeat) {
+            const sponsored = price + charge > coins
+            if (!sponsored) {
+                coins -= price + charge
+                ledger.dues += charge
+                ledger.bought += price
+                till += price
+            }
+            if (win) {
+                const reward = sponsored ? 18 : hold
+                dispatch.claimed++
+                dispatch.paid += reward
+                coins += reward
+                till += hold - reward
+                hold = 0
+            }
+        } else if (price + charge > coins) {
             ledger.relief += price
             if (!thin) {
                 const wage = 6 + 12 * win
@@ -372,7 +422,7 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
             ledger.dues += charge
             ledger.bought += price
         }
-        till += price
+        if (!repeat) till += price
         wear = bundle.wear
         spent += price
         if (make) {
@@ -444,6 +494,8 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
             while (time - start < (away ? 0 : Math.min(session, (tick + 1) * 10))) {
                 outing()
             }
+            till += hold
+            hold = 0
         }
         daily.push({
             day,
@@ -458,6 +510,8 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
     }
     return {
         route,
+        dispatch,
+        orders: trade?.report,
         cutting,
         daily,
         ledger,
