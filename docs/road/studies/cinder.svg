@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1170" height="1008" viewBox="0 0 1170 1008" font-family="DejaVu Sans,sans-serif" fill="#211c2c">
+<title>At the Cinder Scar • six cutouts on the approach, then at fifty pixels</title>
+<defs>
+  <g id="visitor" fill="#a6321a">
+    <path d="M-7-92l6-5 9 3 3 8-5 8 1 5 10 4 3 23-8-2-2-12-1 12 6 15-8 2 2 25 8 3-1 3H3L0-26-6-4-2 0h-15l5-6 1-25-6-2 6-18-2-8-6 13-4-6 8-19 10-3z"/>
+    <path d="M-7-77l-17 4-3 6 20-4M17-50l19-17-14 19-7 3"/>
+  </g>
+  <g id="cut">
+    <path d="M0 0h390v440H0z" fill="#f4deb8"/>
+    <path d="M0 87h390M0 184h390M0 281h390M0 378h390" stroke="#ceac87" stroke-dasharray="2 5"/>
+    <path fill="#e2bb91" d="M0 328l74-36 42 21 46-12 58 29 72-42 25 7 73-54v137H0z"/>
+    <path fill="#cc9875" d="M0 323l69 5 130 38 191-44v56H0z"/>
+    <path fill="#ffeccd" d="M0 379h390v61H0z"/>
+    <use xlink:href="#visitor" x="52" y="378"/>
+    <path d="M0 378h390" stroke="#783637" stroke-width="2"/>
+  </g>
+  <g id="palm">
+    <path d="M-22-125l-63 71-5 39-16 15h29l7-47 53-33L0-111zm11 29-25 56 11 26-8 14h21l-4-39 32-48z"/>
+    <path d="M-11-168l-42-77-3-54 19-8 8 65L0-200zm-3 11-64-53-17-60 16-13 16 62 55 31zM0-155l-94-26-39-37 7-20 46 39 63 5z"/>
+  </g>
+  <g id="loads">
+    <use xlink:href="#palm"/><use xlink:href="#palm" transform="scale(-1 1)"/>
+    <path d="M-48-133l34-63-3-91 16-48 19 47-5 81 39 51-8 46-29 32-35-5z"/>
+    <path d="M-21-148l-34-6-36 19-3 16 16 4 14-7 5 9 26-1z"/>
+  </g>
+  <g id="wake">
+    <path fill-rule="evenodd" d="M-99-49l-29-18 17-26 53-7 43-127 49-36 30 5 39 32 16 64-14 62 37-27-21 60-43 31-51 11-59-10-14 27-20 8-2-24 6-28-33 33-19 1zm66-55 31-15 50-6 30 13 11-55-12-43-41-18-26 28z"/>
+    <path d="M32-38l31 28-5 10H39L8-40zm38-19 49 30 6 18-53-9-28-33zM-85-88l-48-42 37 7 27 35zm126-28-18-34 15-27 13 36 19-25-10 40z"/>
+  </g>
+  <g id="ore">
+    <path d="M-100-156l52-46 75-20 62 33 52 83-42-31 23 59-47-32 35 62-70-29 4 47 10 26H28L9-76-2-37l-14 21 11 16h-39l23-82-38 36-23 3-5-49-36-13z"/>
+    <path d="M-78-169l-76-73 38 15-2-54 52 95-45-143 65 98-7-65 33 69 28-76 17 83 61-61-20 86 54-33-19 58z"/>
+    <path d="M-65-67l-37 36-12-4 16-17 16-51 36-11zm84-120 88 30 44 74-51-21-38-28z"/>
+  </g>
+  <g id="spindle">
+    <path fill-rule="evenodd" d="M-12-204l-30-32-42-88-13 3-8-17 61-25 7 16-12 8 38 95 15 14zm-11 41-72-49-32 75 18 19 26-54 54 58zM-105-150l-19 12-10 20 18 104 14-108zm-11 9-10 19 8 26 8-26z"/>
+    <path d="M-15-125l-55 35-22 86-16 4h31l23-75 46-12zm-9 13-8 73 15 29-12 10h26l-11-47 24-68z"/>
+  </g>
+  <g id="purl">
+    <use xlink:href="#spindle"/><use xlink:href="#spindle" transform="scale(-1 1)"/>
+    <path d="M0-263l14 24 24-7-13 28 26 47-15 66-24 25-13-13-14 19-29-47-8-51 26-43-14-34 23 8z"/>
+    <path d="M-37-308Q0-270 39-306M-108-134Q-44-29 0-178Q35-52 111-140" fill="none" stroke="#211c2c" stroke-width="5"/>
+  </g>
+  <g id="skiff">
+    <path d="M-145-154l71 28 126-2 76-57-34 86-78 45-50 3-59-32zM-24-86l-5 27-68 48 4 11h-32l23-31 41-48zM-9-64l-12 37 8 27h-26l6-52zM32-88l46 65 33 23H71L13-60zM54-105l60 45-8 38-8-32-61-28z"/>
+    <path d="M-11-92l-13-214 11-10 8 20 6 204zm8-196 75 59-10 41 22 28-75 19zM-60-108l-15-79-49-19-21-20 20-11 34 22 39 3 17 88z"/>
+  </g>
+  <g id="tongs">
+    <path d="M0-122l-48-67-43-11-46 28-3 63 50 41-22-49 21-23 33 25 1 33 24 16-37 39-8 27h25l21-35 41-9zM0-150l-57-83-44-24-23 15-18-19 46-20 86 37L6-191z"/>
+  </g>
+  <g id="pair">
+    <use xlink:href="#tongs"/><use xlink:href="#tongs" transform="scale(-1 1)"/>
+    <path d="M-27-140l24-146 31 119L0-67zM-15-37l-8 37h46l-8-37z"/>
+  </g>
+</defs>
+<path fill="#211c2c" d="M0 0h1170v1008H0z"/>
+<text fill="#ffe1b4" font-size="21" letter-spacing="4" x="20" y="38">BRASSWAKE   /   CINDER SCAR</text>
+<text fill="#ffe1b4" font-size="16" x="1148" y="37" text-anchor="end">Visitor 2.16   ·   45 px per stone</text>
+<g font-size="19" font-weight="bold">
+  <g transform="translate(0 62)"><use xlink:href="#cut"/><use xlink:href="#loads" x="232" y="378"/><text x="18" y="416">01   /   The Carrying Tree</text><use xlink:href="#loads" transform="translate(350 434) scale(.149)"/></g>
+  <g transform="translate(390 62)"><use xlink:href="#cut"/><use xlink:href="#wake" x="222" y="378"/><text x="18" y="416">02   /   Crookwater</text><use xlink:href="#wake" transform="translate(350 434) scale(.19)"/></g>
+  <g transform="translate(780 62)"><use xlink:href="#cut"/><use xlink:href="#ore" x="230" y="378"/><text x="18" y="416">03   /   Hacklepit</text><use xlink:href="#ore" transform="translate(350 434) scale(.152)"/></g>
+  <g transform="translate(0 506)"><use xlink:href="#cut"/><use xlink:href="#purl" x="230" y="378"/><text x="18" y="416">04   /   Mother Purl</text><use xlink:href="#purl" transform="translate(350 434) scale(.138)"/></g>
+  <g transform="translate(390 506)"><use xlink:href="#cut"/><use xlink:href="#skiff" x="230" y="378"/><text x="18" y="416">05   /   Mudkeel</text><use xlink:href="#skiff" transform="translate(350 434) scale(.158)"/></g>
+  <g transform="translate(780 506)"><use xlink:href="#cut"/><use xlink:href="#pair" x="232" y="378"/><text x="18" y="416">06   /   Tongfather</text><use xlink:href="#pair" transform="translate(350 434) scale(.175)"/></g>
+</g>
+<path stroke="#211c2c" stroke-width="4" d="M390 60v900M780 60v900"/>
+<text x="20" y="985" fill="#ffe1b4" font-size="16" letter-spacing="2">ON THE ROAD    /    390 PX WIDE</text>
+<text x="1148" y="985" fill="#ffe1b4" font-size="16" text-anchor="end">Small cuts at 50 px high</text>
+</svg>
