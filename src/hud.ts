@@ -7,7 +7,7 @@ import type { Road } from './beasts/field.ts'
 import { trophy } from './beasts/prizes.ts'
 import { well } from './beasts/well.ts'
 import { encounters, sites, sow } from './beasts/road.ts'
-import { braid, bush, coins, fibre, itemNames, roll, trophyStart, truffle, wick } from './west/cargo.ts'
+import { appleRoll, braid, bush, casting, coins, fibre, itemNames, oakClapper, roll, sheaf, starClapper, trophyStart, truffle, wick } from './west/cargo.ts'
 import { foot, shell } from './west/places.ts'
 import { plain, twisted } from './west/residents.ts'
 import { gate } from './menus/gate.ts'
@@ -82,6 +82,16 @@ items[wick] = 'echo'
 items[braid] = 'sheaf'
 items[coins] = 'coins'
 items[roll] = 'roll'
+items[sheaf] = 'sheaf'
+items[appleRoll] = 'apple'
+items[oakClapper] = 'wood'
+items[starClapper] = 'bell'
+items[casting] = 'chips'
+descriptions[sheaf] = 'Five rolls at the common oven. Add an apple for a sweet batch.'
+descriptions[appleRoll] = 'Tansy’s favourite. Eat one for sixty quick steps.'
+descriptions[oakClapper] = 'A dull knock for Orrel’s gate bell.'
+descriptions[starClapper] = 'Carries clear to the ridge from Orrel’s gate.'
+descriptions[casting] = 'Vey can build a ridge stove with one. Two will line it.'
 descriptions[roll] = 'A brisk walk for the next sixty steps with a free shoulder.'
 descriptions[fibre] = 'For rungs or an oak bar at the jig.'
 descriptions[wick] = 'A plain wick for the night carts.'
@@ -262,9 +272,15 @@ export function hud(
         play.tell('Sixty quick steps.')
         close()
     }
+    const eatApple = button('Eat an apple roll', 'apple')
+    eatApple.onclick = () => {
+        if (play.west.work || !state.pack.eat(appleRoll)) return
+        play.tell('Sixty quick steps.')
+        close()
+    }
     const discard = button('Leave one')
     discard.hidden = true
-    const bag = panel('Satchel', grid, shoulder, eat, discard)
+    const bag = panel('Satchel', grid, shoulder, eat, eatApple, discard)
     const purse = bag.querySelector('h2')!
     bag.id = 'satchel'
     bag.tabIndex = -1
@@ -498,6 +514,7 @@ export function hud(
         }
         if (open === 0) {
             if (westData.open && shoulder.textContent !== 'Set bar down') shoulder.textContent = 'Set bar down'
+            eatApple.hidden = !state.bag[appleRoll] || state.pack.shoulder || !!play.west.work || state.pack.stride > 0
             eat.hidden = !state.bag[roll] || state.pack.shoulder || !!play.west.work || state.pack.stride > 0
             const label = westData.inn.stage === 1 && state.bag[roll] === 2 ? 'Eat one of Mira’s rolls' : 'Eat a roll · Walk faster'
             if (eat.textContent !== label) eat.textContent = label

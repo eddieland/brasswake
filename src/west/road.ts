@@ -725,7 +725,7 @@ export function westRoad(world: World, town: Town) {
         const s = JSON.parse(json) as ReturnType<typeof snapshot>
         if (!s?.data || !Number.isFinite(s.x) || !Number.isFinite(s.z) || Math.max(Math.abs(s.x), Math.abs(s.z)) > 70 ||
             !Array.isArray(s.bag) || !Array.isArray(s.loose) || s.loose.length !== s.bag.length ||
-            (s.bag.length !== bag.length && s.bag.length !== bush && s.bag.length !== truffle && s.bag.length !== roll) ||
+            (s.bag.length < roll || s.bag.length > bag.length) ||
             (s.data.wellStage !== undefined && ![0, 1, 2].includes(s.data.wellStage)) ||
             (s.data.well !== undefined && !['dry', 'water', 'carried', 'fitted'].includes(s.data.well)) ||
             (s.data.east !== undefined && !finishes.includes(s.data.east)) ||
@@ -734,7 +734,7 @@ export function westRoad(world: World, town: Town) {
             !s.loose.every((n) => Number.isSafeInteger(n) && n >= 0) ||
             !s.bag.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n >= (s.loose[i] ?? 0))) return
         if (s.stride !== undefined && (!Number.isInteger(s.stride) || s.stride < 0 || s.stride > 60)) return
-        // Older visits predate the roll, truffle or axle bush. Never renumber the cargo.
+        // Older visits predate the roll, truffle, axle bush or salt road goods. Never renumber the cargo.
         const oldLength = s.bag.length
         while (s.bag.length < bag.length) {
             s.bag.push(0)

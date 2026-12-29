@@ -12,9 +12,15 @@ export const coins = braid + 1
 export const roll = coins + 1
 export const truffle = roll + 1
 export const bush = truffle + 1
+export const sheaf = bush + 1
+export const appleRoll = sheaf + 1
+export const oakClapper = appleRoll + 1
+export const starClapper = oakClapper + 1
+export const casting = starClapper + 1
 export const itemNames = [
     'Hatchet', 'Rod', 'Pick', 'Horn', 'Log', 'Bream', 'Ore', 'Brooch', 'Apple',
     ...encounters.map((a) => a.prize), 'Bark fibre', 'Blue wick', 'Braided wick', 'Coins', 'Hearth roll', sow.prize, well.prize,
+    'Sheaf', 'Apple roll', 'Oak clapper', 'Star clapper', 'Hollow casting',
 ]
 
 // Counts are by kind, including the loose part of each pile. Only money shares a place.
@@ -44,8 +50,8 @@ export function cargo() {
         take(coins, price)
         return add(roll, amount, true)
     }
-    function eat() {
-        if (pack.shoulder || pack.stride || !take(roll)) return false
+    function eat(item = roll) {
+        if (pack.shoulder || pack.stride || (item !== roll && item !== appleRoll) || !take(item)) return false
         pack.stride = 60
         return true
     }
