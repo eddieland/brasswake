@@ -86,6 +86,31 @@ test('Walking home past Brinehand keeps the road clear of passing offers', () =>
     assert.equal(road.state.hero.z, 4)
 })
 
+test('Stopping beside the ash road keeps the traveller and the offer in view from either side', () => {
+    const { road, advance } = session('skip')
+    const view = new View()
+    const { hero } = road.state
+    for (const site of seam) {
+        for (const dx of [-5, 5]) {
+            road.walk(site.x + dx, site.z + 3)
+            advance(310)
+            assert.equal(road.seen?.site, site)
+            assert.equal(road.focus, undefined)
+            for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+                view.width = width
+                view.height = height
+                roadCamera(view, road)
+                for (const [x, y, z] of [[hero.x, hero.y + 1, hero.z],
+                    [site.x, road.seen!.body.y + site.height, site.z]] as const) {
+                    assert.ok(view.project(x, y, z))
+                    assert.ok(view.sx > 24 && view.sx < width - 24)
+                    assert.ok(view.sy > 60 && view.sy < height - 270)
+                }
+            }
+        }
+    }
+})
+
 test('The ridge stays below the sightline when approaching the Well from the north', () => {
     const { world, road, advance } = session('skip')
     const view = new View()
@@ -145,6 +170,19 @@ test('A fall names the lost plume and leaves the traveller’s secured one alone
     assert.match(road.lesson, /Lost · Sieve plume/)
     assert.equal(pack.bag[plume], 1)
     assert.equal(pack.loose[plume], 0)
+})
+
+test('A fall counts repeated loose trophies without including the one already taken home', () => {
+    const { road, advance } = session('boss=purl')
+    const { pack } = road.state
+    const spool = seamStart + 2
+    pack.add(spool, 1, true)
+    pack.add(spool, 2)
+    road.challenge()
+    advance(240)
+    assert.match(road.lesson, /Lost · Cinder spool ×2/)
+    assert.equal(pack.bag[spool], 1)
+    assert.equal(pack.loose[spool], 0)
 })
 
 test('A fall explains the blow, repeats dice on request and returns the satchel intact', () => {

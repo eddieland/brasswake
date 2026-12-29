@@ -386,9 +386,11 @@ for (const site of seam) {
         for (const v of views) {
             const report = v.report()
             console.log(site.name, v.view.width, report)
-            assert.ok(report.clearance > 5)
-            assert.ok(report.minimum.every(fraction => fraction > 0.12))
-            assert.ok(report.smallest.every(area => area >= 128))
+            assert.ok(report.clearance > 24)
+            // Traveller, face, then each raised needle in turn.
+            assert.ok(report.minimum[0]! > 0.95 && report.minimum[1]! > 0.65)
+            assert.ok(report.minimum.slice(2).every(fraction => fraction > 0.8))
+            assert.ok(report.smallest.every(area => area >= 300))
         }
     })
 }

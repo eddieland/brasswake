@@ -46,7 +46,7 @@ export function roadCamera(v: View, road: Road) {
     if (!a) return
     const o = a.body
     const { hero, pitch, yaw, distance } = road.state
-    if (seam.some(site => site === a.site) && (road.focus || (road.seen && !road.state.walking))) {
+    if (road.focus && seam.some(site => site === a.site)) {
         // Look along the stitch from one side. A stationary lens keeps the spacing
         // between stones constant from the first pin through the pull.
         const big = a.site === purl

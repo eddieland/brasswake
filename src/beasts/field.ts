@@ -378,7 +378,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             lesson = why
             if (site !== sow) {
                 const { loose, shoulder } = state.pack
-                const lost = loose.flatMap((count, i) => count ? [itemNames[i]] : [])
+                const lost = loose.flatMap((count, i) =>
+                    count ? [count > 1 ? `${itemNames[i]} ×${count}` : itemNames[i]] : [])
                 if (shoulder) lost.push(data.open ? 'Oak bar' : 'Ladder')
                 if (lost.length) lesson += lost.length === 1 ? ' Lost · ' + lost[0] : ' Loose cargo lost.'
                 state.pack.fall()

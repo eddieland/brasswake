@@ -301,7 +301,7 @@ export function panel(
         } else {
             const cue = guidance(g, !road.state.pack.shoulder)
             const queued =
-                site === sow && road.order === 'answer'
+                (site === sow || g.thread) && road.order === 'answer'
                     ? 'Answer · strike first · no block'
                     : site === sow && (road.order === 'back' || road.order === 'close')
                       ? `${next} · One step queued · press to clear`
