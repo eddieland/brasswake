@@ -15,8 +15,10 @@
 - Carry the ladder along the [west road](west-road.jpg) one step per tick. The front hand can leave the rail to fight.
   A Pure can follow the two echoes past the latch. Once the [ladder stands](west-lodge.jpg), the roof and cart rope
   are open for good.
-- The new watch needs fuel and the night carts need light. Pell pays six for two local logs. Nell pays nine for
-  a roof wick or her whole fourteen for one twisted on the double ring. Each household takes one delivery.
+- The new watch needs fuel and the night carts need light. Pell pays six for two local logs until the lodge opens.
+  Nell pays nine for a roof wick or her whole fourteen for one twisted on the double ring. Each takes one delivery.
+- The [salt road](ORDERS.md) passes one timed order from the shift table to the gate to the ridge. Light the
+  moths to bring in another crew. They use play time, including when you’re elsewhere in town.
 - After the lamp, [Mira can open the west lodge](LODGE.md). The stove, supper window and door stay. The chest
   holds goods here, the bed sets the next starting place and a hot roll quickens sixty unloaded steps.
 - Take the north gate to meet Brinehand, Sievewing and Ninth Toll. Each offers a loaned kit and a trophy. The road
@@ -42,6 +44,7 @@
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | What should the first minute feel like? | [Flight and walk](FIRST-MINUTE.md) · [World measurements](MEASUREMENTS.md)                                                          |
 | What did a stranger do next?            | [The first half hour](FIRST-HALF-HOUR.md) · Five visits, the changes and what still gets in the way                                  |
+| Who still wants to work?               | [The salt road and first hour](ORDERS.md) · [The same 300 towns for a month](ORDERS-MONTH.md)                                      |
 | How did the island get its ferry?       | [Three sketches](ISLAND.md) · [Paper trials](ISLAND-PAPER.md) · [The missed ferry](REASON.md) · [Six crossings](ISLAND-PLAY.md)     |
 | Why spend a bell or leave a space free? | [Combat](COMBAT.md) · [Skills](SKILLS.md) · [The bag](BAG.md) · [Worth](WORTH.md)                                                   |
 | What lies beyond the north gate?       | [The north road](BEASTS.md) · [Sievewing and Ninth Toll in pictures, play and trials](NORTH.md)                                    |

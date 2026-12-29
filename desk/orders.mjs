@@ -1,0 +1,180 @@
+// One hour from the flight. Use the same touch targets, camera and clock as any other desk visit.
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { browser } from './browser.mjs'
+
+const out = 'desk-out/orders'
+mkdirSync(out, { recursive: true })
+
+await browser(async ({ call, evaluate, navigate, viewport }) => {
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await viewport(width, height)
+        await navigate('/?desk&defer')
+        const look = () => call('look')
+        const step = ticks => call('step', ticks)
+        const clock = () => evaluate('brasswake.inspect().time')
+        const train = () => evaluate('brasswake.inspect().progress.data.train')
+        async function press(name, ticks) {
+            try { await call('press', name) }
+            catch (error) {
+                console.log(width, await clock(), await look())
+                throw error
+            }
+            if (ticks) await step(ticks)
+        }
+        async function shot(label) {
+            if (process.env.NO_SHOTS) return
+            const data = await call('shot', { width, height, dpr: 1 })
+            writeFileSync(out + '/' + label + '-' + width + '.png', Buffer.from(data.split(',')[1], 'base64'))
+            console.log(width, await clock(), label, (await train()).results)
+        }
+        async function trip(place) {
+            await press((await look()).includes('World map') ? 'World map' : 'Map')
+            await press(place)
+            assert.ok((await call('until', 'arrive')).met)
+        }
+        async function balance(amount) {
+            await press('Bag')
+            assert.ok((await look()).includes('Coins, ' + amount), await look())
+            await press('Bag')
+        }
+        await step(16)
+        await shot('market')
+        await press('Tansy', 6)
+        await shot('hungry')
+        await press('Cut sheaf', 30)
+        await press('Cut log', 35)
+        await press('Trade log', 10)
+        await press('Bake 5 apple rolls', 65)
+        await press('Take to Tansy', 5)
+        await press('Sell 2 apple rolls', 5)
+        await shot('apple')
+        await press('Orrel', 18)
+        await press('Cut log', 38)
+        await press('Bind oak', 60)
+        await press('Take to Orrel', 20)
+        await press('Sell oak', 4)
+        await shot('oak')
+        await press('Vey', 18)
+        await shot('cold')
+        for (let i = 0; i < 2; i++) {
+            await press('Mine ore', 68)
+            await press('Pour casting', 128)
+        }
+        await press('Take to Vey', 26)
+        await press('Sell 2 castings', 5)
+        assert.deepEqual((await train()).purses, [0, 8, 0])
+        await shot('lined')
+        await balance(40)
+        await press('Tansy', 30)
+        await press('Light the road', 9)
+        await shot('moths')
+        await balance(16)
+        await press('Leave')
+
+        // No orders gate the lodge. Use the leftover sweet rolls at Mira’s table.
+        await press('Talk to Nell', 8)
+        await press('Cut wood', 20)
+        await press('Bind at the jig', 20)
+        await press('Take the west road', 30)
+        await press('Follow echoes', 40)
+        await press('Raise the ladder', 9)
+        await press('Braid wick', 9)
+        await press('Cut blue wick', 4)
+        await press('Twist now', 4)
+        await press('Take braid', 9)
+        await press('Light peat', 10)
+        await press('Give two rolls', 10)
+        await step({ ms: 600000 - await clock() })
+        await shot('ten')
+        await press('Cut timber', 130)
+        await press('Shape bar', 120)
+        await press('Carry bar', 55)
+        await press('Fit oak bar', 35)
+        assert.match(await look(), /We’re open/)
+        await press('Chest')
+        await press('Stow Apple roll')
+        await press('Close')
+        await step((await train()).oil)
+        assert.equal((await train()).round, 2)
+        await press('Map')
+        await shot('map')
+        await press('Tansy', 36)
+
+        // A repeat run takes the cheaper bread and the better bell. Wait for a changed price.
+        await press('Cut sheaf', 30)
+        await press('Bake 5 rolls', 65)
+        await press('Take to Tansy', 5)
+        await press('Sell 2 rolls')
+        await press('Orrel', 18)
+        await press('Mine ore', 62)
+        await press('Cast star', 88)
+        await press('Take to Orrel', 18)
+        await press('Sell star', 7)
+        await shot('star')
+        await press('Vey', 20)
+        await press('Mine ore', 70)
+        await press('Pour casting', 128)
+        await press('Take to Vey', 26)
+        await press('Leave')
+        for (const name of ['Bellwick', 'Crownfrost', 'Ochre Reach', 'Lantern Fen', 'Cinder Scar', 'Brambleholt']) {
+            await trip(name)
+            await step(160)
+        }
+        await trip('Vey')
+        await step((await train()).left)
+        assert.match(await look(), /Sell 1 casting · 6c/)
+        await shot('late')
+        await press('Sell 1 casting')
+        await balance(46)
+        await press('Tansy', 30)
+        await press('Light the road', 5)
+        await balance(22)
+        await press('Follow the moths', 20)
+        await shot('gate')
+        await press('Up to Vey’s stove', 20)
+        await shot('ridge')
+        await press('Back to the table', 30)
+        await step((await train()).oil)
+
+        // No food this time. Watch the other runner finish while still holding our clapper.
+        await press('Say no')
+        await shot('empty')
+        await press('Orrel', 20)
+        await press('Cut log', 35)
+        await press('Bind oak', 60)
+        await press('Take to Orrel', 20)
+        await step((await train()).left - 900)
+        assert.match(await look(), /Rill beat you/)
+        await shot('rill')
+        await press('Vey', 20)
+        await step({ ms: 3600000 - await clock() })
+        assert.equal(await clock(), 3600000)
+        assert.deepEqual((await train()).results, ['refused', 'lost', 'open'])
+        await balance(22)
+        await shot('hour')
+
+        // A separate visit to check the costly option at exactly its price.
+        await call('visit', { bag: { Coins: 36, 'Apple roll': 2, 'Star clapper': 1, 'Hollow casting': 2 }, hour: 14 })
+        await press('Tansy', 6)
+        await press('Sell 2 apple rolls')
+        await press('Orrel', 20)
+        await press('Sell star')
+        await press('Vey', 20)
+        await press('Sell 2 castings')
+        await press('Tansy', 33)
+        await balance(84)
+        await shot('offer')
+        await press('Lights and coat', 8)
+        await shot('silk')
+        const lit = await call('save')
+        assert.ok(lit.progress.data.train.coat)
+        await step(700)
+        await shot('worn')
+        await call('load', lit)
+        await step(992)
+        assert.equal((await train()).coat, false)
+        assert.equal((await train()).round, 2)
+        await shot('gone')
+    }
+})
