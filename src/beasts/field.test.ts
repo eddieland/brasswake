@@ -32,6 +32,23 @@ function session(query: string) {
     return { world, road, advance }
 }
 
+test('A 600 ms order resolves on the same boundary at 60 Hz and in one-millisecond steps', () => {
+    const { road } = session('boss=purl')
+    road.challenge()
+    let now = 100
+    const frame = (ms: number) => road.update((now += ms) / 1000, ms / 1000)
+    road.command('close')
+    for (let i = 0; i < 36; i++) frame(i % 3 === 1 ? 16 : 17)
+    assert.equal(road.fight?.tick, 1)
+    assert.equal(road.fight?.left.tile, 3)
+    for (let i = 0; i < 599; i++) frame(1)
+    assert.equal(road.fight?.tick, 1)
+    road.command('back')
+    frame(1)
+    assert.equal(road.fight?.tick, 2)
+    assert.equal(road.fight?.thread?.mark, 2)
+})
+
 test('Walk from the market past all the sites and leave without spending anything', () => {
     const { road, advance } = session('skip')
     const bag = [...road.state.bag]

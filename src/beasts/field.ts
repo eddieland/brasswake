@@ -510,7 +510,9 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
     function engage(g: Contest, a: Action, t: number, dt: number) {
         if (ended < 0) {
             fraction += dt / tickSec
-            if (fraction >= 1 - Number.EPSILON) {
+            // Thirty-six 17/16/17 ms frames can sum to 0.9999999999999996.
+            // Allow accumulated roundoff at the boundary, well below a nanosecond.
+            if (fraction >= 1 - 1e-12) {
                 fraction = Math.max(0, fraction - 1)
                 resolve(g, a, t)
             }
