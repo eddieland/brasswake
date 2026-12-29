@@ -109,6 +109,10 @@ export function westRoad(world: World, town: Town) {
     function camera(yaw: number, pitch: number, distance: number) {
         Object.assign(state, { yaw, pitch, distance, flight: false })
     }
+    function faceTable() {
+        if (data.train.oil) camera(-0.15, 0.22, 7)
+        else camera(1.35, 0.33, 6.7)
+    }
     function place(x: number, z: number, y = land.height(x, z)) {
         Object.assign(hero, { x, z, y })
     }
@@ -245,8 +249,7 @@ export function westRoad(world: World, town: Town) {
         if (isStop(to) || isBatch(to)) {
             if (to === 'ridge') camera(-1.24, 0.28, 7)
             else if (to === 'gateBell') camera(-1.12, 0.23, 7)
-            else if (to === 'table' && data.train.oil) camera(-0.15, 0.22, 7)
-            else if (to === 'table') camera(1.35, 0.33, 6.7)
+            else if (to === 'table') faceTable()
             else if (to === 'mine') camera(2.34, 0.46, 7)
             else camera(to === 'bindOak' ? -2.48 : 1.46, 0.52, 7)
         } else if (to === 'cast') camera(1.04, 0.32, 7.1)
@@ -651,7 +654,11 @@ export function westRoad(world: World, town: Town) {
             const train = data.train
             const before = train.current
             stepTrain(train, beats)
-            if (train.current !== before && !fight && state.end < t && !work) {
+            if (before === clients.length && !train.oil && train.current === 0 && contact() === 0 && here(0)) {
+                // Turn back from the procession so the next meal or empty table is in view.
+                faceTable()
+                state.angle = 1.57
+            } else if (train.current !== before && !fight && state.end < t && !work) {
                 if (before === clients.length) tell('The lamps went out. Tansy’s next crew is in.')
                 else if (train.results[before] === 'lost') tell('Rill brought the clapper. The gate bell rings again.')
                 else tell(['Tansy’s crew went home hungry.', 'Orrel tied up the gate bell.', 'Vey left the ridge cold.'][before]!)
@@ -709,9 +716,11 @@ export function westRoad(world: World, town: Town) {
             if (i === data.train.current && clients[i]) go(action)
             return
         }
-        if (action === 'lanterns' && i === 0 && here(i) && light(data.train, pack)) {
+        if ((action === 'lanterns' || action === 'silk') && i === 0 && here(i) && !pack.shoulder &&
+            light(data.train, pack, action === 'silk')) {
             state.sound('lamp')
-            camera(-0.15, 0.22, 7)
+            faceTable()
+            if (data.train.coat) state.angle = Math.PI
             return
         }
         if (i === data.train.current && here(i) && !pack.shoulder) {

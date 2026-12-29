@@ -1,3 +1,4 @@
+import { burn } from './orders/train.ts'
 import { firstClient } from './orders/scenery.ts'
 import { keeper } from './west/lodge.ts'
 import { westView } from './west/render.ts'
@@ -57,7 +58,9 @@ const houses = world.houses.map((h) => ({
     door: gpu.upload(h.door),
     o: h.target,
 }))
-const people = gpu.upload(figure(3, true), 1)
+const traveller = gpu.upload(figure(3, true), 1)
+const silk = gpu.upload(figure(3, true, 'bright'), 1)
+const worn = gpu.upload(figure(3, true, 'worn'), 1)
 const hands = gpu.upload(tools(), limit + 1)
 const chips = gpu.upload(fragments(1), maxRigs)
 const dust = gpu.upload(fragments(2), maxRigs)
@@ -504,6 +507,8 @@ function scene(t: number, day: number, phase: number, distance: number, depth: b
     }
     const swing = Math.sin((t * Math.PI) / beatSec)
     const dance = state.dance > t
+    const { coat, oil } = play.west.data.train
+    const people = !coat ? traveller : oil > burn / 3 ? silk : worn
     pose(
         people,
         hero.x,

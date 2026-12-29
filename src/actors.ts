@@ -59,7 +59,8 @@ function face(m: Mesh, style: number) {
     }
 }
 // Creases run down the full panel. The hem and device share its joints.
-function mantle(m: Mesh, hero: boolean) {
+type Silk = 'bright' | 'worn'
+function mantle(m: Mesh, hero: boolean, silk?: Silk) {
     m.part = 5
     m.dye = 0
     m.surface = fabric.cloth
@@ -67,7 +68,7 @@ function mantle(m: Mesh, hero: boolean) {
     const widths = [0.149, 0.149, 0.171, 0.198, 0.237, 0.292, 0.295]
     const back = [-0.142, -0.289, -0.276, -0.269, -0.295, -0.367, -0.372]
     const point = (i: number, j: number): Point => [
-        ((widths[j] ?? 0) * i) / 3,
+        ((widths[j] ?? 0) * i) / (silk ? 2.53 : 3),
         heights[j] ?? 0,
         (back[j] ?? 0) + Math.abs(i) * 0.005 + (i % 2 === 0 ? 0 : -0.018),
     ]
@@ -79,7 +80,30 @@ function mantle(m: Mesh, hero: boolean) {
                 b = point(i + 1, j),
                 d = point(i, j + 1),
                 e = point(i + 1, j + 1)
-            if (hero && Math.abs(i + 0.5) < 1 && (j === 1 || j === 2)) {
+            if (silk) {
+                // Gold eyes and paired wings follow the six pleats of the existing rig.
+                // As the oil falls the bright border goes and the red lining shows.
+                const fresh = silk === 'bright'
+                const trim = fresh ? 0xffd343 : 0xbc773c
+                const wing = fresh ? 0x26edd2 : 0x4b9290
+                const cloth = shade(fresh ? 0x15457b : 0x63303a, i % 2 ? 0.84 : 1.08)
+                const ruby = fresh ? 0xff4935 : 0xaf351c
+                const n = Math.floor(Math.abs(i + 0.5))
+                const [top, outer, tip, bottom] = i < 0 ? [b, a, d, e] : [a, b, e, d]
+                if (j === 0 || j === 5) m.quad(a, b, e, d, fresh || !n ? trim : ruby)
+                else if (j === 1 && n !== 1) {
+                    m.tri(top, outer, tip, n ? wing : cloth)
+                    m.tri(top, tip, bottom, n ? cloth : trim)
+                } else if (j === 1) m.quad(a, b, e, d, trim)
+                else if (j === 2 && n < 2) m.quad(top, outer, tip, bottom, n ? wing : trim, wing, wing, wing)
+                else if (j === 3 && n < 2) {
+                    m.tri(top, outer, tip, n ? ruby : trim)
+                    m.tri(top, tip, bottom, n ? trim : cloth)
+                } else if (j === 4 && n === 1 && fresh) {
+                    m.tri(top, outer, bottom, wing)
+                    m.tri(outer, tip, bottom, cloth)
+                } else m.quad(a, b, e, d, cloth)
+            } else if (hero && Math.abs(i + 0.5) < 1 && (j === 1 || j === 2)) {
                 if ((i === -1) === (j === 1)) {
                     m.tri(a, b, d, j === 1 ? tone : gold)
                     m.tri(b, e, d, j === 1 ? gold : tone)
@@ -147,7 +171,7 @@ function garmentJoints(m: Mesh) {
         v[i + 8] = (v[i + 8] ?? 0) + joint * 32
     }
 }
-export function figure(style: number, close = false) {
+export function figure(style: number, close = false, silk?: Silk) {
     if (!close || style === -1) {
         const simple = outline(Math.max(0, style), style === -1)
         garmentJoints(simple)
@@ -186,7 +210,7 @@ export function figure(style: number, close = false) {
         m.surface = fabric.mail
         cut(m, 0xa2aeb6, 6, [1.053, 0.177, 0.153, 0, 0], [1.362, 0.263, 0.204, 0, 0], [1.49, 0.212, 0.158, 0, 0])
 
-        mantle(m, style === 3)
+        mantle(m, style === 3, silk)
     }
     m.part = 0
     face(m, style)

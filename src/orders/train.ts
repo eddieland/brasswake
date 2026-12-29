@@ -21,13 +21,14 @@ export const clients = [
 ] as const
 
 export const lampCost = 24
+export const coatCost = 60
 export const burn = 1000
 export const grace = 100
 export type Result = 'waiting' | 'open' | 'plain' | 'fine' | 'late' | 'lost' | 'missed' | 'refused'
 
 export function train() {
     return {
-        round: 1, current: 0, left: Number(clients[0].ticks), oil: 0,
+        round: 1, current: 0, left: Number(clients[0].ticks), oil: 0, coat: false,
         purses: clients.map((c): number => c.budget),
         results: clients.map((_, i): Result => i === 0 ? 'open' : 'waiting'),
     }
@@ -94,8 +95,9 @@ export function sell(t: Train, pack: Pack, fine: boolean) {
     return bid.price
 }
 
-export function light(t: Train, pack: Pack) {
-    if (t.current !== clients.length || t.oil || !pack.take(coins, lampCost)) return false
+export function light(t: Train, pack: Pack, coat = false) {
+    if (t.current !== clients.length || t.oil || !pack.take(coins, lampCost + (coat ? coatCost : 0))) return false
+    t.coat = coat
     t.oil = burn
     return true
 }
@@ -111,6 +113,7 @@ export function validTrain(t: Train) {
     if (!Number.isSafeInteger(t?.round) || t.round < 1 ||
         !Number.isInteger(t.current) || t.current < 0 || t.current > clients.length ||
         !Number.isInteger(t.left) || !Number.isInteger(t.oil) || t.oil < 0 || t.oil > burn ||
+        (t.coat !== undefined && (typeof t.coat !== 'boolean' || (t.coat && !t.oil))) ||
         !Array.isArray(t.results) || !Array.isArray(t.purses) ||
         t.results.length !== clients.length || t.purses.length !== clients.length) return false
     const current = clients[t.current]

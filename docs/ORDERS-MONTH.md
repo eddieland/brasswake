@@ -5,25 +5,26 @@ She spends 1,632c on the lights, earns 250c from Tansy and gives up 29 wholesale
 In the month with funded return freight too, she keeps **31,475c**. Bakers still own all thirty largest purses.
 The lamps give her something to buy. They leave the advantage of selling bread in bulk largely intact.
 
-## Four visits to each of 300 towns
+## Five visits to each of 300 towns
 
 Before reproduces the original month. Train adds the playable orders and a chance to pay for more lights.
-Funded also replaces automatic repeat fares with a limited bid from the cooperative. Dark uses funded freight
-but the visitor never pays to relight the road. Only the salt train is part of this change in Bellwick.
+Silk adds an optional 60c commission on every third lighting to test the one missing good. Funded takes
+Train and replaces automatic repeat fares with a limited bid from the cooperative. Dark uses funded freight
+but the visitor never pays to relight the road. The lights and the coat are both playable in Bellwick.
 The cooperative, wholesale sales, high circuit and travel policies are headless experiments.
 
 Day 30 coins are lower medians of 50 visits per row. The last line sums the individual purses.
 The last column counts five-minute turns in Funded when the visitor wanted repeat freight and found none.
 
-| Visitor | Before | Train | Funded | Dark | No bid |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Pure Spark | 27,775 | 21,839 | 14,581 | 16,578 | 7,241 |
-| Half Bow | 25,190 | 19,700 | 11,786 | 13,408 | 7,196 |
-| Round Blade | 35,724 | 28,559 | 22,348 | 25,984 | 5,108 |
-| Baker with escort | 44,294 | 40,665 | 31,189 | 33,537 | 7,524 |
-| Fighter, Pure Bow | 20,654 | 19,005 | 9,407 | 11,033 | 14,230 |
-| Short, Pure Blade | 10,108 | 8,107 | 7,319 | 8,272 | 754 |
-| Total | 8,199,963 | 6,913,537 | 4,832,197 | 5,439,919 | 42,053 |
+| Visitor | Before | Train | Silk | Funded | Dark | No bid |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pure Spark | 27,775 | 21,839 | 20,140 | 14,581 | 16,578 | 7,241 |
+| Half Bow | 25,190 | 19,700 | 17,965 | 11,786 | 13,408 | 7,196 |
+| Round Blade | 35,724 | 28,559 | 26,939 | 22,348 | 25,984 | 5,108 |
+| Baker with escort | 44,294 | 40,665 | 39,363 | 31,189 | 33,537 | 7,524 |
+| Fighter, Pure Bow | 20,654 | 19,005 | 17,672 | 9,407 | 11,033 | 14,230 |
+| Short, Pure Blade | 10,108 | 8,107 | 7,747 | 7,319 | 8,272 | 754 |
+| Total | 8,199,963 | 6,913,537 | 6,506,237 | 4,832,197 | 5,439,919 | 42,053 |
 
 The original baker is seed 17. In Funded she starts with 120c, sells 37,509c to the stalls, earns 7,758c in
 first fares, 23,760c on 264 funded returns and 294c from Tansy. She buys 16,378c in supplies, 600c in gear
@@ -95,12 +96,20 @@ Wholesale production falls from 7,957,230 to 7,882,050 rolls, 9,652,722 to 9,585
 8,601,318 to 8,539,122 chips and 319,509 to 316,549 repairs. Every town makes all four.
 Charging [the 25 workshop goods](../src/worth/stock.ts) to completed projects and equipment yields one
 zero in both months. Nobody orders a **coat**. These six profiles have no wardrobe purchases.
-This tells us what the model leaves out. It cannot establish whether a traveller would want a coat.
+That gap suggested a purchase a successful maker could show off without buying a faster road.
+
+In **Silk**, a visitor lights the road on the same terms as in Train. On every third lighting, if at least
+120c will remain, the visitor commissions a moth coat from the workshop as well. The workshop fits
+**6,772 coats** using 20,316 fibre. All 25 goods now have at least one maker somewhere. The extra charge
+is 406,320c across 300 towns. Together, 20,646 lightings and the coats cost 901,824c. Changes in later
+decisions bring cash down by 407,300c relative to Train. The seed 17 baker buys 22 coats, spends 2,952c
+including oil, and keeps **40,488c**. Every town still completes the circuit. The model assumes this appetite for coats.
+How often players actually want one remains open.
 
 ## How to repeat it
 
 Run `node --test src/skills/orders.test.ts` with Node 26. The [original month](../src/skills/market.ts) still
-runs as `road`. Train is `fares`, Funded is `orders` and Dark is `unlit`.
+runs as `road`. Train is `fares`, Silk is `silk`, Funded is `orders` and Dark is `unlit`.
 Each row follows one visiting player in each of 50 separate towns with 99 residents, seeds 17–66.
 The short visitor plays 30 minutes per day and the others two hours, for 30 days. The same weather, hands and
 hunt streams drive each treatment. Different decisions can change how many draws get used. Each town starts

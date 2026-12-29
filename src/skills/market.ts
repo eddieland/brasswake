@@ -28,7 +28,7 @@ const people = {
 export type Life = keyof typeof people
 export const lives = ['pure', 'half', 'round', 'maker', 'fighter', 'short'] satisfies Life[]
 export type Trial = 'thin' | 'road' | 'corner' | 'reserve' | 'dump' | 'away' | 'camp' | 'siege' | 'silent'
-    | 'orders' | 'unlit' | 'fares'
+    | 'orders' | 'unlit' | 'fares' | 'silk'
 const road = [
     ['pole', 1],
     ['ladder', 3],
@@ -104,7 +104,8 @@ export function month(life: Life, trial: Trial, seed: number, activeShare = 0.2)
         }
     }
     const funded = trial === 'orders' || trial === 'unlit'
-    const trade = funded || trial === 'fares' ? saltTrade(life, seed, minutes, trial !== 'unlit') : undefined
+    const trade = funded || trial === 'fares' || trial === 'silk'
+        ? saltTrade(life, seed, minutes, trial !== 'unlit', trial === 'silk') : undefined
     const dispatch = { posted: 0, claimed: 0, empty: 0, paid: 0 }
     let hold = 0
     const thin = trial === 'thin'

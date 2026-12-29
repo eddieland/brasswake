@@ -2,7 +2,7 @@ import { beatSec } from '../clock.ts'
 import { dice } from '../mesh.ts'
 import { finishBatch, recipes } from '../orders/bench.ts'
 import type { Batch } from '../orders/bench.ts'
-import { clients, lampCost, light, refuse, sell, stepTrain, train } from '../orders/train.ts'
+import { clients, coatCost, lampCost, light, refuse, sell, stepTrain, train } from '../orders/train.ts'
 import { appleRoll, cargo, casting, coins, itemNames, oakClapper, roll, starClapper } from '../west/cargo.ts'
 import type { Pack } from '../west/cargo.ts'
 import type { Life } from './market.ts'
@@ -17,7 +17,7 @@ const paths: Record<number, Batch[]> = {
     [casting]: ['mine', 'castIron'],
 }
 
-export function saltTrade(life: Life, seed: number, minutes: number, patron: boolean) {
+export function saltTrade(life: Life, seed: number, minutes: number, patron: boolean, dressUp: boolean) {
     const t = train()
     // Adjacent seeds put all fifty first decisions in the same tenth with the town's linear generator.
     const choice = dice(Math.imul(seed + 49175, 0x9e3779b1))
@@ -26,7 +26,7 @@ export function saltTrade(life: Life, seed: number, minutes: number, patron: boo
         plain: 0, fine: 0, late: 0, lost: 0, missed: 0, refused: 0, paid: 0, rival: 0, receipts: 0,
     }))
     const stores = itemNames.map(() => ({ made: 0, input: 0, delivered: 0, home: 0 }))
-    const totals = { turns: 0, paid: 0, lights: 0, spent: 0, stranded: 0 }
+    const totals = { turns: 0, paid: 0, lights: 0, coats: 0, spent: 0, stranded: 0 }
     function make(load: Pack, item: number) {
         let elapsed = 0
         for (const job of paths[item]!) {
@@ -75,8 +75,10 @@ export function saltTrade(life: Life, seed: number, minutes: number, patron: boo
         } else if (!travelling && !customer && !t.oil && patron && back && purse >= 120 + lampCost) {
             const load = cargo()
             load.add(coins, purse, true)
-            if (!light(t, load)) throw new Error('Lights unavailable')
-            totals.spent += lampCost
+            const coat = dressUp && totals.lights % 3 === 2 && purse >= 120 + lampCost + coatCost
+            if (!light(t, load, coat)) throw new Error('Lights unavailable')
+            if (coat) totals.coats++
+            totals.spent += lampCost + (coat ? coatCost : 0)
             totals.lights++
             purse = load.bag[coins]!
         }

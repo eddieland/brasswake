@@ -107,3 +107,26 @@ test('Vey accepts the chosen grade, even when carrying enough to line the stove'
         assert.ok(!validTrain(t))
     }
 })
+
+test('A coat is optional for a single procession. Short purses keep every coin and can still buy plain oil', () => {
+    for (const amount of [83, 84]) {
+        const t = train(), p = cargo()
+        stepTrain(t, 6000)
+        p.add(coins, amount)
+        assert.equal(light(t, p, true), amount === 84)
+        if (amount === 83) {
+            assert.equal(p.bag[coins], amount)
+            assert.equal(t.oil, 0)
+            assert.ok(light(t, p))
+        }
+        assert.ok(!light(t, p, true))
+        assert.equal(p.bag[coins], amount === 84 ? 0 : 59)
+        stepTrain(t, burn - 1)
+        assert.equal(t.coat, amount === 84)
+        assert.ok(validTrain(t))
+        stepTrain(t, 1)
+        assert.equal(t.coat, false)
+        t.coat = true
+        assert.ok(!validTrain(t))
+    }
+})

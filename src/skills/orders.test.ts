@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { recipes } from '../orders/bench.ts'
-import { clients, lampCost, validTrain } from '../orders/train.ts'
+import { clients, coatCost, lampCost, validTrain } from '../orders/train.ts'
 import { itemNames } from '../west/cargo.ts'
 import { lot, source, warehouse } from '../worth/stock.ts'
 import { goods, lives, month, shelf } from './market.ts'
@@ -27,7 +27,7 @@ function accounts(life: Life, m: Month) {
         const { buyers, stores, totals, train } = orders
         assert.ok(validTrain(train))
         assert.equal(paid, sum(buyers.map(b => b.paid)))
-        assert.equal(spent, totals.lights * lampCost)
+        assert.equal(spent, totals.lights * lampCost + totals.coats * coatCost)
         assert.equal(totals.lights, train.round - 1 + Number(train.oil > 0))
         assert.equal(totals.turns - totals.stranded, sum(buyers.map(b => b.plain + b.fine + b.late)))
         for (const [i, b] of buyers.entries()) {
@@ -53,6 +53,7 @@ function accounts(life: Life, m: Month) {
     for (const part of ['pole', 'ladder', 'jar', 'shield', 'flue', 'stove'] as const) {
         if (route[part]) order(part)
     }
+    if (orders?.totals.coats) order('coat', orders.totals.coats)
     if (route['vault'] && !route['shield']) order('scale')
     if (route['roof']) order('bench')
     else if (route['stair']) order('pin')
@@ -70,8 +71,8 @@ function accounts(life: Life, m: Month) {
     return book
 }
 
-test('Same 300 towns for thirty days under four price and spending choices', () => {
-    for (const trial of ['road', 'fares', 'unlit', 'orders'] as const) {
+test('Same 300 towns for thirty days under five price and spending choices', () => {
+    for (const trial of ['road', 'fares', 'silk', 'unlit', 'orders'] as const) {
         const towns = lives.flatMap(life => {
             const runs = Array.from({ length: 50 }, (_, n) => {
                 const m = month(life, trial, n + 17)
@@ -110,7 +111,11 @@ test('Same 300 towns for thirty days under four price and spending choices', () 
                 console.log(trial, name, sum(towns.map(m => m.book[name].made)), towns.filter(m => !m.book[name].made).length)
             }
         }
-        if (trial !== 'orders' && trial !== 'fares') continue
+        if (trial === 'silk') {
+            assert.ok(towns.every(m => m.orders!.totals.coats <= m.orders!.totals.lights / 3))
+            assert.ok(towns.some(m => m.orders!.totals.coats > 0))
+        }
+        if (trial !== 'orders' && trial !== 'fares' && trial !== 'silk') continue
         const reports = towns.map(m => m.orders!)
         assert.ok(reports.some(r => r.train.round > 1))
         console.log('Returns posted, claimed, empty, paid', ...(['posted', 'claimed', 'empty', 'paid'] as const)

@@ -5,7 +5,7 @@ import { casting, coins, logs, oakClapper, sheaf, starClapper } from '../west/ca
 import { recipes } from './bench.ts'
 import type { Batch } from './bench.ts'
 import { stops } from './street.ts'
-import { clients, grace, highGrade, lampCost, quote, race } from './train.ts'
+import { clients, coatCost, grace, highGrade, lampCost, quote, race } from './train.ts'
 import type { Train } from './train.ts'
 
 type Option = (action: string, label: string, icon?: Icon) => void
@@ -107,16 +107,20 @@ export function exchanges(game: Game, option: Option) {
                 if (i === 1) option('ridge', 'Up to Vey’s stove', 'map')
                 if (i === 2) option('table', 'Back to the table', 'roll')
                 leave()
-                return ['Moth lanterns · ' + clock(t.oil), i ? end :
-                    'Follow the lights north. The next salt crew comes when the oil runs out.']
+                const coat = 'Your coat fades with the flames. The next crew comes when the oil runs out.'
+                return [(t.coat ? 'Moth coat' : 'Moth lanterns') + ' · ' + clock(t.oil), i ? end :
+                    t.coat ? coat : 'Follow the lights north. The next salt crew comes when the oil runs out.']
             }
             if (i === 0 && t.current === clients.length) {
                 if (!at) invite()
-                else if (purse >= lampCost) option('lanterns', 'Light the road · ' + lampCost + 'c', 'coins')
-                else if (west.data.open) option('lodge', 'West lodge', 'ladder')
+                else if (purse >= lampCost) {
+                    option('lanterns', 'Light the road · ' + lampCost + 'c', 'coins')
+                    if (purse >= lampCost + coatCost) option('silk', 'Lights and coat · ' + (lampCost + coatCost) + 'c', 'coins')
+                } else if (west.data.open) option('lodge', 'West lodge', 'ladder')
                 else option('talk', 'Talk to Nell · West road', 'talk')
                 leave()
-                const earn = purse < lampCost ? ' Mira buys bream once the lodge opens.' : ''
+                const earn = purse < lampCost ? ' Mira buys bream once the lodge opens.' :
+                    ' For ' + coatCost + 'c extra I’ll sew you a moth coat for the parade.'
                 return ['Tansy · You have ' + purse + 'c', end + ' For ' + lampCost +
                     'c, light a ten-minute moth parade and bring in another salt crew.' + earn]
             }

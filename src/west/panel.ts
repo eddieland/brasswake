@@ -158,6 +158,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 (west.order === 'wait' ? right.weapon === 'Crush' ? 'Back on the blow' : 'Answer the small claw' : west.order + ' queued')]
         }
         if (way) {
+            first = false
             if (shoulder) load()
             option('stop', 'Stop')
             if (isBatch(way)) return [recipes[way].place, recipes[way].name]
