@@ -152,6 +152,15 @@ test('A fall explains the blow, repeats dice on request and returns the satchel 
     assert.equal(road.fight, undefined)
     assert.equal(road.state.hero.z, -24)
     assert.deepEqual(road.state.bag, bag)
+    // Standing up keeps Retry until the player leaves the offer.
+    road.retry()
+    advance(26)
+    const replay = () => road.fight
+    assert.deepEqual([replay()?.left.hp, replay()?.right.hp], hp)
+    advance(340)
+    road.dismiss()
+    road.retry()
+    assert.equal(road.fight, undefined)
 })
 
 test('Leaving a live fight clears its order and returns control to the town camera', () => {

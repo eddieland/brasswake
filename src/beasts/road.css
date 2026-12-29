@@ -125,19 +125,6 @@
     font-style: italic;
     margin: 2px 0 5px;
 }
-/* A late order should land on the outcome, never on Walk on or World map. */
-#road .offer.result:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-    width: min(530px, 97%);
-}
-#road .offer.result p {
-    order: 1;
-    display: grid;
-    align-items: center;
-    min-height: 60px;
-    margin: 6px 0 0;
-}
 #road aside {
     margin: 4px 0 7px;
     font-size: 14px;
@@ -155,7 +142,7 @@
 #road .scores div {
     flex: 1;
 }
-#road .scores .health:nth-child(2) {
+#road .scores .health + .health {
     flex: 1.4;
 }
 #road .leave-fight {
@@ -180,7 +167,7 @@
     background: linear-gradient(#7ccb9b, #317653);
     transform-origin: left;
 }
-#road .scores .health:nth-child(2) em {
+#road .scores .health + .health em {
     background: linear-gradient(#ff9666, #ab3823);
 }
 #road .orders {
@@ -427,4 +414,68 @@
     top: 1px;
     left: 2px;
     font: bold 13px Arial, sans-serif;
+}
+
+/* Let the offer grow up from the result. Leave Retry and the order row's
+   footprint in place even when the camera has returned to the road. */
+#road.settled {
+    display: grid;
+    grid-template: minmax(0, auto) auto / 100%;
+    justify-items: center;
+    align-content: end;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+#road.settled :is(.offer, .orders) {
+    position: relative;
+    inset: auto;
+    transform: none;
+}
+#road.settled .offer {
+    width: min(530px, 97%);
+    padding-bottom: 68px;
+    overflow-y: auto;
+}
+#road.settled .offer:not(:has(~ .orders .again:not([hidden]))) {
+    padding-bottom: 14px;
+}
+#road .orders:has(nav[hidden]) {
+    min-height: 80px;
+}
+#road .departure,
+#west .departure {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--deep);
+    color: var(--thread);
+    border: 1px solid #c19a58;
+    border-radius: 10px;
+    font-size: 16px;
+    padding: 6px 8px;
+    margin: 0;
+}
+#road .departure {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 5px);
+    right: 0;
+    width: min(322px, 94vw);
+}
+#west .departure {
+    margin: 0 0 8px;
+}
+#west .departure button::before {
+    content: none;
+}
+:is(#west, #road) .departure button:last-child {
+    background: #792f25;
+}
+@media (max-height: 500px) and (min-width: 580px) {
+    #road.settled {
+        padding-bottom: 5px;
+    }
+    #road .departure {
+        left: 0;
+        right: auto;
+    }
 }

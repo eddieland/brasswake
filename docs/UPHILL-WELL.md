@@ -2,7 +2,8 @@
 
 Choose **Map → The Uphill Well** in Bellwick, or walk north of the sun needles in Ochre Reach to (43, −13).
 Open `/?boss=well` to start beside the trough on a separate visit. **Walk on** stays open before the fight,
-during a stroke, between stages and after a fall.
+during a stroke, between stages and after a fall. During a live attempt, confirm with **Walk on now**.
+[Stay](FIGHT-EXITS.md) or give an order to keep turning. The clock runs during the choice.
 
 [![Board 14 beside the running game, with the wheel pumping sand and then water](road/well-study.jpg)](road/well-study.jpg)
 

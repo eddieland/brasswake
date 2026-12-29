@@ -718,8 +718,8 @@ export function roadside(world: World, play: Game, query: URLSearchParams, sound
             }
         },
         retry() {
-            if (focus && fight && ended >= 0 && (focus !== pig || data.east === 'ruts') && (focus !== mill.actor || data.well === 'dry')) {
-                leave()
+            if (focus && result && (focus !== pig || data.east === 'ruts') && (focus !== mill.actor || data.well === 'dry')) {
+                if (fight) leave()
                 begin(focus, true)
             }
         },

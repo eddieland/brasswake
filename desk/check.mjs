@@ -205,7 +205,79 @@ test('Bellwick desk in Chromium', { timeout: 180000 }, async t => {
                 assert.equal(await screen(), result)
                 await call('press', 'Walk on')
                 assert.match(await screen(), /Walking/)
+
+                // Aim at Retry, then wait for the player to stand up. The
+                // lower edge used to put the visitor on the road or the map.
+                await call('visit', { creature: 'Sievewing', people: 52 })
+                await call('press', 'Fight')
+                for (const [x, y] of phone ? [[190, 715], [265, 715], [190, 690]] : [[720, 741]]) {
+                    assert.ok((await call('until', 'end', 100)).met)
+                    assert.match(await screen(), /Fell to Needle bill.*Retry/)
+                    await call('step', 5)
+                    assert.match(await screen(), /Walk on.*Retry/)
+                    await tap(x, y)
+                    await call('step', { ms: 1 })
+                    assert.match(await screen(), /Tick 1.*Blade/)
+                    assert.doesNotMatch(await screen(), /Walking|Walk on map/)
+                }
             }
+        })
+        await t.test('A separate confirmation leaves a live bout. Another order or Escape stays', async () => {
+            await viewport(390, 844)
+            await navigate('/?desk&skip&defer')
+            for (const creature of await evaluate('brasswake.inspect().schema.visit.creature')) {
+                await call('visit', { creature, people: 52 })
+                await call('press', 'Fight')
+                const leave = creature === 'The Uphill Well' ? 'Walk on' : creature === 'Fen latch' ? 'Leave' : 'Leave fight'
+                const confirm = leave === 'Walk on' ? 'Walk on now' : 'Leave now'
+                await call('press', 'Back')
+                await call('press', leave)
+                assert.match(await screen(), /Clock runs Stay/)
+                await call('step', { ms: 599 })
+                assert.match(await screen(), /1 ms left/)
+                await call('press', leave)
+                assert.doesNotMatch(await screen(), /Clock runs/)
+                assert.equal(await evaluate('brasswake.inspect().order'), 'back')
+                await call('press', leave)
+                await call('press', 'Close')
+                assert.doesNotMatch(await screen(), /Clock runs/)
+                await call('step', { ms: 1 })
+                await call('press', leave)
+                await call('press', 'Stay')
+                assert.match(await screen(), /ms left this tick/)
+                await call('press', leave)
+                await call('press', confirm)
+                assert.doesNotMatch(await screen(), /ms left this tick|Clock runs/)
+                if (leave === 'Walk on') assert.match(await screen(), /Walking/)
+            }
+            await viewport(1440, 900)
+            await navigate('/?desk&skip&defer')
+            await call('visit', { creature: 'Sievewing', people: 52 })
+            await call('press', 'Fight')
+            // Focus the game with a real click, then use only the keyboard.
+            for (const type of ['mousePressed', 'mouseReleased']) {
+                await cdp('Input.dispatchMouseEvent', { type, x: 700, y: 450, button: 'left', clickCount: 1 })
+            }
+            async function key(key, windowsVirtualKeyCode, autoRepeat = false) {
+                for (const type of ['keyDown', 'keyUp']) {
+                    const text = key === 'Enter' && type === 'keyDown' ? '\r' : ''
+                    await cdp('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode, autoRepeat, text })
+                }
+            }
+            await call('press', 'Close')
+            await key('Escape', 27)
+            await key('Escape', 27, true)
+            assert.match(await screen(), /Stay Leave now/)
+            await key('Escape', 27)
+            assert.doesNotMatch(await screen(), /Stay Leave now/)
+            assert.match(await screen(), /Close queued/)
+            await key('Escape', 27)
+            await key('Tab', 9)
+            await key('Enter', 13)
+            await call('step', { ms: 1 })
+            assert.doesNotMatch(await screen(), /ms left this tick|Clock runs/)
+            await viewport(390, 844)
+            await navigate('/?desk&skip&defer')
         })
         // Install before the next visit so we also count its very first frame.
         await cdp('Page.enable')

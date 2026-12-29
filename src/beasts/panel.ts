@@ -1,3 +1,4 @@
+import { departure } from '../combat/departure.ts'
 import { text } from '../art.ts'
 import { fighter, baseDamage, distance, maxDamage, styles } from '../combat/bout.ts'
 import type { Order } from '../combat/bout.ts'
@@ -139,15 +140,21 @@ export function panel(
         road.leaveFight()
         requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('#tool-1')?.focus())
     }
-    const leave = button(scores, () => {
-        if (!road.fight?.wheel) return leaveFight()
+    function walkOn() {
         clearSound()
         road.walkOn()
-    }, 'leave-fight')
+    }
+    const exit = departure(scores, () => road.result ? undefined : road.fight)
+    function askLeave(onward = false) {
+        const run = onward ? walkOn : leaveFight
+        if (road.result) run()
+        else exit.ask(leave, run, onward)
+    }
+    const leave = button(scores, () => askLeave(!!road.fight?.wheel), 'leave-fight')
     label(leave, 'Leave fight')
     globalThis.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && road.fight && !document.hidden) {
-            leaveFight()
+        if (event.key === 'Escape' && !event.repeat && road.fight && !document.hidden) {
+            askLeave()
         }
     })
     const miss = add('span', scores, 'road-miss')
@@ -159,7 +166,10 @@ export function panel(
     const ledger = add('small', read)
     const keys = add('nav', deck)
     const buttons = orders.map((order, i) => {
-        const b = button(keys, () => road.command(order))
+        const b = button(keys, () => {
+            exit.cancel()
+            road.command(order)
+        })
         picture(b, icons[i] ?? 'knife')
         b.append(labels[i] ?? '')
         if (order === 'answer') b.title = 'Strike first when hit in reach. You still take the blow if they survive.'
@@ -170,6 +180,13 @@ export function panel(
     const home = button(deck, () => road.returnToRigger(), 'again')
     label(home, 'Walk to the rigger')
     const range = add('div', deck, 'range')
+    function outcome(site: Contest['site']) {
+        keys.hidden = clock.hidden = range.hidden = true
+        ledger.hidden = false
+        label(ledger, site === well || site === sow ? 'Loan returned · Satchel kept' : `Spent · ${road.spent}`)
+        label(warning, road.result)
+        label(prompt, road.lesson)
+    }
     let last: Contest | undefined
     let lastTick = -1
     let lastOrder: Order = 'wait'
@@ -215,15 +232,9 @@ export function panel(
             label(range, [lead, ground].filter(Boolean).join('  ·  '))
             range.hidden = !lead && !ground
         }
-        keys.hidden = done
-        clock.hidden = done
-        ledger.hidden = !done
-        if (done) {
-            label(ledger, w || site === sow ? 'Loan returned · Satchel kept' : `Spent · ${road.spent}`)
-            label(warning, road.result)
-            label(prompt, road.lesson)
-            return
-        }
+        if (done) return outcome(site)
+        keys.hidden = clock.hidden = false
+        ledger.hidden = true
 
         const n = b.due - tick
         let hint = gateAdvice(move)
@@ -312,6 +323,7 @@ export function panel(
     ui.tap = (x, y, held) => Boolean(road.fight) || tap(x, y, held)
     return (draw = true) => {
         const { seen, fight, state } = road
+        exit.check()
         if (!fight) {
             low.face.hidden = true
             last = undefined
@@ -326,11 +338,15 @@ export function panel(
         if (card.hidden !== Boolean(fight)) {
             card.hidden = Boolean(fight)
         }
-        if (deck.hidden !== !fight) {
-            deck.hidden = scores.hidden = !fight
-        }
+        // Preserve the actual button and its hit box across standing up.
+        // A delayed press on Retry must never land on a travel action.
+        const settled = !fight && !!road.result
+        if (scores.hidden !== !fight) scores.hidden = !fight
+        if (deck.hidden !== (!fight && !settled)) deck.hidden = !fight && !settled
+        root.classList.toggle('settled', settled)
         const { site } = seen
         if (fight) {
+            lastResult = ''
             fightPanel(fight)
             if (!draw) return
             effects(c, view, road, fight)
@@ -358,10 +374,16 @@ export function panel(
             lastEast = key
             lastKit = road.kit.name
             lastResult = road.result
-            card.classList.toggle('result', !!road.result)
-            label(title, road.result || site.name)
+            if (settled) {
+                outcome(site)
+                again.hidden = water || resolved
+                label(again, here ? 'Retry · fresh loan · same dice' : 'Retry · same dice')
+                home.hidden = !water || !state.bag[bush]
+            }
+            label(title, site.name)
             label(kind, site.kind)
-            label(line, road.lesson || site.note)
+            line.hidden = settled && !resolved && !water
+            label(line, site.note)
             const tip =
                 site === shrine
                     ? 'Two rolls. Save them for the tolls.'
@@ -392,7 +414,7 @@ export function panel(
                 label(weapon, road.style)
                 picture(weapon, icons[styles.indexOf(road.style)] ?? 'knife')
             }
-            label(start, road.result ? 'Fight again' : 'Fight')
+            label(start, settled ? 'Fight · new dice' : 'Fight')
             choice.hidden = !here
             drive.hidden = caps.hidden = !here || resolved
             find.hidden = !resolved || dug
@@ -408,7 +430,7 @@ export function panel(
                 label(title, water ? 'The wheel turns back' : well.name)
                 offerTip.hidden = false
                 take.hidden = flow !== 'water'
-                rigger.hidden = !state.bag[bush]
+                rigger.hidden = settled || !state.bag[bush]
                 if (water) {
                     label(line, 'Clear water runs down to the east road.')
                     label(offerTip, flow === 'fitted' ? 'The axle bush turns in the Bellwick pulley.' :

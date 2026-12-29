@@ -1,3 +1,4 @@
+import { departure } from '../combat/departure.ts'
 import type { Bout, Order } from '../combat/bout.ts'
 import { forecast } from '../combat/forecast.ts'
 import type { Input } from '../input.ts'
@@ -41,6 +42,13 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
     speech.append(title, detail)
     card.append(speech, bar, keys)
     document.body.append(card)
+    const exit = departure(card, () => {
+        const fight = west.fight
+        return fight?.left.hp && fight.right.hp ? fight : undefined
+    })
+    function askLeave(key: HTMLButtonElement) {
+        exit.ask(key, () => west.act('leave'))
+    }
     const buttons: HTMLButtonElement[] = []
     let used = 0
     let hidden = false
@@ -65,6 +73,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 const move = orders.find((o) => o === target.value)
                 pressedOrder = Boolean(move && event.isPrimary && event.button === 0 && !target.disabled && !document.hidden)
                 if (move && pressedOrder) {
+                    exit.cancel()
                     unlock()
                     west.turn(move)
                 }
@@ -79,7 +88,10 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
                 const move = orders.find((o) => o === id)
                 if (document.hidden || (event.detail > 0 && (pressedOrder || move))) return
                 unlock()
-                if (move) west.turn(move)
+                if (move) {
+                    exit.cancel()
+                    west.turn(move)
+                } else if (id === 'leave') askLeave(target)
                 else if (id === 'resume') hidden = false
                 else {
                     if (id === 'hunt' && game.actors[0]) {
@@ -117,7 +129,11 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
             return
         }
         if (ui.menu || ui.open >= 0) return
-        if (e.key === 'Escape' && !card.hidden && !west.fight) hidden = !hidden
+        if (e.key === 'Escape' && !card.hidden) {
+            const leave = buttons.find(key => !key.hidden && key.value === 'leave')
+            if (!west.fight) hidden = !hidden
+            else if (leave) askLeave(leave)
+        }
         if (e.key.toLowerCase() === 'w') hidden = false
         if (card.hidden) return
         const n = Number(e.key) - 1
@@ -293,6 +309,7 @@ export function westPanel(game: Road, ui: Input, unlock: () => void) {
     }
     let previous = ''
     function draw(busy: boolean) {
+        exit.check()
         if (busy || ui.menu || ui.open >= 0 || state.flight) {
             card.hidden = true
             return
