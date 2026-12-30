@@ -8,11 +8,11 @@ a new signal pole or win the brass to pay for one. Who gets a seat on the way ho
 
 ## Play locally
 
-Use Node.js 26, npm and a browser with WebGL 2. From the repository root run
+Use Node.js 26, pnpm and a browser with WebGL 2. From the repository root run
 
 ```sh
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open the local address Vite prints. Tap or click to walk, drag to look around and pinch or scroll to zoom. The first
@@ -39,7 +39,7 @@ The [design notes](docs/README.md) explain what each experiment settled and wher
 
 ## Check a change
 
-`npm run check` runs strict TypeScript, the Node tests and a production build. Run `npm test` or `npm run build`
-separately, or `npm run preview` to serve the built pages. The build writes to `dist/`.
+`pnpm check` runs strict TypeScript, the Node tests and a production build. Run `pnpm test` or `pnpm build`
+separately, or `pnpm preview` to serve the built pages. The build writes to `dist/`.
 
 [MIT license](LICENSE). The [lettering and menu drawings](docs/MENUS.md) are also available under CC0.

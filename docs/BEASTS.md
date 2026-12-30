@@ -1,6 +1,6 @@
 # The north road
 
-Run `npm run dev` and open `/`. In Bellwick the **North road · Giant ape** sign starts the walk through the arch.
+Run `pnpm dev` and open `/`. In Bellwick the **North road · Giant ape** sign starts the walk through the arch.
 You can also walk there yourself. The map lists all three stops. Approaching Brinehand brings up his story, the salt
 bell you can win and a choice. **Fight** borrows a kit and automatically swings when ready. Tap the kit or weapon to
 change it first. **Walk on** continues to Sievewing, then Ninth Toll at the end of the road in Crownfrost. The × closes the offer.

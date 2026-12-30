@@ -118,5 +118,5 @@ the queue, a 500-player soak with writes and stalled readers misses a tick, or r
 s=src/shared
 node --test "$s"/*.test.ts
 for n in 50 300 1000; do node "$s/bench.ts" "$n" 50; done
-npm run dev
+pnpm dev
 ```

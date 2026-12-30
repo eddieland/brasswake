@@ -2,7 +2,7 @@
 
 ## Open the page
 
-Run `npm run dev` and use the paths below on the local server. The flight takes 20 seconds. A tap skips it.
+Run `pnpm dev` and use the paths below on the local server. The flight takes 20 seconds. A tap skips it.
 
 | Start           | Path                     |
 | --------------- | ------------------------ |

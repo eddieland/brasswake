@@ -20,8 +20,8 @@ const here = brasswake.save(); brasswake.step(2)
 brasswake.until(view => view.includes('Retry'), 140); await brasswake.load(here)
 ```
 ```sh
-npm run desk -- '[["visit",{"creature":"rutsow"}],"look",["save","road.json"],["shot","road.png",390,844]]'
-npm run desk -- desk/ten.json
+pnpm desk '[["visit",{"creature":"rutsow"}],"look",["save","road.json"],["shot","road.png",390,844]]'
+pnpm desk desk/ten.json
 ```
 
 Walk to a visible name or map stop. Press a button by its words. Both use hit-tested synthetic pointer events.
@@ -34,7 +34,7 @@ without drawing to recover private state. Use `visit` to change the setup. Stage
 
 The shell uses installed Chromium (`CHROME` overrides it), Node 26 and Vite. Files land in `desk-out/`
 (`DESK_OUT` overrides it). Open `index.html` after a batch. Compare [ten scenes](desk/ten.jpg).
-Run `npm run check:desk` for the browser tests and `node desk/proof.mjs` for the [Well and Rutsow](desk/README.md).
+Run `pnpm check:desk` for the browser tests and `node desk/proof.mjs` for the [Well and Rutsow](desk/README.md).
 
 **Clocks.** The desk advances the mixer silently at 24 kHz with captions. It owns long presses, focus callbacks,
 panel animations and transitions. Wall time still drives live frame requests, browser painting, font loading,

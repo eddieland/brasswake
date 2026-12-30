@@ -66,7 +66,7 @@ two minutes with the fight orders known.
 
 ## Checks
 
-Run `node --test src/west/*.test.ts` for the road or `npm run check` for the whole town. The tests cover both
+Run `node --test src/west/*.test.ts` for the road or `pnpm check` for the whole town. The tests cover both
 routes, a full pack and last coin, missed and extra fish, unfinished work, the old lamp save, the separate
 dusk start, storage, a night’s trade and the bed.
 

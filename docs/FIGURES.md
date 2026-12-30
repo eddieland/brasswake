@@ -1,6 +1,6 @@
 # Brasswake figures
 
-Run `npm run dev` and open `/workshop/figures.html`. Drag to turn, or use the arrows for 45° steps. Tick scrubs the
+Run `pnpm dev` and open `/workshop/figures.html`. Drag to turn, or use the arrows for 45° steps. Tick scrubs the
 action and stops playback. Rotate runs independently. Automatic uses the displayed height, while Near, Middle and Far
 hold a particular mesh at any distance. Counts include tools and loads and exclude the floor, backdrop and shadow pass.
 During a dissolve both meshes count. The scene uses the game renderer, clothes, pose palette and light sources.
@@ -112,7 +112,7 @@ fitting room uses High and caps pixel ratio at 2.
 
 ## Checks and remaining work
 
-Run `npm test`. The coverage tests check joint matrices, shaft contact, cloth clearance, mesh sizes, packed values and
+Run `pnpm test`. The coverage tests check joint matrices, shaft contact, cloth clearance, mesh sizes, packed values and
 variety. The visual review sampled eight azimuths per outfit for standing, walking, the six tool actions, three loads,
 sitting and a fall.
 

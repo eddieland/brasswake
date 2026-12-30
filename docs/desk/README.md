@@ -1,6 +1,6 @@
 # Bellwick from the desk
 
-Reproduce with `node desk/proof.mjs` after `npm ci`. The driver plays from `look()`, presses the labelled
+Reproduce with `node desk/proof.mjs` after `pnpm install`. The driver plays from `look()`, presses the labelled
 controls and steps the clock. Each ending gets a PNG, the player’s last view as text and a reloadable
 checkpoint under `desk-out/proof/`. These copies are JPEGs.
 
@@ -35,7 +35,7 @@ It waited eleven game ticks after each result for the road to settle.
 
 ## Ten views for comparison
 
-Run `npm run desk -- desk/ten.json` and open `desk-out/index.html`. The file fixes the visit, inputs, time
+Run `pnpm desk desk/ten.json` and open `desk-out/index.html`. The file fixes the visit, inputs, time
 and size for the flight, Nell, bag, latch, roof, supper, Brinehand, Sievewing, Rutsow and Well.
 
 ![Ten views](ten.jpg)

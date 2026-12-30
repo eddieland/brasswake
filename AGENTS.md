@@ -3,7 +3,7 @@
 - Keep the game original. Never take a name or a look from an existing game.
 - Read [the decisions and open questions](docs/README.md) before changing a rule. Agents working for the maintainer
   author commits as Eddie Jones <e@eddie.land>. Everyone else uses their own name.
-- Use Node 26. Run `npm ci`, then `npm run check` for strict types, every test and the production build. Use
+- Use Node 26. Run `pnpm install`, then `pnpm check` for strict types, every test and the production build. Use
   `node --test src/island/passage.test.ts` for a single file. Keep tests beside the code and relative imports ending in
   `.ts`.
 - `index.html` and `src/main.ts` open Bellwick. `life.ts` runs the town. Geometry, motion and WebGL 2 live beside it.
@@ -14,13 +14,13 @@
   study. Keep rules deterministic and runnable without a browser. One tick lasts 600 ms. A bell is equipment.
 - Aim for 16.7 ms per frame and at most 150 draw calls including shadows. Cap pixel ratio at 2, 1.5 on the island. Reuse
   scratch storage in hot loops. Keep the mixer within twelve voices. Keep documented images under 1 MB each.
-- Run `npm run dev` or `npm run preview`. Look at 1440 × 900 and 390 × 844, inspect the console and try touch. Software
+- Run `pnpm dev` or `pnpm preview`. Look at 1440 × 900 and 390 × 844, inspect the console and try touch. Software
   rendering checks pictures. Measure speed and audio latency on a device.
 - The host builds a preview only on request: put the label `preview` on the pull request
   (`gh api repos/eddieland/brasswake/issues/<number>/labels -f 'labels[]=preview'`). The address is on it about a minute
   later. Put the label on again for the newest commit.
 
-Use [the desk](docs/DESK.md) for every Bellwick playthrough, setup and picture. Use `npm run desk` from the
+Use [the desk](docs/DESK.md) for every Bellwick playthrough, setup and picture. Use `pnpm desk` from the
 shell or `window.brasswake` at `/?desk`. Keep blind play to `look()` and the ordinary controls. Extend the desk
 when something is missing. Don’t write a separate clock, scrape the page, forge a browser save or sleep for a frame.
 
